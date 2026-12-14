@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Network for every build, not only debug (debug/AndroidManifest.xml adds INTERNET for Flutter's tools).
+         ACCESS_NETWORK_STATE: libwebrtc's network monitor asks the system for the network state when the first peer
+         connection starts, and without this permission the SecurityException aborts the whole app (seen on the
+         emulator in CI: "Fatal error in: sdk/android/src/jni/jvm.cc" on network_thread). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <application
         android:label="Cindrly"
         android:name="${applicationName}"

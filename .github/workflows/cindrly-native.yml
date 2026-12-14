@@ -250,7 +250,7 @@ jobs:
           adb=$ANDROID_HOME/platform-tools/adb
           echo "::group::Crash buffer"; "$adb" logcat -d -b crash || true; echo "::endgroup::"
           echo "::group::App, WebRTC and crash lines"
-          grep -E 'AndroidRuntime|FATAL|DEBUG +:|libc +:|flutter|WebRTC|webrtc|org\.webrtc|FlutterWebRTC|cindrly|hearth' "$RUNNER_TEMP/logcat.txt" | tail -400 || true
+          grep -E 'AndroidRuntime|FATAL|F DEBUG|F libc|E rtc|System\.err|flutter|org\.webrtc|FlutterWebRTC|hearth' "$RUNNER_TEMP/logcat.txt" | tail -300 || true
           echo "::endgroup::"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
