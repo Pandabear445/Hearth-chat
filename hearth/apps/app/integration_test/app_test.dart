@@ -34,9 +34,11 @@ void main() {
     report('sqlcipher', await checkSqlcipher());
   });
 
+  // Each step goes to the log ("webrtc step: ..."), so a hang or a crash in libwebrtc shows where it happened. The
+  // check has its own 30-second timeouts; the test's timeout is a backstop so the tests after it still run.
   test('WebRTC peer connection and data channel', () async {
-    report('webrtc', await checkWebrtcLoopback());
-  });
+    report('webrtc', await checkWebrtcLoopback(log: (s) => print('webrtc step: $s')));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
   // Only lists sources; nothing is captured. macOS would ask for permission, and phones have no desktopCapturer.
   test('screen-share sources can be listed', () async {

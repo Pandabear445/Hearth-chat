@@ -230,15 +230,37 @@ jobs:
           "$adb" shell settings put global window_animation_scale 0
           "$adb" shell settings put global transition_animation_scale 0
           "$adb" shell settings put global animator_duration_scale 0
+      # The device log is recorded for the whole test: when the app dies, the reason (a Java exception, or a native
+      # crash with its backtrace) is only there, not in flutter test's output.
       - name: Integration test (emulator)
         timeout-minutes: 30
         run: |
           set -o pipefail
+          adb=$ANDROID_HOME/platform-tools/adb
+          "$adb" logcat -c || true
+          nohup "$adb" logcat -v threadtime > "$RUNNER_TEMP/logcat.txt" 2>&1 &
           flutter test integration_test -d emulator-5554 --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
       - name: Results
         if: always()
         run: |
           { echo "### Android emulator"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Why it failed (device log)
+        if: failure()
+        run: |
+          adb=$ANDROID_HOME/platform-tools/adb
+          echo "::group::Crash buffer"; "$adb" logcat -d -b crash || true; echo "::endgroup::"
+          echo "::group::App, WebRTC and crash lines"
+          grep -E 'AndroidRuntime|FATAL|DEBUG +:|libc +:|flutter|WebRTC|webrtc|org\.webrtc|FlutterWebRTC|cindrly|hearth' "$RUNNER_TEMP/logcat.txt" | tail -400 || true
+          echo "::endgroup::"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: cindrly-native-android-emulator-logs
+          path: |
+            ${{ runner.temp }}/logcat.txt
+            ${{ runner.temp }}/it.log
+            ${{ runner.temp }}/emulator.log
+          retention-days: 7
 
   ios:
     # After the macOS job: this account gets few Mac machines at once, and a job waiting for one is cancelled after 15
@@ -295,28 +317,73 @@ jobs:
           ")"
           if [ -z "$udid" ]; then echo "::error::No iOS 26 iPhone simulator on this runner."; exit 1; fi
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      # "(Booted)" in simctl's list comes before the simulator can install and launch apps; bootstatus -b waits until it
+      # has really finished starting (on a fresh runner that includes a data migration).
       - name: Start the simulator
         timeout-minutes: 15
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           xcrun simctl boot "$UDID" || true
-          for i in $(seq 1 60); do
-            if xcrun simctl list devices | grep "$UDID" | grep -q '(Booted)'; then break; fi
-            [ "$i" = 60 ] && { echo "::error::The simulator didn't start within 10 minutes."; exit 1; }
-            sleep 10
-          done
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices | grep "$UDID"
+      # The simulator build from above, installed and started on its own, before flutter test: shows whether installing
+      # works and whether the app stays up (a crash at launch shows here, with its log). Each simctl call has a time limit.
+      - name: App starts in the simulator
+        timeout-minutes: 10
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$s" "$@"; }
+          limit 180 xcrun simctl install "$UDID" build/ios/iphonesimulator/Runner.app
+          limit 120 xcrun simctl launch "$UDID" app.hearth.mobile
+          sleep 30
+          if limit 60 xcrun simctl spawn "$UDID" launchctl list | grep -q 'app.hearth.mobile'; then
+            echo "The app is still running after 30 seconds."
+          else
+            echo "::error::The app is not running 30 seconds after launch (crashed?)."; exit 1
+          fi
+          limit 60 xcrun simctl terminate "$UDID" app.hearth.mobile || true
+      # Verbose output goes to a file (uploaded on failure); the log shows the normal output.
       - name: Integration test (simulator)
-        timeout-minutes: 30
+        timeout-minutes: 25
         env:
           UDID: ${{ steps.sim.outputs.udid }}
         run: |
           set -o pipefail
-          flutter test integration_test -d "$UDID" --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+          flutter test integration_test -d "$UDID" --reporter expanded --verbose 2>&1 | tee "$RUNNER_TEMP/it-verbose.log" \
+            | grep --line-buffered -vE '^\[ *\+?[0-9]+ ms\]' | tee "$RUNNER_TEMP/it.log"
       - name: Results
         if: always()
         run: |
           { echo "### iOS simulator"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Why it failed (simulator logs)
+        if: failure()
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          limit() { local s=$1; shift; perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$s" "$@"; }
+          mkdir -p "$RUNNER_TEMP/diag"
+          echo "::group::Simulators"; xcrun simctl list devices booted || true; echo "::endgroup::"
+          echo "::group::Last 100 lines of flutter test --verbose"; tail -100 "$RUNNER_TEMP/it-verbose.log" || true; echo "::endgroup::"
+          echo "::group::Processes (flutter, simctl, Runner)"; ps -axo pid,etime,command | grep -E 'simctl|flutter|Runner|xcodebuild|xcdevice' | grep -v grep || true; echo "::endgroup::"
+          limit 300 xcrun simctl spawn "$UDID" log show --last 15m --style compact \
+            --predicate 'process CONTAINS "Runner" OR subsystem CONTAINS "app.hearth"' > "$RUNNER_TEMP/diag/runner-log.txt" 2>&1 || true
+          echo "::group::The app's log in the simulator (last 300 lines)"; tail -300 "$RUNNER_TEMP/diag/runner-log.txt"; echo "::endgroup::"
+          echo "::group::Crash reports"
+          for d in ~/Library/Logs/DiagnosticReports "$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Logs/CrashReporter"; do
+            find "$d" -type f -mmin -60 2>/dev/null | while read -r f; do echo "== $f"; head -120 "$f"; cp "$f" "$RUNNER_TEMP/diag/" || true; done
+          done
+          echo "::endgroup::"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: cindrly-native-ios-logs
+          path: |
+            ${{ runner.temp }}/it-verbose.log
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/diag
+          retention-days: 7
       # The Rust core linked into a Notification Service Extension executable (device build, arm64): how much it adds.
       # Memory use at run time needs a real iPhone (milestone M5).
       - name: Notification Service Extension size probe

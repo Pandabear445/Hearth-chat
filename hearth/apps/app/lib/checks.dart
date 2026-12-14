@@ -82,36 +82,51 @@ Future<String> checkSqlcipher() async {
 
 /// Two WebRTC peer connections inside the app call each other (no server, no camera) and send a message over a data
 /// channel. Proves libwebrtc loads and works on this platform. Calls against a browser come in milestone M6.
-Future<String> checkWebrtcLoopback({Duration timeout = const Duration(seconds: 30)}) async {
+/// [log] hears each step, so a check that hangs or takes the app down shows how far it got.
+Future<String> checkWebrtcLoopback({
+  Duration timeout = const Duration(seconds: 30),
+  void Function(String step)? log,
+}) async {
+  void step(String s) => log?.call(s);
   final config = <String, dynamic>{'iceServers': <dynamic>[]};
+  step('creating peer connection a');
   final a = await createPeerConnection(config);
+  step('creating peer connection b');
   final b = await createPeerConnection(config);
   try {
     a.onIceCandidate = (c) => b.addCandidate(c);
     b.onIceCandidate = (c) => a.addCandidate(c);
+    a.onIceConnectionState = (state) => step('a: $state');
+    b.onIceConnectionState = (state) => step('b: $state');
     final got = Completer<String>();
     b.onDataChannel = (channel) {
       channel.onMessage = (m) {
         if (!got.isCompleted) got.complete(m.text);
       };
     };
+    step('creating the data channel');
     final channel = await a.createDataChannel('m0', RTCDataChannelInit());
     final open = Completer<void>();
     channel.onDataChannelState = (state) {
       if (state == RTCDataChannelState.RTCDataChannelOpen && !open.isCompleted) open.complete();
     };
+    step('offer and answer');
     final offer = await a.createOffer();
     await a.setLocalDescription(offer);
     await b.setRemoteDescription(offer);
     final answer = await b.createAnswer();
     await b.setLocalDescription(answer);
     await a.setRemoteDescription(answer);
+    step('waiting for the data channel to open');
     await open.future.timeout(timeout);
+    step('sending a message');
     await channel.send(RTCDataChannelMessage('hello from the other peer'));
     final text = await got.future.timeout(timeout);
+    step('message received');
     if (text != 'hello from the other peer') throw StateError('Got "$text"');
     return 'peer connection and data channel work';
   } finally {
+    step('closing');
     await a.close();
     await b.close();
   }
