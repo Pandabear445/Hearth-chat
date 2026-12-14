@@ -105,7 +105,10 @@ jobs:
         run: |
           cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked --quiet
           flutter_rust_bridge_codegen generate
-          git diff --exit-code -- lib/src/rust ../core/crates/cindrly-ffi/src/frb_generated.rs
+          git diff --exit-code -- lib/src/rust ../core/crates/cindrly-ffi/src
+          # A new generated file (a new API module) isn't in git yet, so git diff can't see it.
+          untracked="$(git status --porcelain --untracked-files=all -- lib/src/rust ../core/crates/cindrly-ffi/src)"
+          if [ -n "$untracked" ]; then echo "::error::Generated files that aren't committed:"; echo "$untracked"; exit 1; fi
       # WebRTC stops the whole app when it finds no sound system at all (a CHECK in libwebrtc), and the runner has no
       # sound card: a PulseAudio server with a silent output stands in for one.
       - name: Sound server

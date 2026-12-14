@@ -1,0 +1,21 @@
+# Settings for the gitleaks scan in .github/workflows/hearth-security.yml: gitleaks' own rules, plus the made-up test
+# values below. Single known findings in old commits go in .gitleaksignore instead (by fingerprint).
+[extend]
+useDefault = true
+
+# Test vectors for the native apps' Rust core, written by hearth/apps/vectors/gen.mjs from the real e2ee.js: made-up
+# passwords and the keys derived from them. No account uses them. The file is regenerated when the protocol changes,
+# so it is allowed by path rather than by fingerprint.
+[[allowlists]]
+description = "Cindrly native apps: committed test vectors"
+paths = ['''^hearth/apps/vectors/out/[^/]+\.json$''']
+
+# The native apps' built-in self-test (hearth/apps/app/lib/checks.dart and the generator that makes its vector): a
+# fixed password, the authKey e2ee.js derives from it, and the throwaway key of a temporary test database.
+[[allowlists]]
+description = "Cindrly native apps: M0 self-test values"
+regexTarget = "line"
+regexes = [
+  '''cindrly-m0-(smoke|test-key)''',
+  '''03d5bd7b41fde6bfd3ca58746970c9137ed0f0cddbd351485378faca1abefdce''',
+]
