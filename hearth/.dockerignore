@@ -11,5 +11,6 @@ data-backup*
 *.hbk
 desktop
 mobile
+apps
 test
 .github

@@ -1,0 +1,5 @@
+# flutter_rust_bridge code generation: Rust API in core/crates/cindrly-ffi/src/api, Dart bindings in lib/src/rust.
+# Regenerate after changing the Rust API: flutter_rust_bridge_codegen generate (run here, in apps/app).
+rust_input: crate::api
+rust_root: ../core/crates/cindrly-ffi/
+dart_output: lib/src/rust

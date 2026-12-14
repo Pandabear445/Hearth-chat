@@ -1,0 +1,22 @@
+[package]
+name = "cindrly-crypto"
+description = "Cindrly's E2EE primitives and wire formats, byte for byte the same as hearth/public/js/e2ee.js"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+argon2.workspace = true
+base64.workspace = true
+hex.workspace = true
+hkdf.workspace = true
+p256.workspace = true
+pbkdf2.workspace = true
+sha2.workspace = true
+unicode-normalization.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

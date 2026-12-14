@@ -1,0 +1,6 @@
+# Wider lines than the default, like the rest of the repository.
+max_width = 120
+use_small_heuristics = "Max"
+# The 2021 style: flutter_rust_bridge_codegen formats the code it generates that way, so `cargo fmt --check` and the
+# "generated code is up to date" check in CI agree.
+style_edition = "2021"

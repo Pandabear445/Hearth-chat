@@ -1,0 +1,21 @@
+[package]
+# Underscore, not a hyphen: cargokit (app/rust_builder) expects the package and library names to be the same.
+name = "cindrly_ffi"
+description = "What the Dart app calls in the Rust core (flutter_rust_bridge), plus a small C ABI for the iOS notification extension"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "cindrly_ffi"
+# cdylib: Android, Linux and Windows load it at run time. staticlib: iOS and macOS link it in, and so does the iOS
+# Notification Service Extension (see src/nse.rs).
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+cindrly-crypto.workspace = true
+flutter_rust_bridge.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

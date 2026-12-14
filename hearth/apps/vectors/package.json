@@ -1,0 +1,18 @@
+{
+  "name": "cindrly-vectors",
+  "private": true,
+  "description": "Test vectors for the Cindrly native apps' Rust core, made by the web client's own hearth/public/js/e2ee.js",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "gen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs",
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs --check",
+    "roundtrip": "./roundtrip.sh"
+  },
+  "dependencies": {
+    "hash-wasm": "4.12.0"
+  }
+}

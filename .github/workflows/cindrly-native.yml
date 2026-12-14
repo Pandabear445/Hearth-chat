@@ -1,0 +1,398 @@
+# Builds and tests the new native Cindrly app (Flutter UI + Rust core) in hearth/apps. Milestone M0 of
+# hearth/docs/NATIVE-APPS-PLAN.md: unsigned builds for every platform, each proving the app can call the Rust core.
+# The old apps (hearth/desktop, hearth/mobile) are still built by hearth-apps.yml.
+#
+#   core     Rust tests, the e2ee.js vectors (fails if the web client's encryption no longer matches the committed
+#            vectors: update the Rust core in the same PR) and a round trip with the real e2ee.js
+#   linux    analyze, unit tests, generated bindings up to date, integration test under Xvfb, release build
+#   android  debug APK (signed with Flutter's throwaway debug key, like every debug build; no secrets)
+#   android-emulator  the integration test on an Android emulator
+#   ios      simulator build + integration test in the simulator, and the Notification Service Extension size probe
+#   macos    release build + integration test
+#   windows  release build + integration test
+#
+# Each integration test prints "M0 <check>: <result>" lines (Rust call, SQLCipher, WebRTC, screen sources), which go
+# into the job's summary. hearth/docs/NATIVE-M0-GONOGO.md says what they mean.
+#
+# Security: read-only token, actions pinned to exact commits (the same ones hearth-apps.yml uses), checkouts don't
+# keep the token, no secrets anywhere in this workflow, Flutter is checked against a pinned sha256
+# (hearth/apps/tool/install-flutter.sh), and Rust and Dart packages come from the committed Cargo.lock and pubspec.lock.
+# Signing and store uploads come in milestone M7, in the production environment.
+name: Cindrly native
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'hearth/apps/**'
+      - 'hearth/public/js/e2ee.js'
+      - 'hearth/public/vendor/ml-kem.js'
+      - '.github/workflows/cindrly-native.yml'
+  pull_request:
+    paths:
+      - 'hearth/apps/**'
+      - 'hearth/public/js/e2ee.js'
+      - 'hearth/public/vendor/ml-kem.js'
+      - '.github/workflows/cindrly-native.yml'
+  workflow_dispatch:
+
+# Least privilege: nothing here writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: cindrly-native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Plain output in logs, and no usage reporting from CI.
+  FLUTTER_SUPPRESS_ANALYTICS: 'true'
+  DART_SUPPRESS_ANALYTICS: 'true'
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hearth/apps/core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Rust (the version in rust-toolchain.toml)
+        run: rustup toolchain install && rustc --version
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --release --all-targets -- -D warnings
+      - run: cargo test --locked --release
+      - name: Vectors still match the web client's e2ee.js
+        working-directory: hearth/apps/vectors
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+      - name: Round trip with the real e2ee.js (10 rounds, fresh keys each)
+        working-directory: hearth/apps/vectors
+        run: ./roundtrip.sh 10
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev xvfb imagemagick pulseaudio
+      - name: Flutter
+        run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
+      - name: Rust (cargokit builds the core with the stable toolchain)
+        run: rustup toolchain install stable --profile minimal && rustc +stable --version
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze
+      - run: flutter test
+      # The Dart and Rust bridge code is generated (flutter_rust_bridge_codegen) and committed. This fails if someone
+      # changed the Rust API without regenerating it.
+      - name: Generated bridge code is up to date
+        run: |
+          cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked --quiet
+          flutter_rust_bridge_codegen generate
+          git diff --exit-code -- lib/src/rust ../core/crates/cindrly-ffi/src
+          # A new generated file (a new API module) isn't in git yet, so git diff can't see it.
+          untracked="$(git status --porcelain --untracked-files=all -- lib/src/rust ../core/crates/cindrly-ffi/src)"
+          if [ -n "$untracked" ]; then echo "::error::Generated files that aren't committed:"; echo "$untracked"; exit 1; fi
+      # WebRTC stops the whole app when it finds no sound system at all (a CHECK in libwebrtc), and the runner has no
+      # sound card: a PulseAudio server with a silent output stands in for one.
+      - name: Sound server
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+      - name: Integration test (Xvfb)
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1280x800x24" flutter test integration_test -d linux --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### Linux"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+      - run: flutter build linux --release
+      - name: Screenshot
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            build/linux/x64/release/bundle/cindrly & app=$!
+            sleep 25
+            import -window root "$RUNNER_TEMP/shots/linux.png"
+            kill $app'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-linux
+          path: |
+            hearth/apps/app/build/linux/x64/release/bundle
+            ${{ runner.temp }}/shots/*.png
+          retention-days: 7
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Flutter
+        run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
+      - name: Rust (cargokit adds the Android targets itself)
+        run: rustup toolchain install stable --profile minimal
+      - run: flutter pub get --enforce-lockfile
+      # A debug APK is always signed with Flutter's throwaway debug key; it is not the release key and holds no secret.
+      - run: flutter build apk --debug
+      - name: What's inside
+        run: |
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          ls -l "$apk"
+          {
+            echo "### Android"
+            echo "- APK size: $(( $(stat -c%s "$apk") / 1024 / 1024 )) MB (debug, all ABIs)"
+            echo "- Native libraries:"
+            unzip -l "$apk" 'lib/*' | awk '/lib\//{printf "  - %s (%d KB)\n", $4, $1/1024}'
+          } >> "$GITHUB_STEP_SUMMARY"
+          unzip -l "$apk" | grep -q 'lib/arm64-v8a/libcindrly_ffi.so'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-android-debug
+          path: hearth/apps/app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
+
+  android-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+    env:
+      SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Flutter
+        run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - run: flutter pub get --enforce-lockfile
+      # GitHub's Linux runners have KVM; the emulator needs to be allowed to use it.
+      - name: Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$sdk/sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          echo no | "$sdk/avdmanager" create avd -n m0 -k "$SYSTEM_IMAGE" -d pixel_6 --force
+          nohup "$ANDROID_HOME/emulator/emulator" -avd m0 -no-window -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb=$ANDROID_HOME/platform-tools/adb
+          timeout 600 "$adb" wait-for-device
+          for i in $(seq 1 90); do
+            [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+            [ "$i" = 90 ] && { echo "::error::The emulator didn't finish starting."; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+            sleep 10
+          done
+          "$adb" shell settings put global window_animation_scale 0
+          "$adb" shell settings put global transition_animation_scale 0
+          "$adb" shell settings put global animator_duration_scale 0
+      - name: Integration test (emulator)
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          flutter test integration_test -d emulator-5554 --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### Android emulator"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The newest released Xcode 26 on the runner (as in hearth-apps.yml).
+      - name: Xcode 26
+        run: |
+          x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|_rc' | sort -V | tail -1)"
+          if [ -z "$x" ]; then echo "::error::No Xcode 26 on this runner."; exit 1; fi
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: Flutter
+        run: ../tool/install-flutter.sh macos "$RUNNER_TEMP/sdk"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - run: flutter pub get --enforce-lockfile
+      - name: Build for the simulator (unsigned)
+        run: flutter build ios --simulator --debug 2>&1 | tee "$RUNNER_TEMP/build.log"
+      # Swift Package Manager: Flutter falls back to CocoaPods for every plugin without a Package.swift, and then
+      # writes a Podfile. The summary lists which plugins needed it.
+      - name: Swift Package Manager or CocoaPods
+        if: always()
+        run: |
+          {
+            echo "### iOS: Swift Package Manager"
+            if [ -f ios/Podfile.lock ]; then
+              echo "CocoaPods was still needed for:"; sed -n '/^PODS:/,/^$/p' ios/Podfile.lock | grep -E '^  - [^ ]' | sed 's/^  /  /'
+            else
+              echo "No CocoaPods: every plugin came through Swift Package Manager."
+            fi
+            grep -i -A6 'do not support Swift Package Manager\|does not support Swift Package Manager' "$RUNNER_TEMP/build.log" || true
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          for k in sorted((k for k in d if 'SimRuntime.iOS-26' in k), reverse=True):
+              p = [x for x in d[k] if x['name'].startswith('iPhone')]
+              if p:
+                  print(p[0]['udid']); break
+          ")"
+          if [ -z "$udid" ]; then echo "::error::No iOS 26 iPhone simulator on this runner."; exit 1; fi
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Start the simulator
+        timeout-minutes: 15
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          xcrun simctl boot "$UDID" || true
+          for i in $(seq 1 60); do
+            if xcrun simctl list devices | grep "$UDID" | grep -q '(Booted)'; then break; fi
+            [ "$i" = 60 ] && { echo "::error::The simulator didn't start within 10 minutes."; exit 1; }
+            sleep 10
+          done
+      - name: Integration test (simulator)
+        timeout-minutes: 30
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+        run: |
+          set -o pipefail
+          flutter test integration_test -d "$UDID" --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### iOS simulator"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+      # The Rust core linked into a Notification Service Extension executable (device build, arm64): how much it adds.
+      # Memory use at run time needs a real iPhone (milestone M5).
+      - name: Notification Service Extension size probe
+        run: |
+          { echo "### iOS Notification Service Extension"; ../tool/nse-probe/build.sh "$RUNNER_TEMP/nse"; } >> "$GITHUB_STEP_SUMMARY"
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Xcode 26
+        run: |
+          x="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -viE 'beta|_rc' | sort -V | tail -1)"
+          if [ -z "$x" ]; then echo "::error::No Xcode 26 on this runner."; exit 1; fi
+          sudo xcode-select -s "$x"
+          xcodebuild -version
+      - name: Flutter
+        run: ../tool/install-flutter.sh macos "$RUNNER_TEMP/sdk"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - run: flutter pub get --enforce-lockfile
+      - name: Build (unsigned)
+        run: flutter build macos --release 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Swift Package Manager or CocoaPods
+        if: always()
+        run: |
+          {
+            echo "### macOS: Swift Package Manager"
+            if [ -f macos/Podfile.lock ]; then
+              echo "CocoaPods was still needed for:"; sed -n '/^PODS:/,/^$/p' macos/Podfile.lock | grep -E '^  - [^ ]'
+            else
+              echo "No CocoaPods: every plugin came through Swift Package Manager."
+            fi
+            echo "- App size: $(du -sh build/macos/Build/Products/Release/Cindrly.app | cut -f1)"
+            echo "- Sandbox entitlements: $(codesign -d --entitlements - --xml build/macos/Build/Products/Release/Cindrly.app 2>/dev/null | grep -o 'com.apple.security[a-z.-]*' | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Integration test
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          flutter test integration_test -d macos --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### macOS"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Zip the app
+        run: ditto -c -k --keepParent build/macos/Build/Products/Release/Cindrly.app "$RUNNER_TEMP/Cindrly-macos-unsigned.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-macos-unsigned
+          path: ${{ runner.temp }}/Cindrly-macos-unsigned.zip
+          retention-days: 7
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: hearth/apps/app
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Flutter
+        run: ../tool/install-flutter.sh windows "$RUNNER_TEMP/sdk"
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build windows --release
+      - name: Integration test
+        timeout-minutes: 30
+        run: |
+          set -o pipefail
+          flutter test integration_test -d windows --reporter expanded 2>&1 | tee "$RUNNER_TEMP/it.log"
+      - name: Results
+        if: always()
+        run: |
+          {
+            echo "### Windows"
+            grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true
+            echo "- Release folder: $(du -sh build/windows/x64/runner/Release | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-windows-unsigned
+          path: hearth/apps/app/build/windows/x64/runner/Release
+          retention-days: 7
