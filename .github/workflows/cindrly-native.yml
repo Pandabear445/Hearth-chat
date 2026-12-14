@@ -186,6 +186,8 @@ jobs:
         working-directory: hearth/apps/app
     env:
       SYSTEM_IMAGE: 'system-images;android-35;google_apis;x86_64'
+      # One place for the emulator's device, for both avdmanager (which writes it) and the emulator (which reads it).
+      ANDROID_AVD_HOME: ${{ github.workspace }}/../avd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,6 +209,7 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$sdk/sdkmanager" --licenses > /dev/null || true
           "$sdk/sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" | tail -5
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd -n m0 -k "$SYSTEM_IMAGE" -d pixel_6 --force
           "$ANDROID_HOME/emulator/emulator" -accel-check || true
           nohup "$ANDROID_HOME/emulator/emulator" -avd m0 -no-window -no-boot-anim -no-snapshot -no-audio \
@@ -238,6 +241,10 @@ jobs:
           { echo "### Android emulator"; grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true; } >> "$GITHUB_STEP_SUMMARY"
 
   ios:
+    # After the macOS job: this account gets few Mac machines at once, and a job waiting for one is cancelled after 15
+    # minutes, so the two Mac jobs take turns.
+    needs: macos
+    if: always()
     runs-on: macos-26
     timeout-minutes: 60
     defaults:
