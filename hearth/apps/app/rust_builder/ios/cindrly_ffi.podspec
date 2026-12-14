@@ -20,7 +20,9 @@ A new Flutter FFI plugin project.
   s.source           = { :path => '.' }
   s.source_files = 'Classes/**/*'
   s.dependency 'Flutter'
-  s.platform = :ios, '17.0'
+  # Low on purpose: CocoaPods checks this against the Podfile Flutter generates (iOS 13 by default). The app itself
+  # targets iOS 17 (Runner's IPHONEOS_DEPLOYMENT_TARGET), and the Rust library is built for that.
+  s.platform = :ios, '13.0'
 
   # Flutter.framework does not contain a i386 slice.
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES', 'EXCLUDED_ARCHS[sdk=iphonesimulator*]' => 'i386' }

@@ -398,7 +398,7 @@ Store submission is M7, but both stores constrain how the app is built, so these
 
 **macOS (one build, two channels)**
 - The App Sandbox is **on** in every macOS build, including the notarized DMG. Flutter's template already turns it on. One sandboxed app is simpler than a sandboxed and an unsandboxed one that behave differently.
-- Entitlements are kept to what the MVP needs: outgoing network, microphone, camera, files the user picks, and a Keychain access group. Each new entitlement has to be justified in App Review, so it is added only with the feature that needs it.
+- Entitlements are kept to what the MVP needs: outgoing network, incoming network (WebRTC receives on the UDP ports it opens for a call), microphone, camera, files the user picks, and (from M5, with signing) a Keychain access group. Each new entitlement has to be justified in App Review, so it is added only with the feature that needs it.
 - Screen share uses ScreenCaptureKit, which works in the sandbox after the user allows screen recording.
 - Start at login uses `SMAppService` and the menu bar icon uses `NSStatusItem`. Both are allowed in the sandbox.
 - Sparkle auto-update is built **only** into the DMG channel. The Mac App Store build updates through the store and must not contain an updater. The channel is a build-time flag (`--dart-define=CINDRLY_CHANNEL=direct|store`).

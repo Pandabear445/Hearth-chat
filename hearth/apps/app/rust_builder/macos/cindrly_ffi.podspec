@@ -21,7 +21,8 @@ A new Flutter FFI plugin project.
   s.source_files     = 'Classes/**/*'
   s.dependency 'FlutterMacOS'
 
-  s.platform = :osx, '14.0'
+  # Low on purpose: CocoaPods checks this against the Podfile Flutter generates. The app targets macOS 14.
+  s.platform = :osx, '10.15'
   s.pod_target_xcconfig = { 'DEFINES_MODULE' => 'YES' }
   s.swift_version = '5.0'
 

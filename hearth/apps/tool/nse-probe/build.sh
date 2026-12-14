@@ -22,7 +22,8 @@ build() { # name, extra swiftc flags...
   xcrun strip -x "$out/$name"
 }
 build nse-without-core
-build nse-with-core -D CINDRLY_RUST -import-objc-header "$core/crates/cindrly-ffi/include/cindrly_nse.h" -L "$(dirname "$lib")" -lcindrly_ffi
+# The .a itself, not -lcindrly_ffi: the same folder has a .dylib too, which the linker would prefer.
+build nse-with-core -D CINDRLY_RUST -import-objc-header "$core/crates/cindrly-ffi/include/cindrly_nse.h" "$lib"
 
 size() { stat -f%z "$1"; }
 kb() { echo "$(( ($1 + 1023) / 1024 )) KB"; }
