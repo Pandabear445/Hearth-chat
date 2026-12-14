@@ -25,7 +25,8 @@ esac
 mkdir -p "$dest"
 archive="$dest/$(basename "$file")"
 curl -fsSL --retry 3 -o "$archive" "$base/$file"
-got="$(sha256sum "$archive" | cut -d' ' -f1)"
+# Read from stdin: Git Bash on Windows puts a "\" before the hash when the path has backslashes.
+got="$(sha256sum < "$archive" | cut -d' ' -f1)"
 if [ "$got" != "$sha" ]; then
   echo "::error::Flutter download doesn't match its pinned sha256 (got $got)." >&2
   exit 1

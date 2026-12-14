@@ -205,12 +205,20 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | "$sdk/sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" > /dev/null
+          yes | "$sdk/sdkmanager" --licenses > /dev/null || true
+          "$sdk/sdkmanager" --install emulator platform-tools "$SYSTEM_IMAGE" | tail -5
           echo no | "$sdk/avdmanager" create avd -n m0 -k "$SYSTEM_IMAGE" -d pixel_6 --force
-          nohup "$ANDROID_HOME/emulator/emulator" -avd m0 -no-window -no-boot-anim -no-snapshot \
+          "$ANDROID_HOME/emulator/emulator" -accel-check || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd m0 -no-window -no-boot-anim -no-snapshot -no-audio \
             -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emu=$!
           adb=$ANDROID_HOME/platform-tools/adb
-          timeout 600 "$adb" wait-for-device
+          # Until the emulator shows up in adb, and saying why if it dies or never does (its log).
+          for i in $(seq 1 60); do
+            "$adb" devices | grep -q '^emulator-5554' && break
+            if ! kill -0 "$emu" 2>/dev/null || [ "$i" = 60 ]; then echo "::error::The emulator didn't start."; tail -80 "$RUNNER_TEMP/emulator.log"; exit 1; fi
+            sleep 10
+          done
           for i in $(seq 1 90); do
             [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
             [ "$i" = 90 ] && { echo "::error::The emulator didn't finish starting."; tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
