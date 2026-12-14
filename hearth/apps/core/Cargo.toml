@@ -1,0 +1,41 @@
+# The Cindrly native apps' Rust core: every byte format and every key-trust decision that has to match the web
+# client (hearth/public/js/e2ee.js). No network, no files, no async runtime: the Dart app does all I/O.
+[workspace]
+resolver = "3"
+members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-vec"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Exact versions are pinned by Cargo.lock (committed). flutter_rust_bridge is pinned here too: it must match the Dart
+# package of the same version in app/pubspec.yaml.
+aes-gcm = "0.10.3"
+argon2 = "0.5.3"
+base64 = "0.22.1"
+hex = "0.4.3"
+hkdf = "0.12.4"
+pbkdf2 = { version = "0.12.2", default-features = false, features = ["hmac"] }
+sha2 = "0.10.9"
+unicode-normalization = "0.1.26"
+zeroize = "1.9.2"
+p256 = { version = "0.13.2", features = ["ecdh", "ecdsa", "pkcs8"] }
+ml-kem = { version = "0.2.3", features = ["deterministic"] }
+kem = "0.3.0-pre.0"
+rand_core = { version = "0.6", features = ["getrandom"] }
+serde_json = "1.0.157"
+flutter_rust_bridge = "=2.13.0"
+cindrly-crypto = { path = "crates/cindrly-crypto" }
+
+# Argon2id with 64 MiB is far too slow unoptimised (seconds per login in a debug build), so dependencies are always
+# built with optimisations, even in debug builds of the app.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = "debuginfo"

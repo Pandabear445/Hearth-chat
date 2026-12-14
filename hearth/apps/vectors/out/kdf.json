@@ -1,0 +1,49 @@
+{
+  "e2eeSha256": "37b6824a8a829bef3f0c8697ee0ece2e2f7c4f1b1026d80ae8ec51dea1d72807",
+  "argon2id": [
+    {
+      "name": "app smoke test",
+      "password": "cindrly-m0-smoke",
+      "salt": "Y2luZHJseS1tMC1zYWx0IQ==",
+      "authKey": "03d5bd7b41fde6bfd3ca58746970c9137ed0f0cddbd351485378faca1abefdce"
+    },
+    {
+      "name": "fullwidth letters (NFKC)",
+      "password": "correct horse ＢＡＴＴＥＲＹ staple",
+      "salt": "AQgPFh0kKzI5QEdOVVxjag==",
+      "authKey": "aa9d8e5ea75e1439de176703a41b80764e1155afeddef7d83932220a7c052a32"
+    },
+    {
+      "name": "accents and emoji",
+      "password": "pässwörd 🔥 ﬁ",
+      "salt": "AgkQFx4lLDM6QUhPVl1kaw==",
+      "authKey": "c0e2ab5ee356f1274b4fd4d5f10f4feea20b9080dd2f5f564d5b2e46cb521b53"
+    },
+    {
+      "name": "short ascii",
+      "password": "hunter2",
+      "salt": "AwoRGB8mLTQ7QklQV15lbA==",
+      "authKey": "2498ccf137cc94c4dfe38e7296e48083939f5dc8230f5e000623073bae6494ff"
+    }
+  ],
+  "pbkdf2": [
+    {
+      "name": "mixed-case username",
+      "username": "Alice",
+      "password": "hunter2",
+      "authKey": "0c75f747eebee6471369d50d26fa1159270e4ea42a58de6292684bcf9c6ec17d"
+    },
+    {
+      "name": "non-ascii, not normalised",
+      "username": "ÉVE",
+      "password": "ＢＡＴ",
+      "authKey": "5c15d818d5da2c446c74845536240c4ff3b97791ab44d5c4a3ad882e8ecd31e1"
+    }
+  ],
+  "envelope": {
+    "password": "envelope test",
+    "salt": "CRAXHiUsMzpBSE9WXWRrcg==",
+    "encPrivateKey": "wxxc12qLqxyW3jL9:9jwKoDcSAOi1jVeUEbL37/iyrjriWdiUw/DvTxxfO9w1ishfpYxS+nchYtJhtOvBIANNByfyATdPyUF7Wk+6Mma8jCwdJfEkHSlW/0mOhKaXMQf1JG+v97ZigqM87NyxOHxIVJIWr3sEy4cts49lZ+nhswn4JUYkGT1xep74qqfUVdmgLCYJM+5fGFFLYuSRz4RyMOtQploDChAU8PxIivWcoR2z65mDM0FrWOUxp6qreMN0/yYVt/j/sDj6vxAxkZZO1LtHJbjIfVw+w9kTWJvIVn+3i6ggCPvdmijl+A==",
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbjPtJWuDQcielk0kCXNKOcnnsRCr59bJJbsMtXgaHp/Vi79UIg8/uCrVTyf0m0SVcAhXVoFVLh2oAPW+m1oQ/w=="
+  }
+}

@@ -1,0 +1,6 @@
+# The Rust version every build uses (CI and local). rustup installs it on first use. Targets for phones and other
+# systems are added by the build that needs them (rustup target add), so a desktop build doesn't download them all.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
