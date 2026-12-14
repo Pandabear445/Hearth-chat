@@ -310,7 +310,7 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 | M4 | Chat UI MVP | 22–30 | Every MVP screen has golden tests on Linux, plus safety numbers and the TOFU warning. The owner uses the Linux or Windows build daily against the real server. An internal Android build is on the owner's phone. | **Daily use and feedback** (about 30 min a day). Install the internal Android build. Enroll in Apple Developer if not already enrolled. |
 | M5 | Push + background | 7–10 | A locked iPhone shows a decrypted DM preview. Android with ntfy does the same. The desktop tray shows notifications with the window closed. Resume refetches `/bootstrap` correctly. | Test on a real iPhone (TestFlight internal) and an Android phone. Confirm the server's APNs key and `PUSH_HOSTS`. |
 | M6 | Calls | 12–16 | 1:1 and channel calls between the web client and the app on all 4 platforms. Desktop screen share is visible in the browser. Android rings in the background. iOS uses CallKit in the foreground and background. The CI interop test with Chromium passes. | **Real-device call testing**: Bluetooth, speaker, network switching, a second person. About 3–5 sessions. |
-| M7 | Hardening + store release | 8–12 | Security review gate closed. Accessibility pass. Signed builds on all 4: TestFlight external beta, Play closed testing, notarized DMG, signed Windows installer. Old shells upgrade in place. Store listings, privacy labels, data-safety form and export-compliance answers done. Demo server for reviewers. | Apple, Google and Microsoft accounts plus certificates (§8). Fill in and sign the store forms. Answer App Review. Provide demo credentials. Approve the production-environment signing runs. |
+| M7 | Hardening + store release | 8–12 | Security review gate closed. Accessibility pass. Signed builds on all 4: TestFlight external beta, Play closed testing, notarized DMG, signed Windows installer, and Mac App Store and Microsoft Store submissions (§11). Old shells upgrade in place. Store listings, privacy labels, data-safety form and export-compliance answers done. Demo server for reviewers. | Apple, Google and Microsoft accounts plus certificates (§8). Fill in and sign the store forms. Answer App Review. Provide demo credentials. Approve the production-environment signing runs. |
 | Pre-launch server work | FCM sender + `type:'fcm'` subscription; APNs VoIP topic for PushKit | 4–6 | Play users without a UnifiedPush distributor get notifications. A killed iPhone app rings. | Create the Firebase project and service account. Enable VoIP push for the bundle ID. |
 | **MVP total** | | **~90–120** | Public 1.0 on all 4 | Roughly 20–30 owner-days spread over the MVP |
 | P1–P4 | Parity waves (§3) | +120–160 | Feature parity, except admin and payments | Ongoing testing and store updates |
@@ -335,8 +335,8 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 |---|---|---|---|
 | iPhone | TestFlight (internal from M5, external at M7), then the App Store | Apple Developer Program. The existing ASC API key in GitHub secrets is used by fastlane on the macos-26 runners. Bundle ID `app.hearth.mobile`, plus app groups and Keychain sharing for the extension. | Built without a Mac. Push works only in builds signed by the publisher. Self-hosters who want push must sign their own build; documented. |
 | Android | Play internal → closed → production. Also a signed APK on the server's `/download` and GitHub releases for UnifiedPush users. | Existing upload keystore and Play App Signing. | Play requires a data-safety form, justification for each foreground-service type plus a demo video, and an account-deletion URL (existing delete-account.html). |
-| macOS | **Primary: notarized DMG** (Developer ID) with Sparkle auto-update. Optional: Mac App Store later. | Developer ID Application certificate (.p12) as a new GitHub secret. Notarization through `notarytool` with the ASC key. Sparkle uses Ed25519 (re-encode the existing update key). | The Mac App Store adds sandbox limits (tray, start at login) and review time for little gain. Recommended later, not at launch. |
-| Windows | **Primary: signed installer** (Inno Setup .exe, or MSIX for sideloading) with WinSparkle auto-update. Optional: Microsoft Store listing of the MSIX. | Existing Azure Artifact Signing / SignPath steps in hearth-apps.yml. | SmartScreen trust builds up over time on the signing identity. The Store listing removes that friction. |
+| macOS | **Notarized DMG** (Developer ID) with Sparkle auto-update, **and the Mac App Store** (decided, §11). | Developer ID Application certificate (.p12) as a new GitHub secret. Notarization through `notarytool` with the ASC key. Sparkle uses Ed25519 (re-encode the existing update key). The store build needs Apple Distribution and Mac Installer Distribution certificates and a provisioning profile. | Both channels ship the same sandboxed app; only the store build leaves out Sparkle (§11). |
+| Windows | **Signed installer** (Inno Setup .exe) with WinSparkle auto-update, **and the Microsoft Store** (MSIX, decided, §11). | Existing Azure Artifact Signing / SignPath steps in hearth-apps.yml. The Store signs the MSIX itself. | SmartScreen trust builds up over time on the signing identity. The Store listing removes that friction. |
 
 **CI:** a new `cindrly-native.yml` with these jobs:
 - `core` (ubuntu)
@@ -368,7 +368,7 @@ None is needed for the MVP betas. Needed before public launch:
 |---|---|
 | Apple Developer Program (iOS, macOS, TestFlight, notarization) | $99 a year, needed for iPhone and Mac. Skip it only if the existing account is already paid. |
 | Google Play developer account | $25 once (may already be paid for the current app) |
-| Microsoft Store | Optional. Free for individual developers. |
+| Microsoft Store | Free for individual developers (decided: the app is listed there, §11). |
 | Windows code signing | Already set up. Azure Artifact Signing is about $10 a month; SignPath is free for open-source projects. |
 | Firebase (FCM) | Free |
 | GitHub Actions (macOS, Windows, Linux runners) | Free for a public repository. A private repository would pay for macOS minutes at a 10x multiplier, potentially tens of dollars a month. |
@@ -377,16 +377,42 @@ None is needed for the MVP betas. Needed before public launch:
 | Agent compute | 90–120 agent-days for the MVP, 210–280 to parity. Billed by the owner's Claude plan. |
 | Optional external crypto audit before a wide launch | Typically several thousand to tens of thousands of dollars. Recommended but not required for the beta. |
 
-## 11. Decisions the owner must make (by M0 unless noted)
+## 11. Decisions
 
-1. **Minimum OS versions.** Proposed: iOS 17, macOS 14, Android 8, Windows 10 (1809+).
-2. **Mac distribution.** Notarized download only (recommended), or the Mac App Store as well.
-3. **Windows distribution.** Signed installer only (recommended), or a Microsoft Store listing as well.
-4. **Server work before launch.** Approve FCM and VoIP push (§9) before the public Play and iOS releases. Delta sync can wait.
-5. **Trust pins on a new install.** Accept trust-on-first-use with safety numbers for the MVP, with pin sync in P3 (recommended).
-6. **Name and IDs.** The store name "Cindrly", keeping the existing `app.hearth.*` IDs so current users update in place.
-7. **Network.** Allow dl.google.com for in-container Android builds (optional; CI works without it).
-8. **By M7.** Whether to pay for an external crypto audit before a wide public launch.
+The owner answered the M0 questions on 2026-12-14. These answers are final unless the owner changes them.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Minimum OS versions | **iOS 17, macOS 14, Android 8.0 (API 26), Windows 10 1809 (build 17763) or later.** |
+| 2 | Mac distribution | **Both:** a notarized DMG (Developer ID) for direct download, **and** the Mac App Store. |
+| 3 | Windows distribution | **Both:** a signed installer for direct download, **and** the Microsoft Store (MSIX). |
+| 4 | Server work before launch | **Yes:** FCM and VoIP push (§9) are built before the public Play and iOS releases. Delta sync can wait. |
+| 5 | Trust pins on a new install | **Trust-on-first-use plus safety numbers** for the MVP. Pin sync between a user's own devices comes in P3. |
+| 6 | Name and IDs | The name people see is **Cindrly**. The existing `app.hearth.*` IDs stay (iOS and Android `app.hearth.mobile`, desktop `app.hearth.desktop`), so current installs update in place. |
+| 7 | Network | Android builds run on CI only. `dl.google.com` stays blocked in the cloud container. |
+| 8 | By M7 | Whether to pay for an external crypto audit before a wide public launch. Still open. |
+
+### What decisions 2 and 3 mean for the build from M0 on
+
+Store submission is M7, but both stores constrain how the app is built, so these rules hold from the first commit:
+
+**macOS (one build, two channels)**
+- The App Sandbox is **on** in every macOS build, including the notarized DMG. Flutter's template already turns it on. One sandboxed app is simpler than a sandboxed and an unsandboxed one that behave differently.
+- Entitlements are kept to what the MVP needs: outgoing network, microphone, camera, files the user picks, and a Keychain access group. Each new entitlement has to be justified in App Review, so it is added only with the feature that needs it.
+- Screen share uses ScreenCaptureKit, which works in the sandbox after the user allows screen recording.
+- Start at login uses `SMAppService` and the menu bar icon uses `NSStatusItem`. Both are allowed in the sandbox.
+- Sparkle auto-update is built **only** into the DMG channel. The Mac App Store build updates through the store and must not contain an updater. The channel is a build-time flag (`--dart-define=CINDRLY_CHANNEL=direct|store`).
+- Signing: Developer ID Application for the DMG; Apple Distribution plus Mac Installer Distribution certificates and a provisioning profile for the store. Both use the bundle ID `app.hearth.desktop`.
+
+**Windows (one app, two packages)**
+- Direct download: the signed installer (Inno Setup .exe) with WinSparkle, signed with the existing Azure Artifact Signing / SignPath set-up.
+- Microsoft Store: an MSIX package built from the same `flutter build windows` output. The Store signs it, and WinSparkle is left out (`CINDRLY_CHANNEL=store`). Minimum version in the manifest: 10.0.17763.0.
+- The app runs with package identity in the MSIX. It only writes to the folders that path_provider returns (never next to the .exe), so writes are not virtualized differently between the two packages.
+- Start at login uses an MSIX `StartupTask` in the Store package and the Run registry key in the installer.
+- The secret store uses DPAPI, which works the same in both packages.
+
+**Mobile**
+- Android `minSdk` 26. iOS deployment target 17.0. macOS deployment target 14.0.
 
 ## 12. Top risks and fallbacks
 
@@ -428,9 +454,9 @@ None is needed for the MVP betas. Needed before public launch:
 - Fill in the store forms and answer the app reviewers. Agents prepare the answers.
 - Approve the release builds.
 
-**What you need to decide now:**
-1. Which oldest phones and computers to support. Suggested: iPhone iOS 17, Android 8, macOS 14, Windows 10.
-2. Mac and Windows downloads from your site only (suggested), or the Mac App Store and Microsoft Store as well.
-3. Whether to approve two small server additions before the public launch: Google's notification service, so Android phones get notifications without an extra app, and iPhone call ringing while the app is closed.
-4. Whether a new device starts by trusting the people you talk to and lets you double-check them with safety numbers (suggested), until syncing that trust between your own devices arrives later.
-5. Whether to pay for an outside security audit before a big public launch (recommended, optional).
+**What you decided (details in §11):**
+1. Oldest supported: iPhone iOS 17, Android 8, macOS 14, Windows 10 (1809).
+2. Mac and Windows apps are offered both as downloads from your site and in the Mac App Store and Microsoft Store.
+3. The two server additions (Google's notification service for Android, and iPhone call ringing while the app is closed) are built before the public launch.
+4. A new device trusts the people you talk to the first time and lets you double-check them with safety numbers, until syncing that trust between your own devices arrives later.
+5. Still open: whether to pay for an outside security audit before a big public launch (recommended, optional).
