@@ -467,7 +467,7 @@ test('a plain install that already ran as root is restarted the same way, with a
   try {
     const r = lab.run('--yes', lab.zip);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /Hearth runs as root/);
+    assert.match(r.stdout, /Cindrly runs as root/);
     const calls = await lab.started();
     assert.match(calls, /^node server\/index\.js as=root /m);
     assert.doesNotMatch(calls, /setpriv|chown/);
@@ -545,7 +545,7 @@ test('a look-alike "node server/index.js" started by another account never decid
     await sleep(300);
     const r = asRoot.run('--yes', asRoot.zip);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /Hearth runs as root/);
+    assert.match(r.stdout, /Cindrly runs as root/);
     assert.match(await asRoot.started(), /^node server\/index\.js as=root /m);
   } finally { asRoot.done(); }
 });
@@ -556,7 +556,7 @@ test('updating an older Docker install keeps visitors\' addresses: TRUST_PROXY i
   try {
     const r = lab.run('--yes', lab.zip);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /Hearth now only believes Caddy's network, 172\.19\.0\.0\/16/);
+    assert.match(r.stdout, /Cindrly now only believes Caddy's network, 172\.19\.0\.0\/16/);
     const envFile = path.join(lab.app, '.env');
     const env = fs.readFileSync(envFile, 'utf8');
     assert.match(env, /^HEARTH_BIND=127\.0\.0\.1\n# Added by hearth-update/m, 'appended on a line of its own');

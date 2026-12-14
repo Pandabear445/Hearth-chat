@@ -2,3 +2,12 @@
 # history, so a finding in an old commit is listed by its fingerprint). Only made-up test values belong here.
 # Fake GIF provider key in the "API keys are sealed at rest" test.
 dde6609d2d22e5495b1c6b40b477b0d71bcaccb1:hearth/test/admin-hardening.test.js:generic-api-key:266
+# The same fake key again where later commits rewrote that file (a full local scan reports these too).
+35dc8a7676ba0acd46ca8d0cdf5d93ad82cc652e:hearth/test/admin-hardening.test.js:generic-api-key:266
+4e901f70da66279129f91cf8d4c574cce9759612:hearth/test/admin-hardening.test.js:generic-api-key:266
+# Swift declarations named privateKey (a type, not a value): the push key API in the iOS HearthKit package.
+0e715ffba53a8a7aff032d5c92836c5fa354eef8:hearth/mobile/ios-native/HearthKit/API.md:generic-api-key:123
+0e715ffba53a8a7aff032d5c92836c5fa354eef8:hearth/mobile/ios-native/HearthKit/Sources/HearthKit/DeviceKeys.swift:generic-api-key:15
+# Made-up phone key and auth secret of the push decryption test vector (test/apns.test.js and the iOS tests).
+0e715ffba53a8a7aff032d5c92836c5fa354eef8:hearth/test/fixtures/apns-enc-vector.json:generic-api-key:3
+0e715ffba53a8a7aff032d5c92836c5fa354eef8:hearth/test/fixtures/apns-enc-vector.json:generic-api-key:5

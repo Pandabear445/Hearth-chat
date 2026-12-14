@@ -600,7 +600,7 @@ if [ "$ACTION" = logs ]; then
 fi
 
 if [ "$ACTION" = status ]; then
-  printf '\n%sHearth status%s\n' "$c_b" "$c_0"
+  printf '\n%sCindrly status%s\n' "$c_b" "$c_0"
   printf '  folder:    %s\n  runs as:   %s%s\n  version:   %s\n  port:      %s\n' "$DIR" "$MODE" "${UNIT:+ ($UNIT)}" "$(version)" "$PORT"
   if healthy 3; then ok "Cindrly is answering."; else warn "Cindrly is not answering right now. See: hearth-update --logs"; fi
   printf '  free disk: %s MB\n' "$(free_mb "$DIR")"
@@ -663,7 +663,7 @@ check_update "$ZIP" "$WORK/update.zip"
 # Is the current version still on the old "every private address is a proxy" rule? (See trust_proxy_upgrade.)
 OLD_TRUST_RULE=0; [ -f server/proxytrust.js ] || OLD_TRUST_RULE=1
 
-printf '\n%sHearth update%s\n  folder:  %s\n  runs as: %s%s\n  current: %s\n\n' "$c_b" "$c_0" "$DIR" "$MODE" "${UNIT:+ ($UNIT)}" "$(version)"
+printf '\n%sCindrly update%s\n  folder:  %s\n  runs as: %s%s\n  current: %s\n\n' "$c_b" "$c_0" "$DIR" "$MODE" "${UNIT:+ ($UNIT)}" "$(version)"
 
 # Enough room for the unpacked update, the backup and (Docker) the new image?
 NEED_MB=$(( $(du -sm --exclude=uploads --exclude=upload-parts --exclude=backups --exclude=downloads data 2>/dev/null | cut -f1 || echo 0) + 400 ))
