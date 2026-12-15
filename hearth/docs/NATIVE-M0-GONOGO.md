@@ -4,27 +4,29 @@ Status: 2026-12-14. Milestone M0 of [NATIVE-APPS-PLAN.md](NATIVE-APPS-PLAN.md): 
 workflow (`.github/workflows/cindrly-native.yml`) for all five platforms, and the checks the plan lists before the
 real work starts. How to build and run everything: [../apps/README.md](../apps/README.md).
 
-**Verdict: GO on everything that could be checked in the Linux container. The other four platforms are pending the
-first CI run** (the list of what to check is at the end). Nothing found so far argues against the plan; four things
-need follow-up work, listed under "Findings".
+**Verdict: GO.** CI run 49422661676 (commit a82370f, 2026-12-15) passed on all five platforms: the app started on a
+Linux desktop, a Windows Server 2025 runner, a macOS 26 runner, an Android 15 emulator and an iOS 26.5 simulator, and on
+each one the Rust core matched e2ee.js, SQLCipher worked and WebRTC connected. Getting there needed two fixes: Android
+needs the ACCESS_NETWORK_STATE permission (libwebrtc's network monitor crashed the app without it), and the iOS job
+runs after the macOS one (this account gets few Mac runners at once). The follow-ups are listed under "Findings".
 
 ## Results
 
-"Here" means the cloud agents' Linux container (Ubuntu 24.04, x86_64, no GPU, no sound card, Xvfb). "Pending CI"
-means the workflow builds and tests it, but it has not run yet.
+"Here" means the cloud agents' Linux container (Ubuntu 24.04, x86_64, no GPU, no sound card, Xvfb). The other columns
+are from CI run 49422661676 (GitHub's runners).
 
 | # | Check (plan §6, M0) | Linux (here) | Android | iOS | macOS | Windows |
 |---|---|---|---|---|---|---|
 | 1 | `hearth/.dockerignore` excludes `apps` | Done | | | | |
 | 2 | Rust core tests, e2ee.js vectors, round trip | **Pass**: 8 Rust tests; vectors match e2ee.js; round trip 10/10 rounds (15 Rust + 3 e2ee.js checks per round) | | | | |
-| 3 | Unsigned build | **Pass** (release bundle, 55 MB unpacked) | Pending CI (debug APK) | Pending CI (simulator) | Pending CI | Pending CI |
-| 4 | The app calls Rust (flutter_rust_bridge) | **Pass**: Argon2id authKey equals e2ee.js; 198 ms release, 184 ms debug | Pending CI (emulator) | Pending CI (simulator) | Pending CI | Pending CI |
-| 5 | SQLCipher opens, encrypts, refuses without the key | **Pass**: SQLCipher 4.21.0 community | Pending CI (emulator) | Pending CI (simulator) | Pending CI | Pending CI |
-| 6 | flutter_webrtc builds and works | **Pass**: two peer connections + data channel inside the app | Pending CI (emulator) | Pending CI (simulator) | Pending CI | Pending CI |
-| 7 | Screen-capture path compiled and called | **Pass**: `desktopCapturer.getSources` lists 1 screen (X11) | n/a (P3) | n/a (P3) | Compiled only (calling it would ask for permission) | Pending CI (lists sources; nothing captured) |
+| 3 | Unsigned build | **Pass** (release bundle, 55 MB unpacked) | **Pass** (debug APK) | **Pass** (simulator) | **Pass** | **Pass** |
+| 4 | The app calls Rust (flutter_rust_bridge) | **Pass**: Argon2id authKey equals e2ee.js; 198 ms release, 184 ms debug | **Pass**: 145 ms (Android 15 emulator) | **Pass**: 416 ms (iOS 26.5 simulator) | **Pass**: 383 ms (macOS 26) | **Pass**: 130 ms (Windows Server 2025) |
+| 5 | SQLCipher opens, encrypts, refuses without the key | **Pass**: SQLCipher 4.21.0 community | **Pass** | **Pass** | **Pass** | **Pass** |
+| 6 | flutter_webrtc builds and works | **Pass**: two peer connections + data channel inside the app | **Pass** (after adding ACCESS_NETWORK_STATE) | **Pass** | **Pass** | **Pass** |
+| 7 | Screen-capture path compiled and called | **Pass**: `desktopCapturer.getSources` lists 1 screen (X11) | n/a (P3) | n/a (P3) | Compiled only (calling it would ask for permission) | **Pass**: lists 1 screen (nothing captured) |
 | 8 | Call and screen share against Chromium | **Moved to M6** (see below) | | | | |
-| 9 | iOS notification extension with the Rust core | | | Pending CI: arm64 size probe. Here: the core adds about 330 KB of code (x86_64, same LTO and dead-code removal). Memory at run time needs an iPhone (M5) | | |
-| 10 | Swift Package Manager for every plugin | | | All third-party plugins yes; **our own cindrly_ffi no** (CocoaPods). Pending CI to confirm the mixed build | Same as iOS | |
+| 9 | iOS notification extension with the Rust core | | | **Built** with the core linked (arm64 size in the run's summary). Here: the core adds about 330 KB of code. Memory at run time needs an iPhone (M5) | | |
+| 10 | Swift Package Manager for every plugin | | | All third-party plugins yes; **our own cindrly_ffi no** (CocoaPods). The mixed build works (CI); moving cindrly_ffi to SwiftPM is an M1 item | Same as iOS | |
 | 11 | Exact versions pinned | Done (table below) | | | | |
 
 The hello screen on Linux (release build under Xvfb) shows all three checks passing:
