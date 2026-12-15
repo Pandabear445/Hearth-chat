@@ -16,9 +16,11 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [dependencies]
 cindrly-crypto.workspace = true
 cindrly-keys.workspace = true
-serde_json.workspace = true
 flutter_rust_bridge.workspace = true
 zeroize.workspace = true
+# M3 (src/api/proto.rs): key types and payload JSON.
+p256.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
 
 [dev-dependencies]
 p256.workspace = true

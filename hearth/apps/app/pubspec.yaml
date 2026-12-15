@@ -40,6 +40,7 @@ dependencies:
     path: rust_builder
   flutter_webrtc: 1.8.0
   sqlite3: 3.9.3
+  drift: 2.36.0
   flutter_callkit_incoming: 3.1.6
 
 dev_dependencies:
@@ -52,6 +53,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: 6.0.0
+  drift_dev: 2.36.0
+  build_runner: 2.17.1
   integration_test:
     sdk: flutter
 

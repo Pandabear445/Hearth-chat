@@ -26,6 +26,13 @@ const PIECES = {
     cut(t, 'const clip = ', '\n', 'apns.js clip'),
     cut(t, '  function apnsBody(', '\n  }\n', 'apns.js apnsBody'),
   ].join(''),
+  // The "I'm not a robot" check: its limits, zeroBits and verifyCaptcha (gen-captcha.mjs runs them as they are).
+  'server/index.js#captcha': (t) => [
+    cut(t, 'const CAPTCHA_BASE = ', '\n', 'server/index.js CAPTCHA_BASE'),
+    cut(t, 'const CAPTCHA_MAX = ', '\n', 'server/index.js CAPTCHA_MAX'),
+    cut(t, 'function zeroBits(buf) {', '\n}\n', 'server/index.js zeroBits'),
+    cut(t, 'function verifyCaptcha(c, purpose, ip) {', '\n}\n', 'server/index.js verifyCaptcha'),
+  ].join(''),
   // The server's Web Push libraries, which make every push the phone decrypts: their locked versions and hashes.
   'package-lock.json#push-libraries': (t) => {
     const lock = JSON.parse(t).packages || {};
@@ -63,4 +70,19 @@ export function serverPushBody(hearth) {
 export function serverApnsBody(hearth, { webpush, pad, brandName }) {
   const code = source(hearth, 'server/apns.js#apnsBody');
   return vm.runInNewContext(`${code}\napnsBody`, { Buffer, JSON, String, webpush, pad, brandName });
+}
+
+/**
+ * zeroBits and verifyCaptcha as server/index.js defines them. verifyCaptcha runs with the signature, expiry, reuse and
+ * per-address difficulty checks stubbed to pass (they are the server's own business), so what is left is the proof of
+ * work itself: it throws for an answer the server would refuse.
+ */
+export function serverCaptcha(hearth, crypto) {
+  const code = source(hearth, 'server/index.js#captcha');
+  const fail = (status, message, code2) => { const e = new Error(message); e.status = status; e.code = code2; throw e; };
+  return vm.runInNewContext(`${code}\n({ zeroBits, verifyCaptcha, CAPTCHA_BASE, CAPTCHA_MAX })`, {
+    crypto, Number, String, Math, Map,
+    fail, captchaMode: () => 'on', safeEqual: () => true, captchaSig: () => '', now: () => 0,
+    usedCaptchas: new Map(), captchaDifficulty: () => 0, secEvent: () => {},
+  });
 }

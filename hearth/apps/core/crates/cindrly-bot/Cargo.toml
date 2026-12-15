@@ -1,0 +1,21 @@
+[package]
+name = "cindrly-bot"
+description = "Test bot for the end-to-end protocol tests (milestone M3): a Cindrly client over REST and Socket.IO, driven by JSON lines"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cindrly-bot"
+path = "src/main.rs"
+
+[dependencies]
+# All cryptography goes through the same bridge functions the app calls (cindrly-ffi src/api/proto.rs).
+cindrly_ffi = { path = "../cindrly-ffi" }
+serde_json = { workspace = true, features = ["preserve_order"] }
+ureq.workspace = true
+tungstenite.workspace = true
+hmac.workspace = true
+sha1.workspace = true
+base64.workspace = true

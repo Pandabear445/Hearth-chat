@@ -30,7 +30,9 @@
     "gen:keys-diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON keys-diff.mjs --targeted --out out/keys-diff.json",
     "check:keys-diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON keys-diff.mjs --targeted --check",
     "diff:keys": "./keys-diff.sh",
-    "reverse:keys": "./reverse.sh 50 keys"
+    "reverse:keys": "./reverse.sh 50 keys",
+    "gen:captcha": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-captcha.mjs",
+    "check:captcha": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-captcha.mjs --check"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"

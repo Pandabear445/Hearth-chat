@@ -1,0 +1,17 @@
+name: cindrly_sio_probe
+description: "Compares the socket_io_client package with Cindrly's own Socket.IO client against the server's socket.io version."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  cindrly:
+    path: ../../app
+  socket_io_client: 3.1.6
+
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlcipher

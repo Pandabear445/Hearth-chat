@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/proto.dart';
 import 'api/smoke.dart';
 
 import 'dart:async';
@@ -69,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1514075993;
+  int get rustContentHash => 571430032;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -81,14 +82,207 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
+  Future<AccountKeys> crateApiProtoAccountKeys({
+    required String username,
+    required String password,
+    required String kdf,
+    String? salt,
+  });
+
+  PqEnvelope crateApiProtoAddPqToEnvelope({
+    required List<int> wrapKey,
+    required String encPrivateKey,
+  });
+
+  BigInt? crateApiProtoC2Epoch({required String text});
+
+  bool crateApiProtoCanonicalKey({required String publicKey});
+
   String crateApiSmokeCoreVersion();
+
+  NewIdentity crateApiProtoCreateIdentity({required List<int> wrapKey});
+
+  NewSigningKey crateApiProtoCreateSigningKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+  });
+
+  OpenedGroupMessage crateApiProtoDecryptC2({
+    required List<int> raw,
+    required String channelId,
+    required String authorId,
+    required List<String> authorSignPublicKeys,
+    required String text,
+  });
+
+  OpenedDm crateApiProtoDecryptDm({
+    required String text,
+    required String dmId,
+    required String authorId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    Uint8List? pqSeed,
+    required List<String> authorPublicKeys,
+    required List<String> peerPublicKeys,
+  });
 
   Future<DerivedKeys> crateApiSmokeDeriveAccountKeys({
     required String password,
     required String saltB64,
   });
 
+  String crateApiProtoDmWriteFormat({
+    required bool peerPqVerified,
+    required bool ownPqSeed,
+    required bool dmSeenPq,
+  });
+
+  String crateApiProtoEncryptC2({
+    required List<int> raw,
+    required String channelId,
+    required BigInt epoch,
+    required String authorId,
+    required List<int> signPkcs8,
+    required String payloadJson,
+  });
+
+  String crateApiProtoEncryptD2({
+    required String dmId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String peerPublicKey,
+    required String payloadJson,
+  });
+
+  String crateApiProtoEncryptD3({
+    required String dmId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    required List<int> pqSeed,
+    required String peerId,
+    required String peerPublicKey,
+    required String peerPqPublicKey,
+    required String payloadJson,
+  });
+
+  String crateApiProtoEnvelopeHash({required String encPrivateKey});
+
   Future<void> crateApiSmokeInitApp();
+
+  String crateApiProtoKeyCheck({
+    required List<int> raw,
+    required String serverId,
+    required BigInt epoch,
+  });
+
+  String crateApiProtoMessagePayload({
+    required String text,
+    String? replyTo,
+    String? threadId,
+    required double atMs,
+  });
+
+  Uint8List crateApiProtoNewGroupKey();
+
+  String crateApiProtoNewKdfSalt();
+
+  OpenedIdentity crateApiProtoOpenIdentity({
+    required List<int> wrapKey,
+    required String encPrivateKey,
+  });
+
+  bool crateApiProtoOwnsPublicKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+  });
+
+  String? crateApiProtoPqFingerprint({required String pqPublicKey});
+
+  String crateApiProtoPqPublicKey({required List<int> pqSeed});
+
+  String crateApiProtoRewrapPrivateKey({
+    required List<int> oldWrapKey,
+    required List<int> newWrapKey,
+    required String encPrivateKey,
+  });
+
+  SignKeyUpload crateApiProtoSignKeyUpload({
+    required List<int> identityPkcs8,
+    required List<int> signPkcs8,
+    required String userId,
+    required String publicKey,
+    required String signPublicKey,
+    required String serverPublicKey,
+    required String nonce,
+  });
+
+  String crateApiProtoSignPqKey({
+    required List<int> signPkcs8,
+    required String userId,
+    required String publicKey,
+    required String pqPublicKey,
+  });
+
+  String crateApiProtoSignText({
+    required List<int> signPkcs8,
+    required String text,
+  });
+
+  bool crateApiProtoSignsFor({
+    required String signPublicKey,
+    required List<int> signPkcs8,
+    required String userId,
+  });
+
+  Future<BigInt> crateApiProtoSolveCaptcha({
+    required String salt,
+    required int difficulty,
+  });
+
+  UnwrappedKey crateApiProtoUnwrapGroupKey({
+    required String wrapped,
+    required String serverId,
+    required BigInt epoch,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    Uint8List? pqSeed,
+    required String wrapperId,
+    required List<String> wrapperSignPublicKeys,
+  });
+
+  Uint8List crateApiProtoUnwrapSigningKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+    required String encSignPrivateKey,
+  });
+
+  int? crateApiProtoVerifyPqKey({
+    required List<String> signPublicKeys,
+    required String userId,
+    required String publicKey,
+    required String pqPublicKey,
+    required String signature,
+  });
+
+  int? crateApiProtoVerifyText({
+    required List<String> signPublicKeys,
+    required String text,
+    required String signature,
+  });
+
+  String crateApiProtoWrapGroupKey({
+    required List<int> raw,
+    required String serverId,
+    required BigInt epoch,
+    required String recipientId,
+    required String recipientPublicKey,
+    String? recipientPqPublicKey,
+    required String wrapperId,
+    required List<int> signPkcs8,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -100,12 +294,126 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   });
 
   @override
+  Future<AccountKeys> crateApiProtoAccountKeys({
+    required String username,
+    required String password,
+    required String kdf,
+    String? salt,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(username, serializer);
+          sse_encode_String(password, serializer);
+          sse_encode_String(kdf, serializer);
+          sse_encode_opt_String(salt, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 1,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_account_keys,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoAccountKeysConstMeta,
+        argValues: [username, password, kdf, salt],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoAccountKeysConstMeta => const TaskConstMeta(
+    debugName: "account_keys",
+    argNames: ["username", "password", "kdf", "salt"],
+  );
+
+  @override
+  PqEnvelope crateApiProtoAddPqToEnvelope({
+    required List<int> wrapKey,
+    required String encPrivateKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(wrapKey, serializer);
+          sse_encode_String(encPrivateKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pq_envelope,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoAddPqToEnvelopeConstMeta,
+        argValues: [wrapKey, encPrivateKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoAddPqToEnvelopeConstMeta =>
+      const TaskConstMeta(
+        debugName: "add_pq_to_envelope",
+        argNames: ["wrapKey", "encPrivateKey"],
+      );
+
+  @override
+  BigInt? crateApiProtoC2Epoch({required String text}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_u_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoC2EpochConstMeta,
+        argValues: [text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoC2EpochConstMeta =>
+      const TaskConstMeta(debugName: "c2_epoch", argNames: ["text"]);
+
+  @override
+  bool crateApiProtoCanonicalKey({required String publicKey}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(publicKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoCanonicalKeyConstMeta,
+        argValues: [publicKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoCanonicalKeyConstMeta =>
+      const TaskConstMeta(debugName: "canonical_key", argNames: ["publicKey"]);
+
+  @override
   String crateApiSmokeCoreVersion() {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -122,6 +430,157 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "core_version", argNames: []);
 
   @override
+  NewIdentity crateApiProtoCreateIdentity({required List<int> wrapKey}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(wrapKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_new_identity,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoCreateIdentityConstMeta,
+        argValues: [wrapKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoCreateIdentityConstMeta =>
+      const TaskConstMeta(debugName: "create_identity", argNames: ["wrapKey"]);
+
+  @override
+  NewSigningKey crateApiProtoCreateSigningKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_new_signing_key,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoCreateSigningKeyConstMeta,
+        argValues: [identityPkcs8, publicKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoCreateSigningKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "create_signing_key",
+        argNames: ["identityPkcs8", "publicKey"],
+      );
+
+  @override
+  OpenedGroupMessage crateApiProtoDecryptC2({
+    required List<int> raw,
+    required String channelId,
+    required String authorId,
+    required List<String> authorSignPublicKeys,
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(raw, serializer);
+          sse_encode_String(channelId, serializer);
+          sse_encode_String(authorId, serializer);
+          sse_encode_list_String(authorSignPublicKeys, serializer);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opened_group_message,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoDecryptC2ConstMeta,
+        argValues: [raw, channelId, authorId, authorSignPublicKeys, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoDecryptC2ConstMeta => const TaskConstMeta(
+    debugName: "decrypt_c2",
+    argNames: ["raw", "channelId", "authorId", "authorSignPublicKeys", "text"],
+  );
+
+  @override
+  OpenedDm crateApiProtoDecryptDm({
+    required String text,
+    required String dmId,
+    required String authorId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    Uint8List? pqSeed,
+    required List<String> authorPublicKeys,
+    required List<String> peerPublicKeys,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_String(dmId, serializer);
+          sse_encode_String(authorId, serializer);
+          sse_encode_String(myId, serializer);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_opt_list_prim_u_8_strict(pqSeed, serializer);
+          sse_encode_list_String(authorPublicKeys, serializer);
+          sse_encode_list_String(peerPublicKeys, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opened_dm,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoDecryptDmConstMeta,
+        argValues: [
+          text,
+          dmId,
+          authorId,
+          myId,
+          identityPkcs8,
+          publicKey,
+          pqSeed,
+          authorPublicKeys,
+          peerPublicKeys,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoDecryptDmConstMeta => const TaskConstMeta(
+    debugName: "decrypt_dm",
+    argNames: [
+      "text",
+      "dmId",
+      "authorId",
+      "myId",
+      "identityPkcs8",
+      "publicKey",
+      "pqSeed",
+      "authorPublicKeys",
+      "peerPublicKeys",
+    ],
+  );
+
+  @override
   Future<DerivedKeys> crateApiSmokeDeriveAccountKeys({
     required String password,
     required String saltB64,
@@ -135,7 +594,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 10,
             port: port_,
           );
         },
@@ -157,6 +616,204 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
+  String crateApiProtoDmWriteFormat({
+    required bool peerPqVerified,
+    required bool ownPqSeed,
+    required bool dmSeenPq,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_bool(peerPqVerified, serializer);
+          sse_encode_bool(ownPqSeed, serializer);
+          sse_encode_bool(dmSeenPq, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoDmWriteFormatConstMeta,
+        argValues: [peerPqVerified, ownPqSeed, dmSeenPq],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoDmWriteFormatConstMeta => const TaskConstMeta(
+    debugName: "dm_write_format",
+    argNames: ["peerPqVerified", "ownPqSeed", "dmSeenPq"],
+  );
+
+  @override
+  String crateApiProtoEncryptC2({
+    required List<int> raw,
+    required String channelId,
+    required BigInt epoch,
+    required String authorId,
+    required List<int> signPkcs8,
+    required String payloadJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(raw, serializer);
+          sse_encode_String(channelId, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(authorId, serializer);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          sse_encode_String(payloadJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoEncryptC2ConstMeta,
+        argValues: [raw, channelId, epoch, authorId, signPkcs8, payloadJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoEncryptC2ConstMeta => const TaskConstMeta(
+    debugName: "encrypt_c2",
+    argNames: [
+      "raw",
+      "channelId",
+      "epoch",
+      "authorId",
+      "signPkcs8",
+      "payloadJson",
+    ],
+  );
+
+  @override
+  String crateApiProtoEncryptD2({
+    required String dmId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String peerPublicKey,
+    required String payloadJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dmId, serializer);
+          sse_encode_String(myId, serializer);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(peerPublicKey, serializer);
+          sse_encode_String(payloadJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoEncryptD2ConstMeta,
+        argValues: [dmId, myId, identityPkcs8, peerPublicKey, payloadJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoEncryptD2ConstMeta => const TaskConstMeta(
+    debugName: "encrypt_d2",
+    argNames: ["dmId", "myId", "identityPkcs8", "peerPublicKey", "payloadJson"],
+  );
+
+  @override
+  String crateApiProtoEncryptD3({
+    required String dmId,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    required List<int> pqSeed,
+    required String peerId,
+    required String peerPublicKey,
+    required String peerPqPublicKey,
+    required String payloadJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dmId, serializer);
+          sse_encode_String(myId, serializer);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_list_prim_u_8_loose(pqSeed, serializer);
+          sse_encode_String(peerId, serializer);
+          sse_encode_String(peerPublicKey, serializer);
+          sse_encode_String(peerPqPublicKey, serializer);
+          sse_encode_String(payloadJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoEncryptD3ConstMeta,
+        argValues: [
+          dmId,
+          myId,
+          identityPkcs8,
+          publicKey,
+          pqSeed,
+          peerId,
+          peerPublicKey,
+          peerPqPublicKey,
+          payloadJson,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoEncryptD3ConstMeta => const TaskConstMeta(
+    debugName: "encrypt_d3",
+    argNames: [
+      "dmId",
+      "myId",
+      "identityPkcs8",
+      "publicKey",
+      "pqSeed",
+      "peerId",
+      "peerPublicKey",
+      "peerPqPublicKey",
+      "payloadJson",
+    ],
+  );
+
+  @override
+  String crateApiProtoEnvelopeHash({required String encPrivateKey}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(encPrivateKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoEnvelopeHashConstMeta,
+        argValues: [encPrivateKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoEnvelopeHashConstMeta => const TaskConstMeta(
+    debugName: "envelope_hash",
+    argNames: ["encPrivateKey"],
+  );
+
+  @override
   Future<void> crateApiSmokeInitApp() {
     return handler.executeNormal(
       NormalTask(
@@ -165,7 +822,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 16,
             port: port_,
           );
         },
@@ -183,10 +840,696 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiSmokeInitAppConstMeta =>
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
+  @override
+  String crateApiProtoKeyCheck({
+    required List<int> raw,
+    required String serverId,
+    required BigInt epoch,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(raw, serializer);
+          sse_encode_String(serverId, serializer);
+          sse_encode_u_64(epoch, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoKeyCheckConstMeta,
+        argValues: [raw, serverId, epoch],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoKeyCheckConstMeta => const TaskConstMeta(
+    debugName: "key_check",
+    argNames: ["raw", "serverId", "epoch"],
+  );
+
+  @override
+  String crateApiProtoMessagePayload({
+    required String text,
+    String? replyTo,
+    String? threadId,
+    required double atMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(text, serializer);
+          sse_encode_opt_String(replyTo, serializer);
+          sse_encode_opt_String(threadId, serializer);
+          sse_encode_f_64(atMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoMessagePayloadConstMeta,
+        argValues: [text, replyTo, threadId, atMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoMessagePayloadConstMeta =>
+      const TaskConstMeta(
+        debugName: "message_payload",
+        argNames: ["text", "replyTo", "threadId", "atMs"],
+      );
+
+  @override
+  Uint8List crateApiProtoNewGroupKey() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoNewGroupKeyConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoNewGroupKeyConstMeta =>
+      const TaskConstMeta(debugName: "new_group_key", argNames: []);
+
+  @override
+  String crateApiProtoNewKdfSalt() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoNewKdfSaltConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoNewKdfSaltConstMeta =>
+      const TaskConstMeta(debugName: "new_kdf_salt", argNames: []);
+
+  @override
+  OpenedIdentity crateApiProtoOpenIdentity({
+    required List<int> wrapKey,
+    required String encPrivateKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(wrapKey, serializer);
+          sse_encode_String(encPrivateKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opened_identity,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoOpenIdentityConstMeta,
+        argValues: [wrapKey, encPrivateKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoOpenIdentityConstMeta => const TaskConstMeta(
+    debugName: "open_identity",
+    argNames: ["wrapKey", "encPrivateKey"],
+  );
+
+  @override
+  bool crateApiProtoOwnsPublicKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoOwnsPublicKeyConstMeta,
+        argValues: [identityPkcs8, publicKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoOwnsPublicKeyConstMeta => const TaskConstMeta(
+    debugName: "owns_public_key",
+    argNames: ["identityPkcs8", "publicKey"],
+  );
+
+  @override
+  String? crateApiProtoPqFingerprint({required String pqPublicKey}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(pqPublicKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoPqFingerprintConstMeta,
+        argValues: [pqPublicKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoPqFingerprintConstMeta => const TaskConstMeta(
+    debugName: "pq_fingerprint",
+    argNames: ["pqPublicKey"],
+  );
+
+  @override
+  String crateApiProtoPqPublicKey({required List<int> pqSeed}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(pqSeed, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoPqPublicKeyConstMeta,
+        argValues: [pqSeed],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoPqPublicKeyConstMeta =>
+      const TaskConstMeta(debugName: "pq_public_key", argNames: ["pqSeed"]);
+
+  @override
+  String crateApiProtoRewrapPrivateKey({
+    required List<int> oldWrapKey,
+    required List<int> newWrapKey,
+    required String encPrivateKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(oldWrapKey, serializer);
+          sse_encode_list_prim_u_8_loose(newWrapKey, serializer);
+          sse_encode_String(encPrivateKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoRewrapPrivateKeyConstMeta,
+        argValues: [oldWrapKey, newWrapKey, encPrivateKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoRewrapPrivateKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "rewrap_private_key",
+        argNames: ["oldWrapKey", "newWrapKey", "encPrivateKey"],
+      );
+
+  @override
+  SignKeyUpload crateApiProtoSignKeyUpload({
+    required List<int> identityPkcs8,
+    required List<int> signPkcs8,
+    required String userId,
+    required String publicKey,
+    required String signPublicKey,
+    required String serverPublicKey,
+    required String nonce,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          sse_encode_String(userId, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_String(signPublicKey, serializer);
+          sse_encode_String(serverPublicKey, serializer);
+          sse_encode_String(nonce, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_sign_key_upload,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoSignKeyUploadConstMeta,
+        argValues: [
+          identityPkcs8,
+          signPkcs8,
+          userId,
+          publicKey,
+          signPublicKey,
+          serverPublicKey,
+          nonce,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoSignKeyUploadConstMeta => const TaskConstMeta(
+    debugName: "sign_key_upload",
+    argNames: [
+      "identityPkcs8",
+      "signPkcs8",
+      "userId",
+      "publicKey",
+      "signPublicKey",
+      "serverPublicKey",
+      "nonce",
+    ],
+  );
+
+  @override
+  String crateApiProtoSignPqKey({
+    required List<int> signPkcs8,
+    required String userId,
+    required String publicKey,
+    required String pqPublicKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          sse_encode_String(userId, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_String(pqPublicKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoSignPqKeyConstMeta,
+        argValues: [signPkcs8, userId, publicKey, pqPublicKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoSignPqKeyConstMeta => const TaskConstMeta(
+    debugName: "sign_pq_key",
+    argNames: ["signPkcs8", "userId", "publicKey", "pqPublicKey"],
+  );
+
+  @override
+  String crateApiProtoSignText({
+    required List<int> signPkcs8,
+    required String text,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          sse_encode_String(text, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoSignTextConstMeta,
+        argValues: [signPkcs8, text],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoSignTextConstMeta => const TaskConstMeta(
+    debugName: "sign_text",
+    argNames: ["signPkcs8", "text"],
+  );
+
+  @override
+  bool crateApiProtoSignsFor({
+    required String signPublicKey,
+    required List<int> signPkcs8,
+    required String userId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(signPublicKey, serializer);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          sse_encode_String(userId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoSignsForConstMeta,
+        argValues: [signPublicKey, signPkcs8, userId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoSignsForConstMeta => const TaskConstMeta(
+    debugName: "signs_for",
+    argNames: ["signPublicKey", "signPkcs8", "userId"],
+  );
+
+  @override
+  Future<BigInt> crateApiProtoSolveCaptcha({
+    required String salt,
+    required int difficulty,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(salt, serializer);
+          sse_encode_u_32(difficulty, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 30,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoSolveCaptchaConstMeta,
+        argValues: [salt, difficulty],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoSolveCaptchaConstMeta => const TaskConstMeta(
+    debugName: "solve_captcha",
+    argNames: ["salt", "difficulty"],
+  );
+
+  @override
+  UnwrappedKey crateApiProtoUnwrapGroupKey({
+    required String wrapped,
+    required String serverId,
+    required BigInt epoch,
+    required String myId,
+    required List<int> identityPkcs8,
+    required String publicKey,
+    Uint8List? pqSeed,
+    required String wrapperId,
+    required List<String> wrapperSignPublicKeys,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(wrapped, serializer);
+          sse_encode_String(serverId, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(myId, serializer);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_opt_list_prim_u_8_strict(pqSeed, serializer);
+          sse_encode_String(wrapperId, serializer);
+          sse_encode_list_String(wrapperSignPublicKeys, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unwrapped_key,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoUnwrapGroupKeyConstMeta,
+        argValues: [
+          wrapped,
+          serverId,
+          epoch,
+          myId,
+          identityPkcs8,
+          publicKey,
+          pqSeed,
+          wrapperId,
+          wrapperSignPublicKeys,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoUnwrapGroupKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "unwrap_group_key",
+        argNames: [
+          "wrapped",
+          "serverId",
+          "epoch",
+          "myId",
+          "identityPkcs8",
+          "publicKey",
+          "pqSeed",
+          "wrapperId",
+          "wrapperSignPublicKeys",
+        ],
+      );
+
+  @override
+  Uint8List crateApiProtoUnwrapSigningKey({
+    required List<int> identityPkcs8,
+    required String publicKey,
+    required String encSignPrivateKey,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_String(encSignPrivateKey, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoUnwrapSigningKeyConstMeta,
+        argValues: [identityPkcs8, publicKey, encSignPrivateKey],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoUnwrapSigningKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "unwrap_signing_key",
+        argNames: ["identityPkcs8", "publicKey", "encSignPrivateKey"],
+      );
+
+  @override
+  int? crateApiProtoVerifyPqKey({
+    required List<String> signPublicKeys,
+    required String userId,
+    required String publicKey,
+    required String pqPublicKey,
+    required String signature,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(signPublicKeys, serializer);
+          sse_encode_String(userId, serializer);
+          sse_encode_String(publicKey, serializer);
+          sse_encode_String(pqPublicKey, serializer);
+          sse_encode_String(signature, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoVerifyPqKeyConstMeta,
+        argValues: [signPublicKeys, userId, publicKey, pqPublicKey, signature],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoVerifyPqKeyConstMeta => const TaskConstMeta(
+    debugName: "verify_pq_key",
+    argNames: [
+      "signPublicKeys",
+      "userId",
+      "publicKey",
+      "pqPublicKey",
+      "signature",
+    ],
+  );
+
+  @override
+  int? crateApiProtoVerifyText({
+    required List<String> signPublicKeys,
+    required String text,
+    required String signature,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(signPublicKeys, serializer);
+          sse_encode_String(text, serializer);
+          sse_encode_String(signature, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiProtoVerifyTextConstMeta,
+        argValues: [signPublicKeys, text, signature],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoVerifyTextConstMeta => const TaskConstMeta(
+    debugName: "verify_text",
+    argNames: ["signPublicKeys", "text", "signature"],
+  );
+
+  @override
+  String crateApiProtoWrapGroupKey({
+    required List<int> raw,
+    required String serverId,
+    required BigInt epoch,
+    required String recipientId,
+    required String recipientPublicKey,
+    String? recipientPqPublicKey,
+    required String wrapperId,
+    required List<int> signPkcs8,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_prim_u_8_loose(raw, serializer);
+          sse_encode_String(serverId, serializer);
+          sse_encode_u_64(epoch, serializer);
+          sse_encode_String(recipientId, serializer);
+          sse_encode_String(recipientPublicKey, serializer);
+          sse_encode_opt_String(recipientPqPublicKey, serializer);
+          sse_encode_String(wrapperId, serializer);
+          sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProtoWrapGroupKeyConstMeta,
+        argValues: [
+          raw,
+          serverId,
+          epoch,
+          recipientId,
+          recipientPublicKey,
+          recipientPqPublicKey,
+          wrapperId,
+          signPkcs8,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProtoWrapGroupKeyConstMeta => const TaskConstMeta(
+    debugName: "wrap_group_key",
+    argNames: [
+      "raw",
+      "serverId",
+      "epoch",
+      "recipientId",
+      "recipientPublicKey",
+      "recipientPqPublicKey",
+      "wrapperId",
+      "signPkcs8",
+    ],
+  );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as String;
+  }
+
+  @protected
+  AccountKeys dco_decode_account_keys(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return AccountKeys(
+      authKey: dco_decode_String(arr[0]),
+      wrapKey: dco_decode_list_prim_u_8_strict(arr[1]),
+    );
+  }
+
+  @protected
+  bool dco_decode_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
+  }
+
+  @protected
+  int dco_decode_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_u_64(raw);
   }
 
   @protected
@@ -202,15 +1545,152 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as List<int>;
+  }
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as Uint8List;
   }
 
   @protected
+  NewIdentity dco_decode_new_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return NewIdentity(
+      publicKey: dco_decode_String(arr[0]),
+      encPrivateKey: dco_decode_String(arr[1]),
+      identityPkcs8: dco_decode_list_prim_u_8_strict(arr[2]),
+      pqSeed: dco_decode_list_prim_u_8_strict(arr[3]),
+    );
+  }
+
+  @protected
+  NewSigningKey dco_decode_new_signing_key(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return NewSigningKey(
+      signPublicKey: dco_decode_String(arr[0]),
+      encSignPrivateKey: dco_decode_String(arr[1]),
+      signPkcs8: dco_decode_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
+  OpenedDm dco_decode_opened_dm(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return OpenedDm(
+      json: dco_decode_String(arr[0]),
+      format: dco_decode_String(arr[1]),
+      keyIndex: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
+  OpenedGroupMessage dco_decode_opened_group_message(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return OpenedGroupMessage(
+      json: dco_decode_String(arr[0]),
+      signedBy: dco_decode_opt_box_autoadd_u_32(arr[1]),
+    );
+  }
+
+  @protected
+  OpenedIdentity dco_decode_opened_identity(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return OpenedIdentity(
+      publicKey: dco_decode_String(arr[0]),
+      identityPkcs8: dco_decode_list_prim_u_8_strict(arr[1]),
+      pqSeed: dco_decode_opt_list_prim_u_8_strict(arr[2]),
+    );
+  }
+
+  @protected
+  String? dco_decode_opt_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_String(raw);
+  }
+
+  @protected
+  int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
+  }
+
+  @protected
+  BigInt? dco_decode_opt_box_autoadd_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_u_64(raw);
+  }
+
+  @protected
+  Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_list_prim_u_8_strict(raw);
+  }
+
+  @protected
+  PqEnvelope dco_decode_pq_envelope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqEnvelope(
+      encPrivateKey: dco_decode_String(arr[0]),
+      pqSeed: dco_decode_list_prim_u_8_strict(arr[1]),
+    );
+  }
+
+  @protected
+  SignKeyUpload dco_decode_sign_key_upload(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return SignKeyUpload(
+      keyProof: dco_decode_String(arr[0]),
+      signature: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
   int dco_decode_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  BigInt dco_decode_u_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
   }
 
   @protected
@@ -226,10 +1706,49 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  UnwrappedKey dco_decode_unwrapped_key(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return UnwrappedKey(
+      raw: dco_decode_list_prim_u_8_strict(arr[0]),
+      format: dco_decode_String(arr[1]),
+      signedBy: dco_decode_u_32(arr[2]),
+    );
+  }
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
     return utf8.decoder.convert(inner);
+  }
+
+  @protected
+  AccountKeys sse_decode_account_keys(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_authKey = sse_decode_String(deserializer);
+    var var_wrapKey = sse_decode_list_prim_u_8_strict(deserializer);
+    return AccountKeys(authKey: var_authKey, wrapKey: var_wrapKey);
+  }
+
+  @protected
+  bool sse_decode_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  int sse_decode_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_32(deserializer));
+  }
+
+  @protected
+  BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_u_64(deserializer));
   }
 
   @protected
@@ -241,6 +1760,31 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint8List(len_);
+  }
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var len_ = sse_decode_i_32(deserializer);
@@ -248,9 +1792,135 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  NewIdentity sse_decode_new_identity(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_publicKey = sse_decode_String(deserializer);
+    var var_encPrivateKey = sse_decode_String(deserializer);
+    var var_identityPkcs8 = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_pqSeed = sse_decode_list_prim_u_8_strict(deserializer);
+    return NewIdentity(
+      publicKey: var_publicKey,
+      encPrivateKey: var_encPrivateKey,
+      identityPkcs8: var_identityPkcs8,
+      pqSeed: var_pqSeed,
+    );
+  }
+
+  @protected
+  NewSigningKey sse_decode_new_signing_key(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_signPublicKey = sse_decode_String(deserializer);
+    var var_encSignPrivateKey = sse_decode_String(deserializer);
+    var var_signPkcs8 = sse_decode_list_prim_u_8_strict(deserializer);
+    return NewSigningKey(
+      signPublicKey: var_signPublicKey,
+      encSignPrivateKey: var_encSignPrivateKey,
+      signPkcs8: var_signPkcs8,
+    );
+  }
+
+  @protected
+  OpenedDm sse_decode_opened_dm(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_json = sse_decode_String(deserializer);
+    var var_format = sse_decode_String(deserializer);
+    var var_keyIndex = sse_decode_u_32(deserializer);
+    return OpenedDm(json: var_json, format: var_format, keyIndex: var_keyIndex);
+  }
+
+  @protected
+  OpenedGroupMessage sse_decode_opened_group_message(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_json = sse_decode_String(deserializer);
+    var var_signedBy = sse_decode_opt_box_autoadd_u_32(deserializer);
+    return OpenedGroupMessage(json: var_json, signedBy: var_signedBy);
+  }
+
+  @protected
+  OpenedIdentity sse_decode_opened_identity(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_publicKey = sse_decode_String(deserializer);
+    var var_identityPkcs8 = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_pqSeed = sse_decode_opt_list_prim_u_8_strict(deserializer);
+    return OpenedIdentity(
+      publicKey: var_publicKey,
+      identityPkcs8: var_identityPkcs8,
+      pqSeed: var_pqSeed,
+    );
+  }
+
+  @protected
+  String? sse_decode_opt_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_String(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_32(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  BigInt? sse_decode_opt_box_autoadd_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_u_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_list_prim_u_8_strict(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqEnvelope sse_decode_pq_envelope(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_encPrivateKey = sse_decode_String(deserializer);
+    var var_pqSeed = sse_decode_list_prim_u_8_strict(deserializer);
+    return PqEnvelope(encPrivateKey: var_encPrivateKey, pqSeed: var_pqSeed);
+  }
+
+  @protected
+  SignKeyUpload sse_decode_sign_key_upload(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_keyProof = sse_decode_String(deserializer);
+    var var_signature = sse_decode_String(deserializer);
+    return SignKeyUpload(keyProof: var_keyProof, signature: var_signature);
+  }
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint32();
+  }
+
+  @protected
+  BigInt sse_decode_u_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
   }
 
   @protected
@@ -265,15 +1935,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer) {
+  UnwrappedKey sse_decode_unwrapped_key(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getInt32();
+    var var_raw = sse_decode_list_prim_u_8_strict(deserializer);
+    var var_format = sse_decode_String(deserializer);
+    var var_signedBy = sse_decode_u_32(deserializer);
+    return UnwrappedKey(
+      raw: var_raw,
+      format: var_format,
+      signedBy: var_signedBy,
+    );
   }
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
+  int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
+    return deserializer.buffer.getInt32();
   }
 
   @protected
@@ -283,10 +1960,62 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_account_keys(AccountKeys self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.authKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.wrapKey, serializer);
+  }
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self, serializer);
+  }
+
+  @protected
   void sse_encode_derived_keys(DerivedKeys self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.authKeyHex, serializer);
     sse_encode_u_32(self.millis, serializer);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_prim_u_8_loose(
+    List<int> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint8List(
+      self is Uint8List ? self : Uint8List.fromList(self),
+    );
   }
 
   @protected
@@ -300,9 +2029,124 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_new_identity(NewIdentity self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.publicKey, serializer);
+    sse_encode_String(self.encPrivateKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.identityPkcs8, serializer);
+    sse_encode_list_prim_u_8_strict(self.pqSeed, serializer);
+  }
+
+  @protected
+  void sse_encode_new_signing_key(
+    NewSigningKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.signPublicKey, serializer);
+    sse_encode_String(self.encSignPrivateKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.signPkcs8, serializer);
+  }
+
+  @protected
+  void sse_encode_opened_dm(OpenedDm self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.json, serializer);
+    sse_encode_String(self.format, serializer);
+    sse_encode_u_32(self.keyIndex, serializer);
+  }
+
+  @protected
+  void sse_encode_opened_group_message(
+    OpenedGroupMessage self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.json, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.signedBy, serializer);
+  }
+
+  @protected
+  void sse_encode_opened_identity(
+    OpenedIdentity self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.publicKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.identityPkcs8, serializer);
+    sse_encode_opt_list_prim_u_8_strict(self.pqSeed, serializer);
+  }
+
+  @protected
+  void sse_encode_opt_String(String? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_String(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_32(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_u_64(BigInt? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_u_64(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_list_prim_u_8_strict(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pq_envelope(PqEnvelope self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.encPrivateKey, serializer);
+    sse_encode_list_prim_u_8_strict(self.pqSeed, serializer);
+  }
+
+  @protected
+  void sse_encode_sign_key_upload(
+    SignKeyUpload self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.keyProof, serializer);
+    sse_encode_String(self.signature, serializer);
+  }
+
+  @protected
   void sse_encode_u_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint32(self);
+  }
+
+  @protected
+  void sse_encode_u_64(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
   }
 
   @protected
@@ -317,14 +2161,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_i_32(int self, SseSerializer serializer) {
+  void sse_encode_unwrapped_key(UnwrappedKey self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putInt32(self);
+    sse_encode_list_prim_u_8_strict(self.raw, serializer);
+    sse_encode_String(self.format, serializer);
+    sse_encode_u_32(self.signedBy, serializer);
   }
 
   @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
+  void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
+    serializer.buffer.putInt32(self);
   }
 }

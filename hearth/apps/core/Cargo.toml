@@ -2,7 +2,7 @@
 # client (hearth/public/js/e2ee.js). No network, no files, no async runtime: the Dart app does all I/O.
 [workspace]
 resolver = "3"
-members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-keys", "crates/cindrly-vec"]
+members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-keys", "crates/cindrly-vec", "crates/cindrly-bot"]
 
 [workspace.package]
 version = "0.1.0"
@@ -37,6 +37,10 @@ proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 hmac = "0.12.1"
 subtle = "2.6.1"
 serde = "1.0.230"
+# cindrly-bot only (the test bot, M3): plain HTTP and WebSocket to a local test server, no TLS, no async runtime.
+ureq = { version = "3.6.0", default-features = false }
+tungstenite = { version = "0.30.0", default-features = false, features = ["handshake"] }
+sha1 = "0.10.6"
 
 # Argon2id with 64 MiB is far too slow unoptimised (seconds per login in a debug build), so dependencies are always
 # built with optimisations, even in debug builds of the app.

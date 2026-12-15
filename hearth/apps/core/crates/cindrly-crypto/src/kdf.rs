@@ -86,6 +86,14 @@ pub fn derive_pbkdf2(username: &str, password: &str) -> AccountKeys {
     keys
 }
 
+/// e2ee.js newKdfSalt(): a new account's (or an upgraded account's) Argon2id salt, base64 of 16 random bytes.
+pub fn new_kdf_salt() -> String {
+    use rand_core::RngCore;
+    let mut salt = [0u8; 16];
+    rand_core::OsRng.fill_bytes(&mut salt);
+    crate::b64(&salt)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
