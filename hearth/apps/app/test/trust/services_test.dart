@@ -242,9 +242,10 @@ void main() {
         madeTheLink: false,
         meAwaiting: false,
         self: false,
+        publicKey: 'K1',
       );
       expect((await t.confirm(plain)).text, 'sam is verified on this device.');
-      expect(e.calls, contains('acceptUser u2'));
+      expect(e.calls, contains('acceptShown u2 K1'));
       expect(after, ['u2']);
       expect(http.reqs, isEmpty);
       const vouch = SafetyNumberView(
@@ -256,6 +257,7 @@ void main() {
         madeTheLink: false,
         meAwaiting: false,
         self: false,
+        publicKey: 'PK',
       );
       expect(vouch.confirmLabel, 'Numbers match — verify and share keys');
       expect((await t.confirm(vouch)).text, startsWith('sam is verified in the servers and groups you share.'));
@@ -268,6 +270,46 @@ void main() {
       final err = await t.confirm(vouch);
       expect(err.error, isTrue);
       expect(err.text, 'sam is verified on this device, but not for everyone: sam’s keys changed again.');
+      t.dispose();
+      await db.close();
+    });
+
+    test('Numbers match trusts the keys that were shown, not a record that arrived meanwhile', () async {
+      final db = _db();
+      // The page showed K1; while the numbers were read out, the server pushed K2 (in the DB and the key manager).
+      await db
+          .into(db.users)
+          .insert(UsersCompanion.insert(id: 'u2', username: const Value('sam'), publicKey: const Value('K2')));
+      final e = FakeKeyEngine()..current['u2'] = 'K2';
+      final http = FakeTransport((r) => json(200, {'ok': true, 'verified': true}));
+      final api = ApiClient(Uri.parse('https://ember.example'), transport: http, solveCaptcha: (s, d) async => 1);
+      final after = <String>[];
+      final t = TrustService(engine: e, api: api, db: db, myId: 'me', afterTrustChange: (u) async => after.add(u));
+      const shown = SafetyNumberView(
+        userId: 'u2',
+        name: 'sam',
+        groups: sampleGroups,
+        changed: false,
+        vouch: true,
+        madeTheLink: false,
+        meAwaiting: false,
+        self: false,
+        publicKey: 'K1',
+      );
+      await expectLater(
+        t.confirm(shown),
+        throwsA(
+          isA<KeysMovedError>().having((x) => x.message, 'message', startsWith('sam’s keys changed while you were')),
+        ),
+      );
+      expect(e.calls, contains('refused u2'));
+      expect(e.trust['u2'], isNull, reason: 'nothing accepted');
+      expect(http.reqs, isEmpty, reason: 'no vouch for the new key');
+      expect(after, isEmpty);
+      // The vouch sends the shown key even though the DB holds another.
+      e.current['u2'] = 'K1';
+      await t.confirm(shown);
+      expect(http.reqs.single.body, {'publicKey': 'K1'});
       t.dispose();
       await db.close();
     });

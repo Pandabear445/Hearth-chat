@@ -382,14 +382,54 @@ impl KeyStore {
         let me = self.km.my_id().to_owned();
         let me_awaiting = records::awaiting_verify(Some(self.km.me()));
         if user_id == me {
-            return Ok(SafetyView { groups, changed: false, vouch: false, made_the_link: false, me_awaiting });
+            let (public_key, sign_public_key) =
+                self.km.own_keys().map(|(e, s)| (e.to_owned(), Some(s.to_owned()))).unwrap_or_default();
+            return Ok(SafetyView {
+                groups,
+                changed: false,
+                vouch: false,
+                made_the_link: false,
+                me_awaiting,
+                public_key,
+                sign_public_key,
+            });
         }
         let u = self.km.user(&user_id).cloned().unwrap_or_default();
         let changed = self.km.key_changed(&u, now_ms);
         let awaiting = records::awaiting_verify(Some(&u));
         let made_the_link = awaiting && str_of(&u, "keysResetBy") == Some(me.as_str());
         let vouch = awaiting && !me_awaiting && !made_the_link;
-        Ok(SafetyView { groups, changed, vouch, made_the_link, me_awaiting })
+        Ok(SafetyView {
+            groups,
+            changed,
+            vouch,
+            made_the_link,
+            me_awaiting,
+            public_key: str_of(&u, "publicKey").unwrap_or_default().to_owned(),
+            sign_public_key: str_of(&u, "signPublicKey").map(str::to_owned),
+        })
+    }
+
+    /// "Numbers match" for the keys the safety-number screen showed ([`SafetyView::public_key`] and
+    /// [`SafetyView::sign_public_key`]), never for whatever record arrived while the person compared. Ok(false) when
+    /// there was nothing to accept. Err([`KEYS_MOVED`]) when `user_id`'s record now lists other keys: nothing is
+    /// accepted, and the screen shows the new numbers (with the key-changed warning) instead.
+    #[frb(sync)]
+    pub fn accept_shown(
+        &mut self,
+        user_id: String,
+        public_key: String,
+        sign_public_key: Option<String>,
+        now_ms: f64,
+    ) -> Result<bool, String> {
+        let Some(u) = self.km.user(&user_id).cloned() else { return Ok(false) };
+        if public_key.is_empty()
+            || str_of(&u, "publicKey") != Some(public_key.as_str())
+            || str_of(&u, "signPublicKey") != sign_public_key.as_deref().filter(|s| !s.is_empty())
+        {
+            return Err(KEYS_MOVED.to_owned());
+        }
+        Ok(self.km.accept_keys(&u, now_ms))
     }
 
     /// "Numbers match" on the safety-number screen for `user_id`'s current record (secure.js acceptKeys). False when
@@ -537,6 +577,9 @@ impl KeyStore {
 const OWN_NOT_PROVEN: &str = "Your own keys haven\u{2019}t been checked on this device yet, so there are no safety \
                               numbers to compare. Reload the page.";
 const NO_RECORD: &str = "Couldn\u{2019}t load their keys. Try again in a moment.";
+/// [`KeyStore::accept_shown`]: their keys changed while the numbers were on screen.
+pub const KEYS_MOVED: &str = "{name}\u{2019}s keys changed while you were comparing. Nothing was trusted: compare \
+                              the new numbers before you continue.";
 
 fn str_of<'a>(u: &'a Json, k: &str) -> Option<&'a str> {
     u.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())
@@ -569,6 +612,11 @@ pub struct SafetyView {
     pub made_the_link: bool,
     /// You wait to be verified yourself.
     pub me_awaiting: bool,
+    /// The identity key the numbers were worked out from (theirs; yours on your own page). "Numbers match" accepts
+    /// these with [`KeyStore::accept_shown`] and a vouch sends this one, never a record that arrived later.
+    pub public_key: String,
+    /// The signing key the numbers were worked out from, if listed.
+    pub sign_public_key: Option<String>,
 }
 
 /// [`KeyStore::trust_summary`]'s answer.
@@ -730,6 +778,39 @@ mod tests {
         assert_eq!(ks.safety_number("ua".into()).unwrap().len(), 12);
         assert_eq!(ks.safety_number("uz".into()).unwrap_err(), NO_RECORD);
         assert_eq!(ks.user_trust("ua".into(), 4.0), crate::api::trust::UserTrust::Ok);
+    }
+
+    #[test]
+    fn numbers_match_accepts_only_the_keys_that_were_shown() {
+        use p256::pkcs8::EncodePrivateKey;
+        let me = person();
+        let der = cindrly_crypto::identity::pkcs8_der(&me.0);
+        let mut ks = KeyStore::new("ua".into(), der.to_vec(), None).unwrap();
+        ks.adopt_signing_key(record("ua", &me).to_string(), me.1.to_pkcs8_der().unwrap().as_bytes().to_vec()).unwrap();
+        let bob = record("ub", &person());
+        ks.user_update(bob.to_string(), 1.0).unwrap();
+        let shown = ks.safety_view("ub".into(), 1.0).unwrap();
+        assert_eq!(shown.public_key, bob["publicKey"].as_str().unwrap());
+        assert_eq!(shown.sign_public_key.as_deref(), bob["signPublicKey"].as_str());
+        let own = ks.safety_view("ua".into(), 1.0).unwrap();
+        assert_eq!(own.public_key, record("ua", &me)["publicKey"].as_str().unwrap());
+        // While the numbers are read out, the server swaps in another key.
+        let mallory = record("ub", &person());
+        ks.user_update(mallory.to_string(), 2.0).unwrap();
+        let err = ks.accept_shown("ub".into(), shown.public_key.clone(), shown.sign_public_key.clone(), 3.0);
+        assert_eq!(err.unwrap_err(), KEYS_MOVED);
+        assert_ne!(ks.user_trust("ub".into(), 3.0), crate::api::trust::UserTrust::Ok, "nothing was accepted");
+        // A signing key alone moving is refused too.
+        let mut half = bob.clone();
+        half["signPublicKey"] = mallory["signPublicKey"].clone();
+        ks.user_update(half.to_string(), 4.0).unwrap();
+        assert!(ks.accept_shown("ub".into(), shown.public_key.clone(), shown.sign_public_key.clone(), 4.0).is_err());
+        // The new numbers, once shown, can be accepted.
+        let again = ks.safety_view("ub".into(), 5.0).unwrap();
+        assert!(ks.accept_shown("ub".into(), again.public_key, again.sign_public_key, 5.0).unwrap());
+        assert_eq!(ks.user_trust("ub".into(), 5.0), crate::api::trust::UserTrust::Ok);
+        assert_eq!(ks.accept_shown("uz".into(), "k".into(), None, 5.0), Ok(false), "no record");
+        assert!(ks.accept_shown("ub".into(), String::new(), None, 5.0).is_err());
     }
 
     #[test]

@@ -64,8 +64,15 @@ class SafetyNumberView {
     required this.madeTheLink,
     required this.meAwaiting,
     required this.self,
+    this.publicKey = '',
+    this.signPublicKey,
   });
   final String userId;
+
+  /// The keys these numbers were worked out from: "Numbers match" accepts (and a vouch sends) these, never a record
+  /// that arrived while the person compared.
+  final String publicKey;
+  final String? signPublicKey;
   final String name;
   final List<String> groups;
   final bool changed;
@@ -81,6 +88,11 @@ class SafetyNumberView {
       ? 'Numbers match — trust new key'
       : 'Numbers match';
   String get dismissLabel => changed || vouch ? 'Not now' : 'Close';
+}
+
+/// "Numbers match" was pressed after their keys changed: nothing was trusted; the page shows the new numbers.
+class KeysMovedError extends UserFacingError {
+  const KeysMovedError(super.message);
 }
 
 /// One person who can vouch for this account (S4), with the servers and groups they share.
@@ -271,22 +283,30 @@ class TrustService extends ChangeNotifier implements TrustPort {
         madeTheLink: v.madeTheLink,
         meAwaiting: v.meAwaiting,
         self: self,
+        publicKey: v.publicKey,
+        signPublicKey: v.signPublicKey,
       );
     } catch (e) {
       throw UserFacingError(_message(e).replaceAll('{name}', name));
     }
   }
 
-  /// "Numbers match": the key manager accepts their keys; for a held person this account may vouch for, the server
-  /// is told too. Returns the sentence to show (and whether it is an error).
+  /// "Numbers match": the key manager accepts the keys [v] showed; for a held person this account may vouch for, the
+  /// server is told too, with those same keys. Returns the sentence to show (and whether it is an error). Throws
+  /// [KeysMovedError] when their keys changed while the numbers were on screen: nothing is accepted or sent, and the
+  /// page loads the new numbers.
   Future<({String text, bool error})> confirm(SafetyNumberView v) async {
-    engine.acceptUser(v.userId, _nowD);
+    try {
+      engine.acceptShown(v.userId, v.publicKey, v.signPublicKey, _nowD);
+    } catch (e) {
+      notifyListeners();
+      throw KeysMovedError(_message(e).replaceAll('{name}', v.name));
+    }
     notifyListeners();
     var out = (text: TrustText.verifiedHere(v.name), error: false);
     if (v.vouch) {
       try {
-        final pk = await _publicKeyOf(v.userId);
-        final r = await api.post('/users/${Uri.encodeComponent(v.userId)}/keys/verify', {'publicKey': pk});
+        final r = await api.post('/users/${Uri.encodeComponent(v.userId)}/keys/verify', {'publicKey': v.publicKey});
         out = (
           text: r['everywhere'] == true
               ? TrustText.vouchedEverywhere(v.name)
@@ -303,9 +323,6 @@ class TrustService extends ChangeNotifier implements TrustPort {
     notifyListeners();
     return out;
   }
-
-  Future<String?> _publicKeyOf(String userId) async =>
-      (await (db.select(db.users)..where((t) => t.id.equals(userId))).getSingleOrNull())?.publicKey;
 
   // ------------------------------------------------------------------------------------------------ S4, S10
 

@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -469542000;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 954233763;
 
 // Section: executor
 
@@ -86,6 +86,55 @@ fn wire__crate__api__keys__KeyStore_accept_keys_impl(
                 let mut api_that_guard = api_that_guard.unwrap();
                 let output_ok =
                     crate::api::keys::KeyStore::accept_keys(&mut *api_that_guard, api_user_json, api_now_ms)?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
+fn wire__crate__api__keys__KeyStore_accept_shown_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "KeyStore_accept_shown",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_)
+            };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that =
+                <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<KeyStore>>>::sse_decode(
+                    &mut deserializer,
+                );
+            let api_user_id = <String>::sse_decode(&mut deserializer);
+            let api_public_key = <String>::sse_decode(&mut deserializer);
+            let api_sign_public_key = <Option<String>>::sse_decode(&mut deserializer);
+            let api_now_ms = <f64>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, String>((move || {
+                let mut api_that_guard = None;
+                let decode_indices_ = flutter_rust_bridge::for_generated::lockable_compute_decode_order(vec![
+                    flutter_rust_bridge::for_generated::LockableOrderInfo::new(&api_that, 0, true),
+                ]);
+                for i in decode_indices_ {
+                    match i {
+                        0 => api_that_guard = Some(api_that.lockable_decode_sync_ref_mut()),
+                        _ => unreachable!(),
+                    }
+                }
+                let mut api_that_guard = api_that_guard.unwrap();
+                let output_ok = crate::api::keys::KeyStore::accept_shown(
+                    &mut *api_that_guard,
+                    api_user_id,
+                    api_public_key,
+                    api_sign_public_key,
+                    api_now_ms,
+                )?;
                 std::result::Result::Ok(output_ok)
             })())
         },
@@ -4223,12 +4272,16 @@ impl SseDecode for crate::api::keys::SafetyView {
         let mut var_vouch = <bool>::sse_decode(deserializer);
         let mut var_madeTheLink = <bool>::sse_decode(deserializer);
         let mut var_meAwaiting = <bool>::sse_decode(deserializer);
+        let mut var_publicKey = <String>::sse_decode(deserializer);
+        let mut var_signPublicKey = <Option<String>>::sse_decode(deserializer);
         return crate::api::keys::SafetyView {
             groups: var_groups,
             changed: var_changed,
             vouch: var_vouch,
             made_the_link: var_madeTheLink,
             me_awaiting: var_meAwaiting,
+            public_key: var_publicKey,
+            sign_public_key: var_signPublicKey,
         };
     }
 }
@@ -4372,13 +4425,13 @@ fn pde_ffi_dispatcher_primary_impl(
 ) {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        46 => wire__crate__api__proto__account_keys_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__api__smoke__derive_account_keys_impl(port, ptr, rust_vec_len, data_len),
-        72 => wire__crate__api__smoke__init_app_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__api__media__open_file_impl(port, ptr, rust_vec_len, data_len),
-        85 => wire__crate__api__media__prepare_image_impl(port, ptr, rust_vec_len, data_len),
-        92 => wire__crate__api__media__seal_file_impl(port, ptr, rust_vec_len, data_len),
-        97 => wire__crate__api__proto__solve_captcha_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__api__proto__account_keys_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__api__smoke__derive_account_keys_impl(port, ptr, rust_vec_len, data_len),
+        73 => wire__crate__api__smoke__init_app_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__api__media__open_file_impl(port, ptr, rust_vec_len, data_len),
+        86 => wire__crate__api__media__prepare_image_impl(port, ptr, rust_vec_len, data_len),
+        93 => wire__crate__api__media__seal_file_impl(port, ptr, rust_vec_len, data_len),
+        98 => wire__crate__api__proto__solve_captcha_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4392,100 +4445,101 @@ fn pde_ffi_dispatcher_sync_impl(
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
         1 => wire__crate__api__keys__KeyStore_accept_keys_impl(ptr, rust_vec_len, data_len),
-        2 => wire__crate__api__keys__KeyStore_accept_user_impl(ptr, rust_vec_len, data_len),
-        3 => wire__crate__api__keys__KeyStore_adopt_signing_key_impl(ptr, rust_vec_len, data_len),
-        4 => wire__crate__api__keys__KeyStore_apply_state_impl(ptr, rust_vec_len, data_len),
-        5 => wire__crate__api__keys__KeyStore_awaiting_verify_impl(ptr, rust_vec_len, data_len),
-        6 => wire__crate__api__keys__KeyStore_backup_fired_impl(ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__keys__KeyStore_check_sdp_impl(ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__keys__KeyStore_current_epoch_impl(ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__keys__KeyStore_export_state_impl(ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__keys__KeyStore_group_key_impl(ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__keys__KeyStore_held_back_impl(ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__keys__KeyStore_held_epochs_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__keys__KeyStore_hold_pq_seed_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__keys__KeyStore_is_held_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__keys__KeyStore_job_done_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__keys__KeyStore_keep_done_impl(ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__keys__KeyStore_key_changed_impl(ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__keys__KeyStore_maintain_impl(ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__keys__KeyStore_new_impl(ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__keys__KeyStore_own_update_impl(ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__keys__KeyStore_pinned_keys_impl(ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__keys__KeyStore_prove_own_keys_impl(ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__keys__KeyStore_ready_next_impl(ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__keys__KeyStore_ready_rotated_impl(ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__keys__KeyStore_ready_wait_for_state_impl(ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__keys__KeyStore_rotate_done_impl(ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__keys__KeyStore_rotate_failed_impl(ptr, rust_vec_len, data_len),
-        28 => wire__crate__api__keys__KeyStore_safety_number_impl(ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__keys__KeyStore_safety_view_impl(ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__keys__KeyStore_serve_pq_batch_impl(ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__keys__KeyStore_serve_pq_key_impl(ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__keys__KeyStore_serve_user_impl(ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__keys__KeyStore_servers_with_impl(ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__keys__KeyStore_set_dms_impl(ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__keys__KeyStore_set_me_impl(ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__keys__KeyStore_set_servers_impl(ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__keys__KeyStore_share_done_impl(ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__keys__KeyStore_take_missing_impl(ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__keys__KeyStore_trust_summary_impl(ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__keys__KeyStore_user_fetched_impl(ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__keys__KeyStore_user_trust_impl(ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__keys__KeyStore_user_update_impl(ptr, rust_vec_len, data_len),
-        43 => wire__crate__api__filter__WordFilter_check_impl(ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__filter__WordFilter_is_empty_impl(ptr, rust_vec_len, data_len),
-        45 => wire__crate__api__filter__WordFilter_new_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__api__proto__add_pq_to_envelope_impl(ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__render__build_payload_impl(ptr, rust_vec_len, data_len),
-        49 => wire__crate__api__proto__c2_epoch_impl(ptr, rust_vec_len, data_len),
-        50 => wire__crate__api__proto__canonical_key_impl(ptr, rust_vec_len, data_len),
-        51 => wire__crate__api__net__cert_spki_sha256_impl(ptr, rust_vec_len, data_len),
-        52 => wire__crate__api__render__classify_ciphertext_impl(ptr, rust_vec_len, data_len),
-        53 => wire__crate__api__render__clean_payload_impl(ptr, rust_vec_len, data_len),
-        54 => wire__crate__api__smoke__core_version_impl(ptr, rust_vec_len, data_len),
-        55 => wire__crate__api__proto__create_identity_impl(ptr, rust_vec_len, data_len),
-        56 => wire__crate__api__proto__create_legacy_identity_impl(ptr, rust_vec_len, data_len),
-        57 => wire__crate__api__proto__create_signing_key_impl(ptr, rust_vec_len, data_len),
-        58 => wire__crate__api__proto__decrypt_c2_impl(ptr, rust_vec_len, data_len),
-        59 => wire__crate__api__proto__decrypt_dm_impl(ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__proto__dm_write_format_impl(ptr, rust_vec_len, data_len),
-        62 => wire__crate__api__proto__encrypt_c2_impl(ptr, rust_vec_len, data_len),
-        63 => wire__crate__api__proto__encrypt_d2_impl(ptr, rust_vec_len, data_len),
-        64 => wire__crate__api__proto__encrypt_d3_impl(ptr, rust_vec_len, data_len),
-        65 => wire__crate__api__proto__envelope_hash_impl(ptr, rust_vec_len, data_len),
-        66 => wire__crate__api__filter__filter_check_impl(ptr, rust_vec_len, data_len),
-        67 => wire__crate__api__filter__filter_parse_list_impl(ptr, rust_vec_len, data_len),
-        68 => wire__crate__api__filter__filter_seal_impl(ptr, rust_vec_len, data_len),
-        69 => wire__crate__api__filter__filter_try_impl(ptr, rust_vec_len, data_len),
-        70 => wire__crate__api__filter__filter_unseal_impl(ptr, rust_vec_len, data_len),
-        71 => wire__crate__api__filter__filter_validate_entry_impl(ptr, rust_vec_len, data_len),
-        73 => wire__crate__api__render__is_jumbo_impl(ptr, rust_vec_len, data_len),
-        74 => wire__crate__api__proto__key_check_impl(ptr, rust_vec_len, data_len),
-        75 => wire__crate__api__render__linked_urls_impl(ptr, rust_vec_len, data_len),
-        76 => wire__crate__api__render__mentions_user_impl(ptr, rust_vec_len, data_len),
-        77 => wire__crate__api__proto__message_payload_impl(ptr, rust_vec_len, data_len),
-        78 => wire__crate__api__proto__new_group_key_impl(ptr, rust_vec_len, data_len),
-        79 => wire__crate__api__proto__new_kdf_salt_impl(ptr, rust_vec_len, data_len),
-        81 => wire__crate__api__proto__open_identity_impl(ptr, rust_vec_len, data_len),
-        82 => wire__crate__api__proto__owns_public_key_impl(ptr, rust_vec_len, data_len),
-        83 => wire__crate__api__proto__pq_fingerprint_impl(ptr, rust_vec_len, data_len),
-        84 => wire__crate__api__proto__pq_public_key_impl(ptr, rust_vec_len, data_len),
-        86 => wire__crate__api__render__readable_tokens_impl(ptr, rust_vec_len, data_len),
-        87 => wire__crate__api__render__render_doc_impl(ptr, rust_vec_len, data_len),
-        88 => wire__crate__api__render__render_markdown_impl(ptr, rust_vec_len, data_len),
-        89 => wire__crate__api__proto__rewrap_private_key_impl(ptr, rust_vec_len, data_len),
-        90 => wire__crate__api__render__safe_attachment_url_impl(ptr, rust_vec_len, data_len),
-        91 => wire__crate__api__render__safe_link_impl(ptr, rust_vec_len, data_len),
-        93 => wire__crate__api__proto__sign_key_upload_impl(ptr, rust_vec_len, data_len),
-        94 => wire__crate__api__proto__sign_pq_key_impl(ptr, rust_vec_len, data_len),
-        95 => wire__crate__api__proto__sign_text_impl(ptr, rust_vec_len, data_len),
-        96 => wire__crate__api__proto__signs_for_impl(ptr, rust_vec_len, data_len),
-        98 => wire__crate__api__proto__unwrap_group_key_impl(ptr, rust_vec_len, data_len),
-        99 => wire__crate__api__proto__unwrap_signing_key_impl(ptr, rust_vec_len, data_len),
-        100 => wire__crate__api__proto__verify_pq_key_impl(ptr, rust_vec_len, data_len),
-        101 => wire__crate__api__proto__verify_text_impl(ptr, rust_vec_len, data_len),
-        102 => wire__crate__api__proto__wrap_group_key_impl(ptr, rust_vec_len, data_len),
+        2 => wire__crate__api__keys__KeyStore_accept_shown_impl(ptr, rust_vec_len, data_len),
+        3 => wire__crate__api__keys__KeyStore_accept_user_impl(ptr, rust_vec_len, data_len),
+        4 => wire__crate__api__keys__KeyStore_adopt_signing_key_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__keys__KeyStore_apply_state_impl(ptr, rust_vec_len, data_len),
+        6 => wire__crate__api__keys__KeyStore_awaiting_verify_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__keys__KeyStore_backup_fired_impl(ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__keys__KeyStore_check_sdp_impl(ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__keys__KeyStore_current_epoch_impl(ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__keys__KeyStore_export_state_impl(ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__keys__KeyStore_group_key_impl(ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__keys__KeyStore_held_back_impl(ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__keys__KeyStore_held_epochs_impl(ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__keys__KeyStore_hold_pq_seed_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__keys__KeyStore_is_held_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__keys__KeyStore_job_done_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__keys__KeyStore_keep_done_impl(ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__keys__KeyStore_key_changed_impl(ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__keys__KeyStore_maintain_impl(ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__keys__KeyStore_new_impl(ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__keys__KeyStore_own_update_impl(ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__keys__KeyStore_pinned_keys_impl(ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__keys__KeyStore_prove_own_keys_impl(ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__keys__KeyStore_ready_next_impl(ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__keys__KeyStore_ready_rotated_impl(ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__keys__KeyStore_ready_wait_for_state_impl(ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__keys__KeyStore_rotate_done_impl(ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__keys__KeyStore_rotate_failed_impl(ptr, rust_vec_len, data_len),
+        29 => wire__crate__api__keys__KeyStore_safety_number_impl(ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__keys__KeyStore_safety_view_impl(ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__keys__KeyStore_serve_pq_batch_impl(ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__keys__KeyStore_serve_pq_key_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__keys__KeyStore_serve_user_impl(ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__keys__KeyStore_servers_with_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__keys__KeyStore_set_dms_impl(ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__keys__KeyStore_set_me_impl(ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__keys__KeyStore_set_servers_impl(ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__keys__KeyStore_share_done_impl(ptr, rust_vec_len, data_len),
+        39 => wire__crate__api__keys__KeyStore_take_missing_impl(ptr, rust_vec_len, data_len),
+        40 => wire__crate__api__keys__KeyStore_trust_summary_impl(ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__keys__KeyStore_user_fetched_impl(ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__keys__KeyStore_user_trust_impl(ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__keys__KeyStore_user_update_impl(ptr, rust_vec_len, data_len),
+        44 => wire__crate__api__filter__WordFilter_check_impl(ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__filter__WordFilter_is_empty_impl(ptr, rust_vec_len, data_len),
+        46 => wire__crate__api__filter__WordFilter_new_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__api__proto__add_pq_to_envelope_impl(ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__render__build_payload_impl(ptr, rust_vec_len, data_len),
+        50 => wire__crate__api__proto__c2_epoch_impl(ptr, rust_vec_len, data_len),
+        51 => wire__crate__api__proto__canonical_key_impl(ptr, rust_vec_len, data_len),
+        52 => wire__crate__api__net__cert_spki_sha256_impl(ptr, rust_vec_len, data_len),
+        53 => wire__crate__api__render__classify_ciphertext_impl(ptr, rust_vec_len, data_len),
+        54 => wire__crate__api__render__clean_payload_impl(ptr, rust_vec_len, data_len),
+        55 => wire__crate__api__smoke__core_version_impl(ptr, rust_vec_len, data_len),
+        56 => wire__crate__api__proto__create_identity_impl(ptr, rust_vec_len, data_len),
+        57 => wire__crate__api__proto__create_legacy_identity_impl(ptr, rust_vec_len, data_len),
+        58 => wire__crate__api__proto__create_signing_key_impl(ptr, rust_vec_len, data_len),
+        59 => wire__crate__api__proto__decrypt_c2_impl(ptr, rust_vec_len, data_len),
+        60 => wire__crate__api__proto__decrypt_dm_impl(ptr, rust_vec_len, data_len),
+        62 => wire__crate__api__proto__dm_write_format_impl(ptr, rust_vec_len, data_len),
+        63 => wire__crate__api__proto__encrypt_c2_impl(ptr, rust_vec_len, data_len),
+        64 => wire__crate__api__proto__encrypt_d2_impl(ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__proto__encrypt_d3_impl(ptr, rust_vec_len, data_len),
+        66 => wire__crate__api__proto__envelope_hash_impl(ptr, rust_vec_len, data_len),
+        67 => wire__crate__api__filter__filter_check_impl(ptr, rust_vec_len, data_len),
+        68 => wire__crate__api__filter__filter_parse_list_impl(ptr, rust_vec_len, data_len),
+        69 => wire__crate__api__filter__filter_seal_impl(ptr, rust_vec_len, data_len),
+        70 => wire__crate__api__filter__filter_try_impl(ptr, rust_vec_len, data_len),
+        71 => wire__crate__api__filter__filter_unseal_impl(ptr, rust_vec_len, data_len),
+        72 => wire__crate__api__filter__filter_validate_entry_impl(ptr, rust_vec_len, data_len),
+        74 => wire__crate__api__render__is_jumbo_impl(ptr, rust_vec_len, data_len),
+        75 => wire__crate__api__proto__key_check_impl(ptr, rust_vec_len, data_len),
+        76 => wire__crate__api__render__linked_urls_impl(ptr, rust_vec_len, data_len),
+        77 => wire__crate__api__render__mentions_user_impl(ptr, rust_vec_len, data_len),
+        78 => wire__crate__api__proto__message_payload_impl(ptr, rust_vec_len, data_len),
+        79 => wire__crate__api__proto__new_group_key_impl(ptr, rust_vec_len, data_len),
+        80 => wire__crate__api__proto__new_kdf_salt_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__api__proto__open_identity_impl(ptr, rust_vec_len, data_len),
+        83 => wire__crate__api__proto__owns_public_key_impl(ptr, rust_vec_len, data_len),
+        84 => wire__crate__api__proto__pq_fingerprint_impl(ptr, rust_vec_len, data_len),
+        85 => wire__crate__api__proto__pq_public_key_impl(ptr, rust_vec_len, data_len),
+        87 => wire__crate__api__render__readable_tokens_impl(ptr, rust_vec_len, data_len),
+        88 => wire__crate__api__render__render_doc_impl(ptr, rust_vec_len, data_len),
+        89 => wire__crate__api__render__render_markdown_impl(ptr, rust_vec_len, data_len),
+        90 => wire__crate__api__proto__rewrap_private_key_impl(ptr, rust_vec_len, data_len),
+        91 => wire__crate__api__render__safe_attachment_url_impl(ptr, rust_vec_len, data_len),
+        92 => wire__crate__api__render__safe_link_impl(ptr, rust_vec_len, data_len),
+        94 => wire__crate__api__proto__sign_key_upload_impl(ptr, rust_vec_len, data_len),
+        95 => wire__crate__api__proto__sign_pq_key_impl(ptr, rust_vec_len, data_len),
+        96 => wire__crate__api__proto__sign_text_impl(ptr, rust_vec_len, data_len),
+        97 => wire__crate__api__proto__signs_for_impl(ptr, rust_vec_len, data_len),
+        99 => wire__crate__api__proto__unwrap_group_key_impl(ptr, rust_vec_len, data_len),
+        100 => wire__crate__api__proto__unwrap_signing_key_impl(ptr, rust_vec_len, data_len),
+        101 => wire__crate__api__proto__verify_pq_key_impl(ptr, rust_vec_len, data_len),
+        102 => wire__crate__api__proto__verify_text_impl(ptr, rust_vec_len, data_len),
+        103 => wire__crate__api__proto__wrap_group_key_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -5029,6 +5083,8 @@ impl flutter_rust_bridge::IntoDart for crate::api::keys::SafetyView {
             self.vouch.into_into_dart().into_dart(),
             self.made_the_link.into_into_dart().into_dart(),
             self.me_awaiting.into_into_dart().into_dart(),
+            self.public_key.into_into_dart().into_dart(),
+            self.sign_public_key.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5749,6 +5805,8 @@ impl SseEncode for crate::api::keys::SafetyView {
         <bool>::sse_encode(self.vouch, serializer);
         <bool>::sse_encode(self.made_the_link, serializer);
         <bool>::sse_encode(self.me_awaiting, serializer);
+        <String>::sse_encode(self.public_key, serializer);
+        <Option<String>>::sse_encode(self.sign_public_key, serializer);
     }
 }
 

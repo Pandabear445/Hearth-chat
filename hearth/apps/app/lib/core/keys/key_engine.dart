@@ -46,6 +46,10 @@ abstract class KeyEngine {
   /// Throws the web's sentence when there are no numbers to compare.
   SafetyView safetyView(String userId, double nowMs);
   bool acceptUser(String userId, double nowMs);
+
+  /// "Numbers match" for the keys the screen showed (SafetyView.publicKey/signPublicKey). Throws the key manager's
+  /// sentence (with `{name}`) when the record has other keys by now: nothing is accepted then.
+  bool acceptShown(String userId, String publicKey, String? signPublicKey, double nowMs);
   TrustSummary trustSummary(double nowMs);
   List<String> serversWith(String userId);
 }
@@ -118,6 +122,9 @@ class RustKeyEngine implements KeyEngine {
   SafetyView safetyView(String userId, double nowMs) => store.safetyView(userId: userId, nowMs: nowMs);
   @override
   bool acceptUser(String userId, double nowMs) => store.acceptUser(userId: userId, nowMs: nowMs);
+  @override
+  bool acceptShown(String userId, String publicKey, String? signPublicKey, double nowMs) =>
+      store.acceptShown(userId: userId, publicKey: publicKey, signPublicKey: signPublicKey, nowMs: nowMs);
   @override
   TrustSummary trustSummary(double nowMs) => store.trustSummary(nowMs: nowMs);
   @override

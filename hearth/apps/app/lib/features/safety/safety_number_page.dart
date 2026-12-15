@@ -34,6 +34,13 @@ class _SafetyNumberPageState extends State<SafetyNumberPage> {
       if (!mounted) return;
       toast(context, r.text, error: r.error);
       widget.onClose();
+    } on KeysMovedError catch (e) {
+      // Their keys changed while the numbers were read out: show the new numbers (and the key-changed warning).
+      if (!mounted) return;
+      toast(context, e.message, error: true);
+      setState(() {
+        _view = widget.service.safetyNumber(widget.userId);
+      });
     } catch (e) {
       if (mounted) toastError(context, e);
     } finally {
@@ -56,7 +63,9 @@ class _SafetyNumberPageState extends State<SafetyNumberPage> {
               message: snap.error is UserFacingError
                   ? '${snap.error}'
                   : 'Couldn’t load their keys. Try again in a moment.',
-              onRetry: () => setState(() => _view = widget.service.safetyNumber(widget.userId)),
+              onRetry: () => setState(() {
+                _view = widget.service.safetyNumber(widget.userId);
+              }),
             ),
           );
         }

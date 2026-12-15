@@ -16,6 +16,17 @@ abstract class KeyStore implements RustOpaqueInterface {
   /// "Numbers match": pin their current keys as verified. False when there is nothing to accept.
   bool acceptKeys({required String userJson, required double nowMs});
 
+  /// "Numbers match" for the keys the safety-number screen showed ([`SafetyView::public_key`] and
+  /// [`SafetyView::sign_public_key`]), never for whatever record arrived while the person compared. Ok(false) when
+  /// there was nothing to accept. Err([`KEYS_MOVED`]) when `user_id`'s record now lists other keys: nothing is
+  /// accepted, and the screen shows the new numbers (with the key-changed warning) instead.
+  bool acceptShown({
+    required String userId,
+    required String publicKey,
+    String? signPublicKey,
+    required double nowMs,
+  });
+
   /// "Numbers match" on the safety-number screen for `user_id`'s current record (secure.js acceptKeys). False when
   /// there was nothing to accept. The servers you share with them should be maintained afterwards (app.js does).
   bool acceptUser({required String userId, required double nowMs});
@@ -289,12 +300,21 @@ class SafetyView {
   /// You wait to be verified yourself.
   final bool meAwaiting;
 
+  /// The identity key the numbers were worked out from (theirs; yours on your own page). "Numbers match" accepts
+  /// these with [`KeyStore::accept_shown`] and a vouch sends this one, never a record that arrived later.
+  final String publicKey;
+
+  /// The signing key the numbers were worked out from, if listed.
+  final String? signPublicKey;
+
   const SafetyView({
     required this.groups,
     required this.changed,
     required this.vouch,
     required this.madeTheLink,
     required this.meAwaiting,
+    required this.publicKey,
+    this.signPublicKey,
   });
 
   @override
@@ -303,7 +323,9 @@ class SafetyView {
       changed.hashCode ^
       vouch.hashCode ^
       madeTheLink.hashCode ^
-      meAwaiting.hashCode;
+      meAwaiting.hashCode ^
+      publicKey.hashCode ^
+      signPublicKey.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -314,7 +336,9 @@ class SafetyView {
           changed == other.changed &&
           vouch == other.vouch &&
           madeTheLink == other.madeTheLink &&
-          meAwaiting == other.meAwaiting;
+          meAwaiting == other.meAwaiting &&
+          publicKey == other.publicKey &&
+          signPublicKey == other.signPublicKey;
 }
 
 /// [`KeyStore::trust_summary`]'s answer.

@@ -131,12 +131,36 @@ class FakeKeyEngine implements KeyEngine {
   @override
   SafetyView safetyView(String userId, double nowMs) {
     if (viewError != null) throw viewError!;
-    return view ?? const SafetyView(groups: [], changed: false, vouch: false, madeTheLink: false, meAwaiting: false);
+    return view ??
+        const SafetyView(
+          groups: [],
+          changed: false,
+          vouch: false,
+          madeTheLink: false,
+          meAwaiting: false,
+          publicKey: '',
+        );
   }
 
   @override
   bool acceptUser(String userId, double nowMs) {
     calls.add('acceptUser $userId');
+    trust[userId] = UserTrust.ok;
+    return true;
+  }
+
+  /// The record's keys as the key manager holds them now (acceptShown refuses others).
+  final current = <String, String>{};
+
+  @override
+  bool acceptShown(String userId, String publicKey, String? signPublicKey, double nowMs) {
+    final now = current[userId];
+    if (now != null && now != publicKey) {
+      calls.add('refused $userId');
+      throw '{name}’s keys changed while you were comparing. Nothing was trusted: compare the new numbers before you '
+          'continue.';
+    }
+    calls.add('acceptShown $userId $publicKey');
     trust[userId] = UserTrust.ok;
     return true;
   }

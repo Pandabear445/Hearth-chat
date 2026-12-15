@@ -73,9 +73,15 @@ Future<void> _pump(
   await settle(tester);
 }
 
-FakeKeyEngine _engine({bool changed = false, bool vouch = false}) =>
-    FakeKeyEngine()
-      ..view = SafetyView(groups: sampleGroups, changed: changed, vouch: vouch, madeTheLink: false, meAwaiting: false);
+FakeKeyEngine _engine({bool changed = false, bool vouch = false}) => FakeKeyEngine()
+  ..view = SafetyView(
+    groups: sampleGroups,
+    changed: changed,
+    vouch: vouch,
+    madeTheLink: false,
+    meAwaiting: false,
+    publicKey: 'K1',
+  );
 
 Widget _page(Session s, String uid, {VoidCallback? onClose}) => OverlayHost(
   child: SafetyNumberPage(userId: uid, service: s.service<TrustService>(), onClose: onClose ?? () {}),
@@ -105,7 +111,7 @@ void main() {
     expect(find.text('Close'), findsOneWidget);
     await tester.tap(find.byKey(const Key('safety-confirm')));
     await settle(tester);
-    expect(x.engine.calls, contains('acceptUser u_sam'));
+    expect(x.engine.calls, contains('acceptShown u_sam K1'));
     expect(toasts(x.world), ['sam is verified on this device.']);
     expect(closed, 1);
     await tester.pump(const Duration(seconds: 7)); // the toast's timer
@@ -130,6 +136,40 @@ void main() {
     await settle(tester);
     expect(x.http.reqs.where((r) => r.url.path.endsWith('/keys/verify')), hasLength(1));
     expect(toasts(x.world).single, startsWith('sam is verified. Everyone’s apps share the keys'));
+    await tester.pump(const Duration(seconds: 7));
+  });
+
+  testWidgets('S1: keys that change while the numbers are read out are not trusted; the new numbers load', (
+    tester,
+  ) async {
+    useWindow(tester, TestFF.desktop.size);
+    final x = await _setup(tester, engine: _engine());
+    var closed = 0;
+    await _pump(tester, x.world, x.s, _page(x.s, 'u_sam', onClose: () => closed++));
+    expect(find.text('Verify encryption'), findsOneWidget);
+    // The server swaps in another key: the key manager's record now has K2, and its numbers say so.
+    x.engine
+      ..current['u_sam'] = 'K2'
+      ..view = SafetyView(
+        groups: sampleGroups.reversed.toList(),
+        changed: true,
+        vouch: false,
+        madeTheLink: false,
+        meAwaiting: false,
+        publicKey: 'K2',
+      );
+    await tester.tap(find.byKey(const Key('safety-confirm')));
+    await settle(tester);
+    expect(x.engine.calls, contains('refused u_sam'));
+    expect(x.engine.calls, isNot(contains('acceptShown u_sam K2')));
+    expect(closed, 0);
+    expect(toasts(x.world).single, startsWith('sam’s keys changed while you were comparing.'));
+    expect(find.text('Security key changed'), findsOneWidget);
+    expect(find.text('Numbers match — trust new key'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('safety-confirm')));
+    await settle(tester);
+    expect(x.engine.calls, contains('acceptShown u_sam K2'));
+    expect(closed, 1);
     await tester.pump(const Duration(seconds: 7));
   });
 
