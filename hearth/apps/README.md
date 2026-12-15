@@ -4,9 +4,11 @@ The native Cindrly app for iPhone, Android, macOS and Windows (and Linux, which 
 over a Rust core that does all the encryption. The plan is in [docs/NATIVE-APPS-PLAN.md](../docs/NATIVE-APPS-PLAN.md),
 and what milestone M0 showed is in [docs/NATIVE-M0-GONOGO.md](../docs/NATIVE-M0-GONOGO.md).
 
-**Status: milestone M0.** The app opens a hello screen that calls the Rust core, opens an encrypted database and makes
-a WebRTC connection to itself. Sign-in, chats and calls come in later milestones. The web app and the current
-apps (`hearth/desktop`, `hearth/mobile`) are unchanged.
+**Status: milestone M4, SHELL package.** The app has its shells for desktop, tablet and phone, the account screens
+(server, sign-up, sign-in, 2FA, step-up, several accounts, sign-out), the title bar, the settings skeleton and the
+contracts the LISTS, MESSAGES and TRUST packages fill (spec: [docs/native-design/m4-ui-spec.md](../docs/native-design/m4-ui-spec.md)).
+Lists, messages and trust screens are placeholders until those packages land. The web app and the current apps
+(`hearth/desktop`, `hearth/mobile`) are unchanged.
 
 ```
 apps/
@@ -90,8 +92,13 @@ cd hearth/apps/core && cargo build --release -p cindrly-bot -p cindrly_ffi
 cd hearth/apps/tools/headless && flutter pub get --enforce-lockfile && dart test
 cd hearth/apps/tools/interop && node interop.mjs --clients=bot,headless
 
-# Dart unit tests, and the integration test that calls Rust (Linux; under xvfb-run when there is no screen)
-cd hearth/apps/app && flutter test && xvfb-run -a flutter test integration_test -d linux
+# Dart unit tests, widget tests and goldens (goldens are Linux only: tag `golden`), and the integration test that
+# calls Rust (Linux; under xvfb-run when there is no screen)
+cd hearth/apps/app && flutter test && xvfb-run -a flutter test integration_test/app_test.dart -d linux
+cd hearth/apps/app && flutter test --update-goldens --tags golden   # after a deliberate visual change
+
+# M4 flow test: the real app's screens against the real server (sign up, sign out, sign in), see tools/interop
+cd hearth/apps/tools/interop && node app-flow.mjs
 ```
 
 The integration test (`app/integration_test/app_test.dart`) runs on every platform in CI and prints lines like

@@ -39,3 +39,22 @@ Each client gets its own X-Forwarded-For address in 198.18.0.0/15, the benchmark
 header from localhost, so the per-network sign-up limit (5 per hour) does not get in the way. The two clients are the
 same JSON-lines processes: one command per line on stdin, one reply per line on stdout. See the header of
 `core/crates/cindrly-bot/src/main.rs` for the commands.
+
+## app-flow.mjs: the app's own screens against the server (M4)
+
+`app-flow.mjs` starts the server the same way. The web user signs up, creates a server called Flow and makes an
+invite. Then it runs `integration_test/flow_test.dart` in the Linux app (under `xvfb-run` when there is no screen):
+the app is driven through its screens with the real Rust core and a real `SessionManager`, and prints one
+`FLOW <step>: <detail>` line per step (server picker, sign up, the packages' steps, sign out, sign in, done).
+The script then checks every step was reached, that the account exists in the server's database, and that no output
+line contains the account's password (it reaches the app only as `CINDRLY_FLOW_PASSWORD`).
+
+```sh
+cd hearth && npm ci
+cd apps/tools/interop && node app-flow.mjs        # --keep keeps the data folder, --no-web skips the browser
+```
+
+Packages add steps without touching the runner: `app/integration_test/steps/<package>.dart` (`listsSteps`,
+`messagesSteps`, `trustSteps`, each `Future<void> Function(FlowContext)`), and optionally the web side in
+`app-flow/<package>.mjs`, which exports `run({ srv, web, lines })` and is started before the app. CI runs it as the
+job `app-flow` after `interop`.

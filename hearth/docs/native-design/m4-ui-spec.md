@@ -1,6 +1,6 @@
 # M4: the chat UI (specification)
 
-Status: specification for milestone M4, 2026-12-15. Nothing here is built yet.
+Status: specification for milestone M4, 2026-12-15. SHELL is built (NATIVE-APPS-PLAN.md §6); LISTS, MESSAGES and TRUST are not.
 Inputs: `docs/NATIVE-APPS-PLAN.md` (§2 layout, §3 MVP, §6 M2/M3 status and open items, §11 decisions),
 `docs/native-design/*.md`, `apps/README.md`, the app's `lib/core` as M3 left it, and the web client as it runs today
 (`public/index.html`, `public/css/*.css`, `public/js/app.js` and its modules). Screenshots of the web client were

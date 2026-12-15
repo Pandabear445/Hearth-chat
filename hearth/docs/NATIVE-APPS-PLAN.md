@@ -386,6 +386,16 @@ real web client.
 - M2+M3 integration: `KeysTrustPolicy` covers pins and key-change warnings (tested in `tools/headless/test/trust_test.dart`).
   Still open: storing `KeyStore.exportState()` across restarts, and handing key states, rotations and call checks to
   the `KeyStore` instead of `Account.takeKeyState`.
+- M4 SHELL (docs/native-design/m4-ui-spec.md §8.1) is built:
+  - the shells for desktop, tablet and phone, routing (`NavController`), theme tokens dark and light, bundled fonts;
+  - the state layer: `SessionManager` with up to five accounts, `AppSession` per account, the contracts and registries
+    LISTS, MESSAGES and TRUST fill (`lib/app/contracts/`), their `register*` stubs and placeholder panes;
+  - the account screens A1–A10, A12 and A14: server picker, TOFU certificate pinning (SPKI hashed in Rust), sign-up
+    and sign-in with the robot check, 2FA, step-up, the account switcher, sign-out and the revoked-session page;
+  - the title bar drawn by the app on Windows and Linux (macOS keeps its own), the settings skeleton, schema v2;
+  - goldens on Linux and widget tests for each screen, and `tools/interop/app-flow.mjs` (CI job `app-flow`): the real
+    app signs up, signs out and signs in again against the real server.
+  Not verified here: the Windows and macOS runner code (no machine to build on); CI builds both.
 
 ## 7. Calls
 
