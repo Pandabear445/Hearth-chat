@@ -325,10 +325,17 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 
 **M2 status (2026-12-15):** built on `claude/native-m2`, not yet reviewed. `hearth/apps/core/crates/cindrly-keys` is secure.js's trust policy as a state machine without I/O: the app gives it events (records, key states, answers to its requests, timers) and carries out the actions it returns. Its state is serde JSON with a schema version, and it holds no secrets.
 - `POLICY.md` in the crate lists every decision branch of secure.js with its line numbers, the Rust that implements it and the tests that cover it. It ends with what isn't covered and why.
-- Differential tests against the real secure.js in Node (`apps/vectors/keys-diff.mjs`, replayed by `tests/diff.rs`): 21 targeted sequences and 500 seeded random ones (about 12 000 events) decide the same, event by event. CI runs `./keys-diff.sh 500` in the core job.
+- Differential tests against the real secure.js in Node (`apps/vectors/keys-diff.mjs`, replayed by `tests/diff.rs`): 25 targeted sequences (344 events) and 500 seeded random ones (12 336 events) decide the same, event by event. They now include pushes about your own account, restarts, invalid key epochs and legacy posts. CI runs `./keys-diff.sh 500` in the core job.
 - 42 tests ported from call-handshake, crypto-hardening, keys-reset-hardening, join-history, pq-keys and keys-lead. The server-side halves of those tests stay in the JS suite.
 - Exit criterion, without a browser: `reverse-keys.mjs` (the keys area of `reverse.sh`). Rust rotates after a kick (new epoch, w2 wraps for the remaining members, signed). The real secure.js, running as each remaining member, takes the key and verifies a message written with it. It also refuses the misuses tested there.
 - FFI: `cindrly-ffi/src/api/keys.rs` is an opaque `KeyStore` that takes and returns JSON and bytes. Its Dart bindings were generated at the M2+M3 integration, so CI's drift check covers it.
+- Review fixes (on `claude/exciting-mendel-5c0wen`):
+  - A push about your own account never sets your keys (`own_update`, POLICY A-5).
+  - A key epoch that is not a positive safe integer is never treated as "no key yet" (F-1, F-18).
+  - A rotation never replaces an epoch already held (I-9).
+  - Group keys are session-only and never stored. A stored state without its schema, or without any trust record, is refused.
+  - A bot's post from an author not loaded looks the author up first (K-7).
+  - ready()'s loop and the job loop are in the crate (`run.rs`: `ReadyRun`, `JobRun`) and exposed through the FFI (`ready_next`, `ready_rotated`, `ready_wait_for_state`, `own_update`), so the app no longer reimplements them.
 - Still open for the E2E exit criterion: the real browser client, with IndexedDB and several tabs, and the real server, with its socket pushes, key-lead choice, rate limits and `keys/self` checks. The Flutter app has to wire `KeyStore` into its event loop: timers, refetches and ready()'s retries. Photo tags and chat backgrounds (POLICY K-5/K-6) are not built yet.
 
 **M3 status (2026-12-15):** built on `claude/native-m3`; the exit criteria pass locally against the real server and the
@@ -359,8 +366,23 @@ real web client.
   `io server disconnect`.
 - Server events: 86 in total. 21 are handled, 7 are connection-level, and 58 are deferred, each with its milestone
   ([server-events.md](native-design/server-events.md), kept in step by a test).
+- Review fixes (on `claude/exciting-mendel-5c0wen`):
+  - Sync applies events, bootstraps and reconnect resyncs one at a time, in arrival order. Deleted ids stay deleted for the session, and an older edit never replaces a newer one.
+  - `server:update` keeps the key epoch and replaces the member list from `memberIds`. The display name is read from `profile`.
+  - Every reconnect fetches `/bootstrap` again, as app.js does.
+  - Logout, and a sign-out by the server, wipe the secure store (all but the database key) and the database.
+  - Password keys are derived for each step-up or 2FA change from the typed password, never kept.
+  - Both clients upgrade a seedless (PQ-less) envelope at sign-in (ensurePqKey's password branch).
+  - A 401 on a sign-in route means a wrong password, not a lost session.
+  - The socket send buffer is capped, typing is not queued while offline, and a timed-out ack is never sent late. The bot also holds emits until the connection is up.
+  - Cleartext servers are refused unless they are loopback.
+  - The interop now covers:
+    - a seedless PBKDF2 account behind 2FA, upgraded at sign-in and given its post-quantum key;
+    - the wipe on sign-out;
+    - the reload of missed changes after a reconnect;
+    - reason `revoked` from `DELETE /me/sessions/:id`, in place of a database edit.
 - Open: the platform secure-store adapters (Keychain, Keystore, DPAPI, libsecret) and TLS pinning come with the UI in
-  M4. The bot does not upgrade a PQ-less envelope (the web does).
+  M4.
 - M2+M3 integration: `KeysTrustPolicy` covers pins and key-change warnings (tested in `tools/headless/test/trust_test.dart`).
   Still open: storing `KeyStore.exportState()` across restarts, and handing key states, rotations and call checks to
   the `KeyStore` instead of `Account.takeKeyState`.
