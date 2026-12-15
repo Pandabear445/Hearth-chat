@@ -311,6 +311,56 @@ class Account implements MessageOpener {
     await sync.applyBootstrap(boot);
   }
 
+  /// Opens this account again from what this device kept (the app's next start): the token and keys from the
+  /// SecureStore, checked against the account's listed keys as at sign-in. With the server reachable, /bootstrap
+  /// refreshes the database; without it ([offline] true afterwards) the account opens from the database alone and the
+  /// caller connects later. Throws AccountError('no_session') when nothing usable is kept.
+  Future<({bool offline})> resume() async {
+    final token = await secure.readText(SecureKeys.token);
+    final identity = await secure.read(SecureKeys.identity);
+    final sign = await secure.read(SecureKeys.signing);
+    final pqSeed = await secure.read(SecureKeys.pqSeed);
+    if (token == null || identity == null || sign == null) throw AccountError('no_session', 'nothing kept');
+    api.token = token;
+    Map<String, dynamic>? boot;
+    try {
+      boot = await api.get('/bootstrap');
+    } on ApiError catch (e) {
+      if (e.signedOut) {
+        await _wipe(e.code ?? 'expired');
+        rethrow;
+      }
+      if (e.kind != ApiErrorKind.network && e.kind != ApiErrorKind.maintenance && e.kind != ApiErrorKind.server) {
+        rethrow;
+      }
+    }
+    final me = boot == null ? null : Map<String, dynamic>.from(boot['me'] as Map);
+    final uid = me?['id'] as String? ?? await db.getMeta('me');
+    if (uid == null) throw AccountError('no_session', 'no account id');
+    final row = await (db.select(db.users)..where((t) => t.id.equals(uid))).getSingleOrNull();
+    final publicKey = me?['publicKey'] as String? ?? row?.publicKey ?? '';
+    final signPublicKey = me?['signPublicKey'] as String? ?? row?.signPublicKey ?? '';
+    if (!p.canonicalKey(publicKey: publicKey) || !p.ownsPublicKey(identityPkcs8: identity, publicKey: publicKey)) {
+      throw AccountError('own_keys', 'the server lists another identity key for this account');
+    }
+    if (!p.signsFor(signPublicKey: signPublicKey, signPkcs8: sign, userId: uid)) {
+      throw AccountError('own_keys', 'the signing key does not match the one listed');
+    }
+    _username = me?['username'] as String? ?? row?.username ?? '';
+    _me = _Me(uid, publicKey, identity, pqSeed, signPublicKey, sign);
+    trust.openAccount(uid, identity);
+    trust.pinSelf(uid, publicKey, signPublicKey);
+    if (boot != null) {
+      if (boot['serverNow'] is num) {
+        _serverOffset = (boot['serverNow'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
+      }
+      await sync.applyBootstrap(boot);
+    } else {
+      _serverOffset = int.tryParse(await db.getMeta('serverOffset') ?? '') ?? 0;
+    }
+    return (offline: boot == null);
+  }
+
   /// secure.js ensurePqKey with the password (as right after signing in). Returns the seed this device holds from
   /// now on.
   ///  - The server lists this account's key (signed by its proven signing key) and the envelope's seed fits it: done.
@@ -391,6 +441,27 @@ class Account implements MessageOpener {
     final r = await api.post('/me/keys/wrapped', StepUp(keys.authKey, totp: totp).body());
     final opened = _crypto(() => p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: r['encPrivateKey'] as String));
     return (opened: opened.publicKey == _self.publicKey, ticket: r['stepUpTicket'] as String?);
+  }
+
+  /// A8 (settings.js askPassword): the password typed now must open this account's key, with a two-factor code when
+  /// on. Returns the proof the next sensitive request carries (the password's authKey and the step-up ticket, which
+  /// stands in for the code once within 5 minutes). Throws AccountError('bad_password') when the key does not open.
+  Future<({String authKey, String? ticket})> stepUpProof(String password, {String? code}) async {
+    _self;
+    final keys = await _keysFor(password);
+    final c = code?.replaceAll(RegExp(r'\s'), '');
+    final body = <String, dynamic>{'authKey': keys.authKey};
+    if (c != null && c.isNotEmpty) body[RegExp(r'^\d{6}$').hasMatch(c) ? 'totp' : 'backupCode'] = c;
+    final r = await api.post('/me/keys/wrapped', body);
+    try {
+      final opened = p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: r['encPrivateKey'] as String);
+      if (opened.publicKey != _self.publicKey) throw AccountError('bad_password', 'not this account');
+    } on AccountError {
+      rethrow;
+    } catch (_) {
+      throw AccountError('bad_password', 'the key did not open');
+    }
+    return (authKey: keys.authKey, ticket: r['stepUpTicket'] as String?);
   }
 
   /// Signs out on the server, then wipes this account from the device (see [_wipe]).
