@@ -69,6 +69,12 @@ cd hearth/apps/vectors && npm ci && npm run check
 # Round trip with fresh random keys: e2ee.js -> Rust -> e2ee.js (10 rounds)
 cd hearth/apps/vectors && ./roundtrip.sh 10
 
+# Reverse harness: Rust makes 200 cases per format, the real e2ee.js opens every one (vectors/README.md)
+cd hearth/apps/vectors && ./reverse.sh 200
+
+# Fuzz every parser for 60 s each (nightly + cargo-fuzz, see core/fuzz/smoke.sh)
+cd hearth/apps/core/fuzz && ./smoke.sh 60
+
 # Dart unit tests, and the integration test that calls Rust (Linux; under xvfb-run when there is no screen)
 cd hearth/apps/app && flutter test && xvfb-run -a flutter test integration_test -d linux
 ```
