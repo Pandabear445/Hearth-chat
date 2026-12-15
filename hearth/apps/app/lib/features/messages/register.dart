@@ -1,13 +1,45 @@
-// MESSAGES's entry point (M4 spec §8.3). Called once per session from lib/app/bootstrap.dart, after LISTS. Until
-// MESSAGES lands this registers nothing and SHELL's placeholder shows in the conversation pane.
-//
-// What MESSAGES registers here (spec §2.3, §8.2):
-//   s.registries.panes.main((l) => l is ChannelLocation || l is DmLocation || l is GroupLocation ||
-//       l is MessageLocation, ...)        M1 conversation (header, list, composer)
-//   The header's member toggle calls ShellScope.of(context).toggleMembers().
-//   It reads TRUST through s.service<TrustPort>(), s.service<ContentFilterPort>(), the composer gates
-//   (s.registries.composerGates), header slots (s.registries.headerSlots) and decorators (s.registries.decorators),
-//   and LISTS through s.service<ListsActions>().
-import '../../app/contracts/contracts.dart';
+// MESSAGES's entry point (M4 spec §8.3). Called once per session from lib/app/bootstrap.dart, after LISTS: builds
+// the session's MessagesService (history, outbox, typing, attachments, the disappearing sweep) and registers the
+// conversation pane for channels, DMs, group chats and jumps to a message. The pane reads TRUST through
+// TrustPort / ContentFilterPort, the composer gates, header slots and decorators, and LISTS through ListsActions.
+import 'dart:async';
+import 'dart:io';
 
-void registerMessages(Session s) {}
+import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../../app/contracts/contracts.dart';
+import '../../core/messages/files.dart';
+import '../../core/messages/service.dart';
+import 'conversation.dart';
+import 'links.dart';
+
+/// Where an account's encrypted outgoing blobs and download cache live. The app's support folder by default; tests
+/// set a temporary one.
+Future<Directory> Function(Session s) messagesDir = (s) async {
+  final base = await getApplicationSupportDirectory();
+  final name = s.accountKey.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+  return Directory('${base.path}/messages/$name');
+};
+
+/// The byte transport for attachments. The session's own pinned client by default; tests hand a fake.
+BlobTransport Function(Session s) messagesBlobs = (s) => blobTransportFor(s.api.transport);
+
+void registerMessages(Session s) {
+  final svc = MessagesService(s, blobs: messagesBlobs(s), dir: () => messagesDir(s));
+  s.provide<MessagesService>(svc);
+  s.provide<LinkOpener>(const SystemLinkOpener());
+  svc.start();
+  s.onClose(svc.dispose);
+  s.registries.panes.main(
+    (l) => l is ChannelLocation || l is DmLocation || l is GroupLocation || l is MessageLocation,
+    (context, l) {
+      final (ref, jump) = switch (l) {
+        ChannelLocation(:final ref) || DmLocation(:final ref) || GroupLocation(:final ref) => (ref, null),
+        MessageLocation(:final conversation, :final messageId) => (conversation, messageId),
+        _ => throw StateError('not a conversation: $l'),
+      };
+      return ConversationPane(key: ValueKey(ref), conversation: ref, jumpTo: jump);
+    },
+  );
+}

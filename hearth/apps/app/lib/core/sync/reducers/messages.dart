@@ -81,10 +81,9 @@ Future<void> applyDmCleared(Sync sync, Map<String, dynamic> d) async {
   } else if (upTo != null) {
     // Ids sort by time (the server's ids are time-ordered strings), so "up to" is a string comparison. Pending
     // copies (`pending-…`) sort after every server id and stay.
-    await (sync.db.delete(sync.db.messages)..where(
-          (t) => t.conversationId.equals(dmId) & t.id.isSmallerOrEqualValue(upTo) & t.pending.equals(false),
-        ))
-        .go();
+    await (sync.db.delete(
+      sync.db.messages,
+    )..where((t) => t.conversationId.equals(dmId) & t.id.isSmallerOrEqualValue(upTo) & t.pending.equals(false))).go();
   }
 }
 
@@ -113,9 +112,8 @@ Future<void> applyTimerEvent(Sync sync, Map<String, dynamic> e) async {
   if (conv == null || id == null || at == null) return;
   final key = timerLogKey(conv);
   final have = await sync.db.getMeta(key);
-  final list = [
-    for (final x in (have == null ? const [] : jsonDecode(have) as List)) asMap(x),
-  ]..removeWhere((x) => x['id'] == id);
+  final list = [for (final x in (have == null ? const [] : jsonDecode(have) as List)) asMap(x)]
+    ..removeWhere((x) => x['id'] == id);
   list
     ..add({'id': id, 'by': asStr(e['by']), 'secs': asInt(e['secs']) ?? 0, 'prev': asInt(e['prev']) ?? 0, 'at': at})
     ..sort((a, b) => (asInt(a['at']) ?? 0).compareTo(asInt(b['at']) ?? 0));
@@ -203,10 +201,7 @@ Future<void> applyChannelMessage(Sync sync, Map<String, dynamic> row) async {
   final legacy = row['legacy'] == true || row['ciphertext'] == null;
   final o = legacy ? null : await sync.opener?.openChannel(row);
   final k = legacy
-      ? _Kept(
-          payload: jsonEncode({'t': asStr(row['content']) ?? '', 'legacy': 1}),
-          expiresAt: asInt(row['expiresAt']),
-        )
+      ? _Kept(payload: jsonEncode({'t': asStr(row['content']) ?? '', 'legacy': 1}), expiresAt: asInt(row['expiresAt']))
       : _keep(sync, o, row, id);
   await _settle(sync, row);
   await sync.db

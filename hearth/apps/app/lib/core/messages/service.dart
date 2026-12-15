@@ -16,7 +16,7 @@ import 'render.dart';
 import 'typing.dart';
 
 class MessagesService {
-  MessagesService(this.s, {required BlobTransport blobs, required Directory dir})
+  MessagesService(this.s, {required BlobTransport blobs, required Future<Directory> Function() dir})
     : queries = MessageQueries(s.db),
       render = RenderCache() {
     history = MessageHistory(s, queries);
@@ -67,8 +67,9 @@ class MessagesService {
   /// Drops the messages whose deadline passed (the server deletes them too; this one hides them on time).
   Future<void> sweep() async {
     final now = s.clock.nowMs();
-    final gone =
-        await (s.db.select(s.db.messages)..where((t) => t.expiresAt.isSmallerOrEqualValue(now))).map((m) => m.id).get();
+    final gone = await (s.db.select(
+      s.db.messages,
+    )..where((t) => t.expiresAt.isSmallerOrEqualValue(now))).map((m) => m.id).get();
     if (gone.isEmpty) return;
     s.sync.tombstone(gone);
     await (s.db.delete(s.db.messages)..where((t) => t.id.isIn(gone))).go();

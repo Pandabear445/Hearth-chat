@@ -152,9 +152,7 @@ class MessageView {
   PollInfo? get poll {
     final p = asMap(_p['p']);
     if (p.isEmpty) return null;
-    return PollInfo(asStr(p['q']) ?? '', [
-      for (final o in asList(p['o'])) asStr(o) ?? asStr(asMap(o)['t']) ?? '',
-    ]);
+    return PollInfo(asStr(p['q']) ?? '', [for (final o in asList(p['o'])) asStr(o) ?? asStr(asMap(o)['t']) ?? '']);
   }
 
   /// A comment on one photo of the message it replies to (`ph`): shown as a normal reply.

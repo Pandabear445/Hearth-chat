@@ -69,10 +69,9 @@ class MessageHistory {
     final oldest = msgs.isEmpty ? null : asMap(msgs.first)['id'] as String?;
     final gap = page['hasMore'] == true && oldest != null && newestBefore != null && newestBefore.compareTo(oldest) < 0;
     if (gap) {
-      await (s.db.delete(s.db.messages)..where(
-            (t) => t.conversationId.equals(c.id) & t.pending.equals(false) & t.id.isSmallerThanValue(oldest),
-          ))
-          .go();
+      await (s.db.delete(
+        s.db.messages,
+      )..where((t) => t.conversationId.equals(c.id) & t.pending.equals(false) & t.id.isSmallerThanValue(oldest))).go();
     }
     await _apply(c, page);
     final st = _state(c.id);

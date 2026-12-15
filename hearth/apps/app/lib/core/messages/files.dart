@@ -114,12 +114,13 @@ const chunkedAbove = 8 * 1024 * 1024;
 const cacheBudget = 256 * 1024 * 1024;
 
 class Files {
-  Files(this.s, this.transport, this.dir, {Random? random}) : _random = random ?? Random.secure();
+  Files(this.s, this.transport, this.dirOf, {Random? random}) : _random = random ?? Random.secure();
   final Session s;
   final BlobTransport transport;
 
-  /// This account's own folder (outgoing blobs, download cache).
-  final Directory dir;
+  /// This account's own folder (outgoing blobs, download cache), found on first use.
+  final Future<Directory> Function() dirOf;
+  Directory? _dir;
   final Random _random;
 
   Map<String, String> get _auth => {
@@ -129,8 +130,11 @@ class Files {
 
   String _id() => List.generate(20, (_) => '0123456789abcdefghijklmnopqrstuvwxyz'[_random.nextInt(36)]).join();
 
-  Directory get _out => Directory('${dir.path}/outgoing');
-  Directory get _cache => Directory('${dir.path}/cache');
+  Future<Directory> _sub(String name) async {
+    final d = Directory('${(_dir ??= await dirOf()).path}/$name');
+    await d.create(recursive: true);
+    return d;
+  }
 
   // ------------------------------------------------------------------------------------------------ sending
 
@@ -179,8 +183,7 @@ class Files {
   Future<(String, String)> _stageBlob(Uint8List plain) async {
     final sealed = await media.sealFile(plain: plain);
     final id = _id();
-    await _out.create(recursive: true);
-    final file = File('${_out.path}/$id.bin');
+    final file = File('${(await _sub('outgoing')).path}/$id.bin');
     await file.writeAsBytes(sealed.blob, flush: true);
     await s.db
         .into(s.db.uploads)
@@ -204,9 +207,7 @@ class Files {
     if (u == null) throw const UserFacingError('The file to send is gone. Attach it again.');
     if (u.state == 'done' && u.serverId != null) return u.serverId!;
     final blob = await File(u.localPath).readAsBytes();
-    final url = blob.length <= chunkedAbove
-        ? await _simple(blob, onProgress)
-        : await _resumable(u, blob, onProgress);
+    final url = blob.length <= chunkedAbove ? await _simple(blob, onProgress) : await _resumable(u, blob, onProgress);
     await (s.db.update(s.db.uploads)..where((t) => t.id.equals(id))).write(
       UploadsCompanion(state: const Value('done'), serverId: Value(url), offset: Value(blob.length)),
     );
@@ -371,9 +372,9 @@ class Files {
     if (c == null) return null;
     try {
       final b = await File(c.path).readAsBytes();
-      await (s.db.update(s.db.fileCache)..where((t) => t.url.equals(url))).write(
-        FileCacheCompanion(lastUsed: Value(s.clock.nowMs())),
-      );
+      await (s.db.update(
+        s.db.fileCache,
+      )..where((t) => t.url.equals(url))).write(FileCacheCompanion(lastUsed: Value(s.clock.nowMs())));
       return b;
     } catch (_) {
       await (s.db.delete(s.db.fileCache)..where((t) => t.url.equals(url))).go();
@@ -383,8 +384,7 @@ class Files {
 
   Future<void> _store(String url, Uint8List blob) async {
     if (blob.length > cacheBudget ~/ 4) return;
-    await _cache.create(recursive: true);
-    final f = File('${_cache.path}/${_id()}.bin');
+    final f = File('${(await _sub('cache')).path}/${_id()}.bin');
     await f.writeAsBytes(blob);
     await s.db
         .into(s.db.fileCache)
@@ -406,14 +406,15 @@ class Files {
   }
 
   /// Full-size bytes for an attachment entry.
-  Future<Uint8List> openFile(FileRef f, {void Function(double)? onProgress}) =>
-      f.key == null ? Future.error(ApiError(400, 'This file has no key.')) : open(f.url, f.key!, onProgress: onProgress);
+  Future<Uint8List> openFile(FileRef f, {void Function(double)? onProgress}) => f.key == null
+      ? Future.error(ApiError(400, 'This file has no key.'))
+      : open(f.url, f.key!, onProgress: onProgress);
 
   /// The thumbnail when there is one, else the file itself.
-  Future<Uint8List> openThumb(FileRef f) => f.thumbUrl != null && (f.thumbKey ?? f.key) != null
-      ? open(f.thumbUrl!, (f.thumbKey ?? f.key)!)
-      : openFile(f);
+  Future<Uint8List> openThumb(FileRef f) =>
+      f.thumbUrl != null && (f.thumbKey ?? f.key) != null ? open(f.thumbUrl!, (f.thumbKey ?? f.key)!) : openFile(f);
 }
 
 /// Whether a transport can carry bytes for this session (the app's own; tests hand a fake).
-BlobTransport blobTransportFor(HttpTransport t) => t is IoTransport ? IoBlobTransport(t.client) : const NoBlobTransport();
+BlobTransport blobTransportFor(HttpTransport t) =>
+    t is IoTransport ? IoBlobTransport(t.client) : const NoBlobTransport();

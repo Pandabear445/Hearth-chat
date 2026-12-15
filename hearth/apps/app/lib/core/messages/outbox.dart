@@ -176,7 +176,9 @@ class Outbox {
           nowMs: s.clock.nowMs().toDouble(),
         ),
       );
-      final urls = [for (final x in f) ...[x['url'] as String, if (x['th'] is Map) (x['th'] as Map)['url'] as String]];
+      final urls = [
+        for (final x in f) ...[x['url'] as String, if (x['th'] is Map) (x['th'] as Map)['url'] as String],
+      ];
       final body = <String, dynamic>{
         'nonce': o.nonce,
         'replyTo': ?replyTo,
@@ -243,9 +245,9 @@ class Outbox {
     await (s.db.update(s.db.outbox)..where((t) => t.nonce.equals(nonce))).write(
       OutboxCompanion(state: const Value('failed'), error: Value(error), attempts: const Value.absent()),
     );
-    await (s.db.update(s.db.messages)..where((t) => t.id.equals('pending-$nonce'))).write(
-      const MessagesCompanion(state: Value('sendFailed')),
-    );
+    await (s.db.update(
+      s.db.messages,
+    )..where((t) => t.id.equals('pending-$nonce'))).write(const MessagesCompanion(state: Value('sendFailed')));
   }
 
   /// The reason a pending message failed, if it did.
@@ -256,9 +258,9 @@ class Outbox {
   /// "Retry" on a failed message.
   Future<void> retry(String nonce) async {
     await _mark(nonce, 'queued');
-    await (s.db.update(s.db.messages)..where((t) => t.id.equals('pending-$nonce'))).write(
-      const MessagesCompanion(state: Value('ok')),
-    );
+    await (s.db.update(
+      s.db.messages,
+    )..where((t) => t.id.equals('pending-$nonce'))).write(const MessagesCompanion(state: Value('ok')));
     unawaited(flush());
   }
 
@@ -278,16 +280,14 @@ class Outbox {
   /// app.js mentionedIds: the members whose username the text @mentions (roles are not in M4).
   Future<List<String>> _mentioned(String? serverId, String text) async {
     if (serverId == null) return const [];
-    final names = {
-      for (final m in RegExp(r'(?:^|\s)@([\w.]{2,24})').allMatches(text)) m.group(1)!.toLowerCase(),
-    };
+    final names = {for (final m in RegExp(r'(?:^|\s)@([\w.]{2,24})').allMatches(text)) m.group(1)!.toLowerCase()};
     if (names.isEmpty) return const [];
-    final q = s.db.select(s.db.users).join([
-      innerJoin(s.db.members, s.db.members.userId.equalsExp(s.db.users.id)),
-    ])..where(s.db.members.serverId.equals(serverId));
+    final q = s.db.select(s.db.users).join([innerJoin(s.db.members, s.db.members.userId.equalsExp(s.db.users.id))])
+      ..where(s.db.members.serverId.equals(serverId));
     return [
       for (final row in await q.get())
-        if (row.readTable(s.db.users).id != s.userId && names.contains(row.readTable(s.db.users).username.toLowerCase()))
+        if (row.readTable(s.db.users).id != s.userId &&
+            names.contains(row.readTable(s.db.users).username.toLowerCase()))
           row.readTable(s.db.users).id,
     ];
   }

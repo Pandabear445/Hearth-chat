@@ -59,8 +59,9 @@ class MessageQueries {
       if (m.expiresAt == null || m.expiresAt! > now) MessageView(m),
   ];
 
-  Stream<MessageView?> one(String id) =>
-      (db.select(db.messages)..where((t) => t.id.equals(id))).watchSingleOrNull().map((m) => m == null ? null : MessageView(m));
+  Stream<MessageView?> one(String id) => (db.select(
+    db.messages,
+  )..where((t) => t.id.equals(id))).watchSingleOrNull().map((m) => m == null ? null : MessageView(m));
 
   Future<MessageView?> get(String id) async {
     final m = await (db.select(db.messages)..where((t) => t.id.equals(id))).getSingleOrNull();
@@ -99,9 +100,10 @@ class MessageQueries {
   }
 
   /// The conversation's disappearing timer (seconds) as the server last said, or null when not known here.
-  Stream<int?> timer(String conversationId) => (db.select(db.meta)..where((t) => t.key.equals(timerKey(conversationId))))
-      .watchSingleOrNull()
-      .map((m) => m == null ? null : int.tryParse(m.value));
+  Stream<int?> timer(String conversationId) =>
+      (db.select(db.meta)..where((t) => t.key.equals(timerKey(conversationId)))).watchSingleOrNull().map(
+        (m) => m == null ? null : int.tryParse(m.value),
+      );
 
   Stream<List<TimerChange>> timerChanges(String conversationId) =>
       (db.select(db.meta)..where((t) => t.key.equals(timerLogKey(conversationId)))).watchSingleOrNull().map((m) {

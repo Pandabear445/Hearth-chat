@@ -32,7 +32,11 @@ const serverEvents = <ServerEventInfo>[
   ServerEventInfo('message:delete', _h, 'channel message deleted'),
   ServerEventInfo('message:delete-bulk', _h, 'many channel messages deleted (purge, disappearing)'),
   ServerEventInfo('reaction:update', _h, 'reactions on a message: stored with it (M4 MESSAGES)'),
-  ServerEventInfo('disappear:update', _h, 'a conversation\'s disappearing timer: stored, drawn as a timer line (M4 MESSAGES)'),
+  ServerEventInfo(
+    'disappear:update',
+    _h,
+    'a conversation\'s disappearing timer: stored, drawn as a timer line (M4 MESSAGES)',
+  ),
   ServerEventInfo('dm:message', _h, 'DM message (+ the DM and the other person): stored, opened (d3/d2)'),
   ServerEventInfo('dm:update', _h, 'DM message edited'),
   ServerEventInfo('dm:delete', _h, 'DM message deleted'),
