@@ -82,7 +82,10 @@ class _TermsViewState extends State<TermsView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (gate)
-                Text('Please read and accept this server’s terms to keep using it.', style: s.body.copyWith(color: t.text2)),
+                Text(
+                  'Please read and accept this server’s terms to keep using it.',
+                  style: s.body.copyWith(color: t.text2),
+                ),
               if (!gate && widget.service.tosAccepted.value > 0)
                 Text('You accepted version ${widget.service.tosAccepted.value}.', style: s.meta),
               const SizedBox(height: 10),
@@ -141,11 +144,7 @@ class TermsGatePage extends StatelessWidget {
                 border: Border.all(color: t.line),
               ),
               clipBehavior: Clip.antiAlias,
-              child: TermsView(
-                service: service,
-                onAgree: (v) => service.acceptTerms(v),
-                onLogOut: onLogOut,
-              ),
+              child: TermsView(service: service, onAgree: (v) => service.acceptTerms(v), onLogOut: onLogOut),
             ),
           ),
         ),
@@ -207,14 +206,18 @@ class DeleteAccountGroup extends StatelessWidget {
 Future<void> deleteAccountFlow(BuildContext context, ModerationService m, StepUp stepUp, String username) async {
   final proof = await stepUp.ask(
     context,
-    reason: 'This can’t be undone. You won’t be able to read your old messages again; the people you sent them to '
+    reason:
+        'This can’t be undone. You won’t be able to read your old messages again; the people you sent them to '
         'still can.',
   );
   if (proof == null || !context.mounted) return;
   await showCindrlyModal<void>(
     context,
     title: 'Type your username to confirm',
-    builder: (c) => _ConfirmDelete(username: username, onDelete: (typed) => m.deleteAccount(proof, confirm: typed)),
+    builder: (c) => _ConfirmDelete(
+      username: username,
+      onDelete: (typed) => m.deleteAccount(proof, confirm: typed),
+    ),
   );
 }
 

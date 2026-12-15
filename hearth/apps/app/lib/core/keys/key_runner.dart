@@ -406,7 +406,13 @@ class KeyRunner extends ChangeNotifier implements GroupKeys {
 KeyRunner? keyRunnerFor(Account a, {Schedule? schedule}) {
   final policy = a.trust;
   if (policy is! KeysTrustPolicy || a.userId == null) return null;
-  final runner = KeyRunner(engine: RustKeyEngine(policy.store), api: a.api, db: a.db, feed: policy.feed, schedule: schedule);
+  final runner = KeyRunner(
+    engine: RustKeyEngine(policy.store),
+    api: a.api,
+    db: a.db,
+    feed: policy.feed,
+    schedule: schedule,
+  );
   policy.onWarning = runner.warn;
   return runner;
 }

@@ -18,7 +18,8 @@ abstract final class TrustText {
   static const keyChanged = 'Key changed';
   static const notVerified = 'Not verified · compare safety numbers';
   static const encrypted = 'End-to-end encrypted';
-  static const resetTip = 'Reset their password without their recovery key — verify them before they can read new messages';
+  static const resetTip =
+      'Reset their password without their recovery key — verify them before they can read new messages';
   static String changedComposer(String name) =>
       '$name’s security key changed. Compare safety numbers before you send anything more.';
   static const held =
@@ -176,10 +177,16 @@ class TrustService extends ChangeNotifier implements TrustPort {
   Stream<ConversationTrust> watchConversation(ConversationRef c) {
     switch (c) {
       case DmRef(:final dmId):
-        return (db.select(db.dms)..where((t) => t.id.equals(dmId))).watchSingleOrNull().asyncExpand((dm) {
-          if (dm == null) return Stream.value(ConversationTrust.unknown);
-          return _nameOf(dm.userId).asyncExpand((name) => _watch(() => dmTrust(dm.userId, name)));
-        });
+        // The DM's person and name are read once (a DM's person never changes); the verdict follows the key manager.
+        return () async* {
+          final dm = await (db.select(db.dms)..where((t) => t.id.equals(dmId))).getSingleOrNull();
+          if (dm == null) {
+            yield ConversationTrust.unknown;
+            return;
+          }
+          final name = await nameOf(dm.userId);
+          yield* _watch(() => dmTrust(dm.userId, name));
+        }();
       case ChannelRef(:final serverId) || GroupRef(:final serverId):
         return _watch(() => serverTrust(serverId));
     }
@@ -220,9 +227,6 @@ class TrustService extends ChangeNotifier implements TrustPort {
             },
           )
           .distinct();
-
-  Stream<String> _nameOf(String userId) =>
-      (db.select(db.users)..where((t) => t.id.equals(userId))).watchSingleOrNull().map(_shown).distinct();
 
   static String _shown(User? u) => u == null
       ? 'Someone'

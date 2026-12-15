@@ -155,10 +155,7 @@ void registerTrust(Session s, {KeyEngine? engine, FilterCore? filterCore, Schedu
       id: 'terms',
       order: 10,
       active: termsActive,
-      builder: (c) => TermsGatePage(
-        service: mod,
-        onLogOut: () => AppScope.of(c).sessions.signOut(s.accountKey),
-      ),
+      builder: (c) => TermsGatePage(service: mod, onLogOut: () => AppScope.of(c).sessions.signOut(s.accountKey)),
     ),
   );
   WelcomeGate? welcome;
@@ -250,8 +247,7 @@ void registerTrust(Session s, {KeyEngine? engine, FilterCore? filterCore, Schedu
     r.decorators.register(
       (context, m) => StreamBuilder<BindingFlag?>(
         stream: t.bindingFlag(m.messageId),
-        builder: (context, snap) =>
-            snap.data == null ? const SizedBox.shrink() : BindingWarning(flag: snap.data!),
+        builder: (context, snap) => snap.data == null ? const SizedBox.shrink() : BindingWarning(flag: snap.data!),
       ),
     );
   }

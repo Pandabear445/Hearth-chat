@@ -221,10 +221,7 @@ class _ReportPageState extends State<ReportPage> {
           ],
           const SizedBox(height: 10),
           Text('In danger right now? Contact your local emergency services.', style: s.meta),
-          if (_error != null) ...[
-            const SizedBox(height: 10),
-            Text(_error!, style: s.small.copyWith(color: t.danger)),
-          ],
+          if (_error != null) ...[const SizedBox(height: 10), Text(_error!, style: s.small.copyWith(color: t.danger))],
         ],
       ),
       actions: [

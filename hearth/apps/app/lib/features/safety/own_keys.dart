@@ -128,7 +128,10 @@ class WelcomeCard extends StatelessWidget {
                   children: [
                     Icon(CindrlyIcons.lock, size: 32, color: t.accent),
                     const SizedBox(height: 10),
-                    Semantics(header: true, child: Text('Your messages are end-to-end encrypted', style: s.dialogTitle)),
+                    Semantics(
+                      header: true,
+                      child: Text('Your messages are end-to-end encrypted', style: s.dialogTitle),
+                    ),
                     const SizedBox(height: 10),
                     Text(
                       'Messages and files are encrypted on your devices with keys the server never sees. This app '

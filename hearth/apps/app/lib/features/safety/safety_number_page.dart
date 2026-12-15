@@ -53,7 +53,9 @@ class _SafetyNumberPageState extends State<SafetyNumberPage> {
             title: 'Verify encryption',
             onClose: widget.onClose,
             body: ErrorView(
-              message: snap.error is UserFacingError ? '${snap.error}' : 'Couldn’t load their keys. Try again in a moment.',
+              message: snap.error is UserFacingError
+                  ? '${snap.error}'
+                  : 'Couldn’t load their keys. Try again in a moment.',
               onRetry: () => setState(() => _view = widget.service.safetyNumber(widget.userId)),
             ),
           );
@@ -115,10 +117,13 @@ Future<void> showGetVerified(BuildContext context, TrustService service, {requir
   await showCindrlyModal<void>(
     context,
     title: 'Ask a member to verify you',
-    builder: (c) => GetVerifiedBody(verifiers: r, onCompare: (id) {
-      Navigator.pop(c);
-      unawaited(actions.openSafetyNumber(id));
-    }),
+    builder: (c) => GetVerifiedBody(
+      verifiers: r,
+      onCompare: (id) {
+        Navigator.pop(c);
+        unawaited(actions.openSafetyNumber(id));
+      },
+    ),
   );
 }
 
@@ -274,7 +279,9 @@ class BindingWarning extends StatelessWidget {
         children: [
           Icon(CindrlyIcons.warning, size: 14, color: t.danger),
           const SizedBox(width: 4),
-          Flexible(child: Text(text, style: CindrlyText(t).meta.copyWith(color: t.danger))),
+          Flexible(
+            child: Text(text, style: CindrlyText(t).meta.copyWith(color: t.danger)),
+          ),
         ],
       ),
     );
