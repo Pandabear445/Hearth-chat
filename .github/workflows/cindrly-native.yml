@@ -183,6 +183,10 @@ jobs:
         run: rustup toolchain install stable --profile minimal && rustc +stable --version
       - run: flutter pub get --enforce-lockfile
       - run: flutter analyze
+      # MESSAGES' widget and service tests load the real Rust core (cindrly-render, cindrly-image) from core/target.
+      - name: Rust core library for the tests
+        working-directory: hearth/apps/core
+        run: cargo build --locked -p cindrly_ffi
       - run: flutter test
       # The Dart and Rust bridge code is generated (flutter_rust_bridge_codegen) and committed. This fails if someone
       # changed the Rust API without regenerating it.
