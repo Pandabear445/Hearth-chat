@@ -591,9 +591,11 @@ class _MessageRowState extends State<MessageRow> {
     final i = await showModalBottomSheet<int>(
       context: context,
       useSafeArea: true,
+      // Scrolls in a short window instead of overflowing, so every action stays reachable.
+      isScrollControlled: true,
       builder: (sc) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: ListView(
+          shrinkWrap: true,
           children: [
             Padding(
               padding: const EdgeInsets.all(8),

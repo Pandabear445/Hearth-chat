@@ -107,10 +107,14 @@ it still lacks, and what it needs from SHELL.
 | Service tests | `app/test/messages/core_test.dart` | 18: reducers, history, outbox, typing, attachments (a real PNG with a text chunk), the sweep, drafts |
 | Widget tests | `app/test/messages/widgets_test.dart` | 12: history and grouping, placeholders, sending, reply/Escape/Up-to-edit, reactions, the link sheet, composer gates, typing and timer lines, failed sends, phone sheet and swipe, DMs, tap-target labels |
 | Goldens (Linux) | `app/test/messages/goldens/` | 24: `messages-channel` (every form factor and theme, plus 1.5× text), `messages-dm`, `messages-files`, `messages-placeholders`, `composer-reply` |
-| Flow test | `app/integration_test/steps/messages.dart` and `tools/interop/app-flow/messages.mjs` | In #general of the web user's server: the app sends, the web user answers, the app reacts, edits and deletes. The web client checks that each change arrives. |
+| Flow test | `app/integration_test/steps/messages.dart` and `tools/interop/app-flow/messages.mjs` | In #general of the web user's server: the app sends, the web user answers, the app reacts, edits and deletes. The web client checks that each change arrives. A local run of `node app-flow.mjs` passed (sign-up, every MESSAGES stage, sign-out and sign-in, 77 s with the Linux build cached). |
 
 The MESSAGES tests load the built Rust core: `CINDRLY_FFI_LIB`, else `core/target/{release,debug}`. The CI job
 builds `cindrly_ffi` before `flutter test` (see the shared edits below).
+
+The flow run found two bugs that the fakes could not show, and both are fixed. First, the long-press sheet
+overflowed a short window, so Delete could not be reached; it now scrolls. Second, the composer saved its draft into
+a database that sign-out had already closed.
 
 Running the widget tests taught one rule. Sync's queue and the history loads start in the test's fake time, so a test
 lets real time and fake time take turns (`drain`) and closes its session itself before it ends (`finish`). A

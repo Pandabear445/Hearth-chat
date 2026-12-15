@@ -75,7 +75,12 @@ class MessagesService {
     await (s.db.delete(s.db.messages)..where((t) => t.id.isIn(gone))).go();
   }
 
+  /// True once the session closed (its database with it).
+  bool get closed => _closed;
+  bool _closed = false;
+
   Future<void> dispose() async {
+    _closed = true;
     s.config.removeListener(_config);
     s.connection.removeListener(_connection);
     _sweep?.cancel();

@@ -89,7 +89,10 @@ Future<void> messagesSteps(FlowContext c) async {
 
   // Delete it (confirmed).
   await _longPress(t, edited);
-  await t.tap(find.text('Delete').last);
+  final del = find.widgetWithText(ListTile, 'Delete');
+  await t.ensureVisible(del.last);
+  await t.pump(const Duration(milliseconds: 200));
+  await t.tap(del.last);
   await t.pump(const Duration(milliseconds: 300));
   await waitFor(t, find.widgetWithText(FilledButton, 'Delete'));
   await t.tap(find.widgetWithText(FilledButton, 'Delete').last);

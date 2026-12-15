@@ -119,7 +119,9 @@ class _ComposerState extends State<Composer> {
     _saveDraft?.cancel();
     _saveDraft = Timer(
       const Duration(milliseconds: 400),
-      () => unawaited(c.svc.queries.saveDraft(c.ref.id, _text.text, replyTo: c.replyTo?.id)),
+      () => c.svc.closed
+          ? null
+          : unawaited(c.svc.queries.saveDraft(c.ref.id, _text.text, replyTo: c.replyTo?.id).catchError((Object _) {})),
     );
   }
 
@@ -222,7 +224,10 @@ class _ComposerState extends State<Composer> {
   void dispose() {
     c.removeListener(_controllerChanged);
     _saveDraft?.cancel();
-    if (c.editing == null) unawaited(c.svc.queries.saveDraft(c.ref.id, _text.text, replyTo: c.replyTo?.id));
+    // Signing out closes the database before the pane unmounts: a draft that can't be kept any more is dropped.
+    if (c.editing == null && !c.svc.closed) {
+      unawaited(c.svc.queries.saveDraft(c.ref.id, _text.text, replyTo: c.replyTo?.id).catchError((Object _) {}));
+    }
     unawaited(_gateSub?.cancel());
     _text.dispose();
     super.dispose();
