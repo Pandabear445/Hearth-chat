@@ -317,7 +317,11 @@ name = "cindrly_ffi"
 version = "0.1.0"
 dependencies = [
  "cindrly-crypto",
+ "cindrly-keys",
  "flutter_rust_bridge",
+ "p256",
+ "rand_core 0.6.4",
+ "serde_json",
  "zeroize",
 ]
 

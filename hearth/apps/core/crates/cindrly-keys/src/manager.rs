@@ -125,8 +125,9 @@ pub struct SharePlan {
     pub pqs: BTreeMap<String, Option<String>>,
 }
 
-/// One request of a key job, in order.
-#[derive(Debug, Clone, PartialEq)]
+/// One request of a key job, in order. As JSON: the plan's fields and `"kind": "rotate" | "share"`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Step {
     /// Post the rotation; then call [`KeyManager::rotate_done`] or [`KeyManager::rotate_failed`] (and stop the job).
     Rotate(RotatePlan),
@@ -134,8 +135,9 @@ pub enum Step {
     Share(SharePlan),
 }
 
-/// What the app should do, in order.
-#[derive(Debug, Clone, PartialEq)]
+/// What the app should do, in order. As JSON: `{"type": "keyWarning", "userId": …}` and so on (camelCase).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Action {
     /// B-6: their keys changed and aren't accepted: warn once (secure.js onKeyWarning).
     KeyWarning { user_id: String },
