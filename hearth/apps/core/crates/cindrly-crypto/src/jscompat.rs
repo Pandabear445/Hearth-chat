@@ -336,6 +336,51 @@ pub fn object() -> Map<String, Value> {
     Map::new()
 }
 
+/// Test helpers for files.rs, blobs.rs and push.rs.
+#[cfg(test)]
+pub(crate) mod fuzz {
+    /// A small deterministic generator for the fuzz-style tests (xorshift64*).
+    pub struct Rng(pub u64);
+
+    impl Rng {
+        pub fn next(&mut self) -> u64 {
+            self.0 ^= self.0 >> 12;
+            self.0 ^= self.0 << 25;
+            self.0 ^= self.0 >> 27;
+            self.0.wrapping_mul(0x2545_f491_4f6c_dd1d)
+        }
+
+        pub fn below(&mut self, n: usize) -> usize {
+            (self.next() % n.max(1) as u64) as usize
+        }
+
+        /// Flips, cuts, duplicates or inserts bytes, a few at a time.
+        pub fn mutate(&mut self, b: &mut Vec<u8>) {
+            for _ in 0..1 + self.below(3) {
+                let at = self.below(b.len() + 1);
+                match self.below(6) {
+                    0 if !b.is_empty() => {
+                        let i = at.min(b.len() - 1);
+                        b[i] ^= 1 << self.below(8);
+                    }
+                    1 => b.truncate(at),
+                    2 => b.insert(at, self.next() as u8),
+                    3 if !b.is_empty() => {
+                        b.remove(at.min(b.len() - 1));
+                    }
+                    4 => b.insert(at, b"::{}\"\\0="[self.below(8)]),
+                    _ => {
+                        let n = self.below(64);
+                        let start = self.below(b.len() + 1);
+                        let chunk: Vec<u8> = b[start..(start + n).min(b.len())].to_vec();
+                        b.splice(at..at, chunk);
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

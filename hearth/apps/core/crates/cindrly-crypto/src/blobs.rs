@@ -552,4 +552,53 @@ mod tests {
         assert_eq!(look_epoch("lkc1:1234567890:x"), None);
         assert_eq!(look_epoch("c2:1:x"), None);
     }
+
+    /// A small fuzz run in every `cargo test`: mutated vault items and backgrounds must give an error or a value.
+    #[test]
+    fn mutated_input_never_panics() {
+        let v = vectors("blobs.json");
+        let keys = &v["keys"];
+        let (alice, bob) = (secret(&keys["alice"]), secret(&keys["bob"]));
+        let vk = vault_key(&alice);
+        let raw = crate::unb64(s(&keys["groupRaw"])).unwrap();
+        let sign_pub = s(&keys["aliceSign"]["spki"]);
+        let mut rng = crate::jscompat::fuzz::Rng(0xb10b5);
+        let texts: Vec<(&str, String)> = ["vault", "dmLook", "groupLook"]
+            .iter()
+            .flat_map(|k| v[*k].as_array().unwrap().iter().map(move |c| (*k, s(&c["text"]).to_string())))
+            .collect();
+        let mut opened = 0;
+        for i in 0..6_000 {
+            let (kind, text) = &texts[i % texts.len()];
+            let mut b = text.clone().into_bytes();
+            rng.mutate(&mut b);
+            let t = String::from_utf8_lossy(&b);
+            let ok = match *kind {
+                "vault" => open_vault(&vk, "saved", "m_abc123", &t).is_ok(),
+                "dmLook" => {
+                    let d = DmLook {
+                        me: &bob,
+                        their_pub: s(&keys["alice"]["spki"]),
+                        dm_id: "dm_0",
+                        version: 1,
+                        author_id: "u_alice",
+                    };
+                    open_dm_look(&d, &t).is_ok()
+                }
+                _ => {
+                    let g = GroupLook { raw: &raw, server_id: "s_0", version: 1, author_id: "u_alice" };
+                    open_group_look(&g, &[sign_pub, &t], &t).is_ok()
+                }
+            };
+            opened += usize::from(ok);
+            let _ = look_epoch(&t);
+            let _ = verify_signature(&t, &t, &t);
+            if let Ok(j) = serde_json::from_slice::<Value>(&b) {
+                let _ = clean_look(&j);
+                let _ = crate::files::clean_files(&j);
+            }
+        }
+        // Only mutations that change nothing the cipher sees (base64 padding, a trailing part x1 ignores) still open.
+        assert!(opened < 600, "{opened}");
+    }
 }

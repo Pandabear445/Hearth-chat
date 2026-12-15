@@ -92,6 +92,9 @@ impl PushKeys {
 
     /// Keys as the app stored them: the raw 32-byte private scalar and the 16-byte auth secret.
     pub fn from_parts(private: &[u8], auth: &[u8]) -> Result<PushKeys, PushError> {
+        if private.len() != 32 {
+            return Err(PushError::Key);
+        }
         let secret = SecretKey::from_slice(private).map_err(|_| PushError::Key)?;
         let auth: [u8; 16] = auth.try_into().map_err(|_| PushError::Auth)?;
         Ok(PushKeys { secret, auth: Zeroizing::new(auth) })
@@ -907,5 +910,31 @@ mod tests {
         assert!(encrypt(b"x", &pk[1..], keys.auth.as_ref(), 4096).is_err());
         assert_eq!(parse_apns(br#"{"v":2,"enc":"x"}"#), None);
         assert_eq!(parse_apns(b"[]"), None);
+    }
+
+    /// A small fuzz run in every `cargo test`: mutated pushes and payloads must give an error or a value, never a panic.
+    #[test]
+    fn mutated_input_never_panics() {
+        let v = vectors("push.json");
+        let mut rng = crate::jscompat::fuzz::Rng(0x5eed_1234);
+        let keys = keys_of(&v["phones"]["a"]);
+        let bodies: Vec<Vec<u8>> =
+            v["decrypt"].as_array().unwrap().iter().map(|c| decode_enc(c["enc"].as_str().unwrap()).unwrap()).collect();
+        let payloads: Vec<Vec<u8>> =
+            v["payloads"].as_array().unwrap().iter().map(|c| hex::decode(c["in"].as_str().unwrap()).unwrap()).collect();
+        for i in 0..20_000 {
+            let mut b = bodies[i % bodies.len()].clone();
+            rng.mutate(&mut b);
+            let _ = keys.decrypt(&b);
+            let mut p = payloads[i % payloads.len()].clone();
+            rng.mutate(&mut p);
+            if let Some(x) = PushPayload::parse(&p) {
+                let d = x.display(rng.next() as i64);
+                assert!(open_ok(&d.url));
+                assert!(d.title.chars().count() <= 120 && d.body.chars().count() <= 240);
+            }
+            let _ = decode_enc(&String::from_utf8_lossy(&p));
+            let _ = parse_apns(&p);
+        }
     }
 }
