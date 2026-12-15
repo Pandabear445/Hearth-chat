@@ -338,6 +338,11 @@ class _MessageListState extends State<MessageList> {
           final byId = {for (final m in msgs) m.id: m};
           final items = _layoutItems(msgs, _timers, now: DateTime.now(), lastRead: _lastRead, me: s.userId, history: h);
           final phone = FormFactor.of(context).isPhone;
+          // Each row's place, worked out once per build rather than searched for each child (long histories).
+          final rowIndex = <String, int>{
+            for (var i = 0; i < items.length; i++)
+              if (items[i] case _Msg(:final m)) 'm:${m.id}': i,
+          };
           return Stack(
             children: [
               ListView.builder(
@@ -348,8 +353,8 @@ class _MessageListState extends State<MessageList> {
                 itemCount: items.length,
                 findChildIndexCallback: (k) {
                   if (k is! ValueKey<String>) return null;
-                  final i = items.indexWhere((x) => x is _Msg && 'm:${x.m.id}' == k.value);
-                  return i < 0 ? null : items.length - 1 - i;
+                  final i = rowIndex[k.value];
+                  return i == null ? null : items.length - 1 - i;
                 },
                 itemBuilder: (context, i) {
                   final it = items[items.length - 1 - i];
