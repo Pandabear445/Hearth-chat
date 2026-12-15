@@ -1,6 +1,5 @@
 // MESSAGES' services against a fake server (M4 spec §7.2): reducers, history paging, the outbox, typing, attachments
 // and the disappearing sweep. cindrly-render and cindrly-image are the real Rust core.
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';

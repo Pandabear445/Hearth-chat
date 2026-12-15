@@ -7,7 +7,6 @@ import 'dart:typed_data';
 
 import 'package:cindrly/app/accounts/app_session.dart';
 import 'package:cindrly/app/contracts/contracts.dart';
-import 'package:cindrly/core/api/transport.dart';
 import 'package:cindrly/core/crypto/rust_core.dart';
 import 'package:cindrly/core/messages/files.dart';
 import 'package:cindrly/core/messages/outbox.dart';
