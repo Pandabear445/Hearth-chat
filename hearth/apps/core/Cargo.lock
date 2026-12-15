@@ -327,6 +327,7 @@ version = "0.1.0"
 dependencies = [
  "cindrly-crypto",
  "cindrly-render",
+ "regex-syntax",
  "serde_json",
  "unicode-normalization",
 ]

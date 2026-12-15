@@ -30,6 +30,8 @@ hkdf = "0.12.4"
 pbkdf2 = { version = "0.12.2", default-features = false, features = ["hmac"] }
 sha2 = "0.10.9"
 unicode-normalization = "0.1.26"
+# cindrly-filter: Unicode property classes (scripts, marks, ignorables) as wordfilter.js uses them.
+regex-syntax = "0.8.12"
 zeroize = "1.9.2"
 p256 = { version = "0.13.2", features = ["ecdh", "ecdsa", "pkcs8"] }
 ml-kem = { version = "0.2.3", features = ["deterministic"] }
