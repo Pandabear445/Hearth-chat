@@ -403,6 +403,25 @@ real web client.
   `completeSignIn` logged out the new session (the flow test's intermittent "session already closed"); toasts had no
   Overlay for their tooltip; trust and block watches threw after sign-out. CI uploads unsigned test builds: Linux
   tar.gz, Windows zip, macOS .app zip, Android debug APK, iOS simulator app.
+- M4 review fixes (a 26-point review of the integrated app):
+  - trust: "Numbers match" trusts only the keys that were on screen (Rust `accept_shown`; keys that moved meanwhile are
+    refused with a new comparison); a refused stored trust state shows a reset notice instead of passing silently;
+  - safety and privacy: link cards show the real host; JPEG metadata is stripped past the first scan and GIF comments
+    dropped; files are typed by their bytes, not their extension (HEIC/AVIF/TIFF warn that they keep metadata);
+    attachments live in the account's folder and go with it; disappeared files leave every cache; Android has
+    FLAG_SECURE and no backups, iOS covers the app switcher; deleting an account also wipes this device;
+  - shell: one system Back handler; overlays take focus and hide what is under them from screen readers; every
+    labelled button has a tap action; no title bar in fullscreen; phone Back is an edge swipe, swipe left opens
+    members;
+  - messages: read only while the window is focused and the newest message is on screen; unread counts follow the
+    web's rules; a lost connection mid-upload queues again; uploads show progress and can be cancelled; text typed
+    while files stage stays; a channel without Send messages says why; the unread bar counts and marks the whole
+    conversation read; Jump to present adds no Back step; large text no longer overflows the header or reply line;
+  - goldens added for L8, M7, M13, S7, A13, the message list's empty, error and offline states, and the iPad-upright
+    (820x1180) and phone-sideways (844x390) sizes.
+  Left for later (minor): an anchored window still reads the whole stored conversation and the unanchored one only
+  grows; the conversation header menu has no notification levels yet (the list menus do); the §3.2 keyboard
+  shortcuts beyond Ctrl/Cmd+, and Escape.
 
 ## 7. Calls
 
