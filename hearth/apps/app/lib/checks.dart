@@ -93,9 +93,23 @@ Future<String> checkWebrtcLoopback({
   final a = await createPeerConnection(config);
   step('creating peer connection b');
   final b = await createPeerConnection(config);
+  // Candidates can arrive before the other side has its remote description; adding one then fails ("The remote
+  // description was null"). Hold them until it is set. After close, late candidates are dropped.
+  var closed = false;
+  final toA = <RTCIceCandidate>[], toB = <RTCIceCandidate>[];
+  var aReady = false, bReady = false;
+  Future<void> add(RTCPeerConnection pc, RTCIceCandidate c) async {
+    if (closed) return;
+    try {
+      await pc.addCandidate(c);
+    } catch (e) {
+      if (!closed) step('addCandidate failed: $e');
+    }
+  }
+
   try {
-    a.onIceCandidate = (c) => b.addCandidate(c);
-    b.onIceCandidate = (c) => a.addCandidate(c);
+    a.onIceCandidate = (c) => bReady ? add(b, c) : toB.add(c);
+    b.onIceCandidate = (c) => aReady ? add(a, c) : toA.add(c);
     a.onIceConnectionState = (state) => step('a: $state');
     b.onIceConnectionState = (state) => step('b: $state');
     final got = Completer<String>();
@@ -114,9 +128,19 @@ Future<String> checkWebrtcLoopback({
     final offer = await a.createOffer();
     await a.setLocalDescription(offer);
     await b.setRemoteDescription(offer);
+    bReady = true;
+    for (final c in toB) {
+      await add(b, c);
+    }
+    toB.clear();
     final answer = await b.createAnswer();
     await b.setLocalDescription(answer);
     await a.setRemoteDescription(answer);
+    aReady = true;
+    for (final c in toA) {
+      await add(a, c);
+    }
+    toA.clear();
     step('waiting for the data channel to open');
     await open.future.timeout(timeout);
     step('sending a message');
@@ -127,6 +151,7 @@ Future<String> checkWebrtcLoopback({
     return 'peer connection and data channel work';
   } finally {
     step('closing');
+    closed = true;
     await a.close();
     await b.close();
   }
