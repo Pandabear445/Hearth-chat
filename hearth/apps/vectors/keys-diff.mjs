@@ -200,7 +200,10 @@ async function runSequence(name, seed, script) {
   const sec = createSecure({ S, onKeyWarning: (u) => warnings.push(u.id), onKeysChanged: (sid, added, heldChanged) => keysChanged.push([sid, added, heldChanged]), onNeedPassword: (w) => pwNeeds.push(w) });
 
   const trace = { name, seed, meMode, me, events: [] };
-  const appServers = () => Object.values(servers).map((m) => ({ id: m.id, memberIds: [...m.appMembers] }));
+  const appServers = () => Object.values(servers).map((m) => ({ id: m.id, memberIds: [...m.appMembers], channels: [{ id: `v-${m.id}`, type: 'voice' }, { id: `c-${m.id}`, type: 'text' }] }));
+  // DMs: one with each of the others, as the server lists them (a relabel names someone else for one).
+  let dms = ['alice', 'carol', 'dave'].map((u) => ({ id: `d-${u}`, userId: u }));
+  const pushDms = () => step({ ev: 'dms', dms }, async () => { S.dms = dms.map((d) => ({ ...d })); });
   const syncServers = () => { S.servers = appServers(); };
 
   async function step(ev, run) {
@@ -225,6 +228,8 @@ async function runSequence(name, seed, script) {
       seen: JSON.parse(store.get(`hearth.pinseen.${ME}`) || '{}'),
       deferred: JSON.parse(store.get(`hearth.deferred.${ME}`) || '{}'),
       pqSelf: store.get(`hearth.pqself.${ME}`) || null,
+      dmPq: JSON.parse(store.get(`hearth.dmpq.${ME}`) || '{}'),
+      dmPeers: JSON.parse(store.get(`hearth.dmpeers.${ME}`) || '{}'),
       out,
     };
     if (JSON.stringify([dir, pqDir]) !== dirBefore || !trace.events.length) { ev.dir = JSON.parse(JSON.stringify(dir)); ev.pqDir = JSON.parse(JSON.stringify(pqDir)); }
@@ -345,6 +350,63 @@ async function runSequence(name, seed, script) {
     },
     async ready(sid) { await step({ ev: 'ready', sid }, async () => ({ epoch: (await sec.ready(sid)).epoch })); },
     async refuse(code = r.pick(['rotate_too_soon', 'rate_limited', 'stale_keys', 'epoch', 'members'])) { refuse = code; await step({ ev: 'tick' }, async () => { const t = timers; timers = []; for (const x of t) x.fn(); }); },
+    // L: writing a DM (a new message, or an edit: v), and opening one they wrote (d2 or d3, with their current keys or
+    // the ones from before a reset, dated now or long after the DM went post-quantum).
+    async dmWrite(peer = r.pick(['alice', 'carol', 'dave']), edit = r.chance(0.2)) {
+      const payload = edit ? { t: 'edited', v: 1, ts: now - 5000 } : { t: 'hi', ts: now };
+      await step({ ev: 'dmWrite', dmId: `d-${peer}`, payload }, async () => {
+        // (Errors without one of secure.js's codes, e.g. a failed lookup's not_found, are all just errors.)
+        try {
+          const text = await sec.encryptDm(`d-${peer}`, payload);
+          return { format: text.split(':', 1)[0] };
+        } catch (e) { return { error: ['untrusted', 'need_password', 'own_key_mismatch'].includes(e.code) ? e.code : 'error' }; }
+      });
+    },
+    async dmOpen(peer = r.pick(['alice', 'carol', 'dave']), how = r.pick(['d2', 'd2', 'd3', 'd3', 'old', 'late', 'd2late']), at = now) {
+      const p = how === 'old' ? people[peer] : who[peer];
+      const payload = { t: `from ${peer}`, ts: how === 'late' || how === 'd2late' ? now + 3600000 : now };
+      let text;
+      if ((how === 'd3' || how === 'late') && p.pqPublicKey && dir[ME].pq) {
+        text = await E.encryptDm3({ dmId: `d-${peer}`, authorId: peer, myPriv: p.priv, myPub: p.publicKey, myPq: p.pqPublicKey, peerId: ME, peerPub: bob.publicKey, peerPq: bob.pqPublicKey, payload });
+      } else text = await E.encryptDm({ myPriv: p.priv, theirPub: bob.publicKey, dmId: `d-${peer}`, authorId: peer, payload });
+      await step({ ev: 'dmOpen', dmId: `d-${peer}`, authorId: peer, text, at }, async () => {
+        const msg = { dmId: `d-${peer}`, authorId: peer, ciphertext: text, createdAt: at };
+        await sec.decryptDmMessage(msg);
+        const o = msg.dec;
+        return o.pending ? { pending: true } : o.error ? { error: true } : { t: o.t, legacy: o.legacyFormat, noPq: !!o.noPq, keyNote: o.keyNote || null };
+      });
+    },
+    async dmRelabel(dmId = r.pick(dms.map((d) => d.id)), to = r.pick(['alice', 'carol', 'dave', ME])) {
+      dms = dms.map((d) => (d.id === dmId ? { ...d, userId: to } : d));
+      await pushDms();
+    },
+    // K: a channel message someone wrote, at an epoch the server made (or one never handed out), signed by them (their
+    // current keys, the ones from before a reset, or a forger's).
+    async msg(sid, author = r.pick(servers[sid].members.filter((u) => u !== ME)), how = r.pick(['ok', 'ok', 'old', 'forged', 'unknown'])) {
+      const m = servers[sid];
+      const epochs = Object.keys(m.raws).map(Number);
+      if (!author || !epochs.length) return moves.tick();
+      const e = how === 'unknown' ? Math.max(...epochs, m.keyEpoch) + 1 : r.pick(epochs);
+      const raw = how === 'unknown' ? E.newGroupKey() : m.raws[e];
+      const signKey = how === 'forged' ? people.mallory.sign : how === 'old' ? people[author].sign : who[author].sign;
+      const text = await E.encryptGroup({ raw, serverId: sid, channelId: `c-${sid}`, epoch: e, authorId: author, signKey, payload: { t: `in ${sid}` } });
+      const at = now - r.int(3) * 1000;
+      await step({ ev: 'msg', sid, channelId: `c-${sid}`, authorId: author, text, at }, async () => {
+        const msg = { serverId: sid, channelId: `c-${sid}`, authorId: author, ciphertext: text, createdAt: at };
+        await sec.decryptChannelMessage(msg);
+        const o = msg.dec;
+        return o.pending ? { pending: true, pq: !!o.pq, before: !!o.before } : o.error ? { error: true } : { t: o.t, verified: o.verified, keyNote: o.keyNote || null };
+      });
+    },
+    // M: a call handshake: in a DM or a voice channel (or a text channel), signed by them, a forger, or nobody.
+    async sdp(from = r.pick(['alice', 'carol', 'dave', ME]), room = r.pick(['dm', 'dm', 'voice', 'text', 'nowhere']), how = r.pick(['ok', 'ok', 'forged', 'none'])) {
+      const sid = r.pick(Object.keys(servers));
+      const rm = room.startsWith('dm:') ? room : room === 'dm' ? `dm:${r.pick(dms.map((d) => d.id))}` : room === 'voice' ? `v-${sid}` : room === 'text' ? `c-${sid}` : 'x-nowhere';
+      const desc = { type: r.pick(['offer', 'answer']), sdp: `v=0 ${r.int(1000)}` };
+      const p = who[from] || bob;
+      const sig = how === 'none' ? '' : await E.sign(how === 'forged' ? people.mallory.sign : p.sign, `hearth-voice|${rm}|${from}|${ME}|${desc.type}|${desc.sdp}`);
+      await step({ ev: 'sdp', room: rm, from, kind: desc.type, sdp: desc.sdp, sig }, () => sec.checkSdp(rm, from, desc, sig));
+    },
     async wait(ms = r.pick([1000, 30000, 61000])) { now += ms; await step({ ev: 'tick' }, async () => { const t = timers; timers = []; for (const x of t) x.fn(); }); },
   };
 
@@ -352,6 +414,7 @@ async function runSequence(name, seed, script) {
   await step({ ev: 'start' }, async () => {});
   for (const s of script.servers || [['s1', ['bob', 'alice', 'carol']]]) newServer(s[0], s[1]);
   await pushServers();
+  await pushDms();
   for (const id of script.known || ['alice', 'carol', 'dave']) await userPush(id);
   if (script.moves) {
     for (const [mv, ...a] of script.moves) {
@@ -363,13 +426,13 @@ async function runSequence(name, seed, script) {
     if (r.chance(0.7)) for (const sid of sids) { const f = r.pick(others(sid)); if (f) await otherKey(sid, f, r.chance(0.8) ? 'ok' : 'w1'); }
     for (const sid of sids) await push(sid);
     const n = 8 + r.int(14);
-    const weights = [['otherRotate', 4], ['kick', 3], ['join', 3], ['hold', 2], ['lead', 2], ['rollback', 1], ['owedFor', 1], ['history', 1], ['keyChange', 2], ['pqBreak', 1], ['user', 2], ['accept', 2], ['tick', 3], ['ready', 3], ['refuse', 1], ['wait', 1], ['state', 1]];
+    const weights = [['otherRotate', 4], ['kick', 3], ['join', 3], ['hold', 2], ['lead', 2], ['rollback', 1], ['owedFor', 1], ['history', 1], ['keyChange', 2], ['pqBreak', 1], ['user', 2], ['accept', 2], ['tick', 3], ['ready', 3], ['refuse', 1], ['wait', 1], ['state', 1], ['dmWrite', 3], ['dmOpen', 3], ['dmRelabel', 1], ['msg', 3], ['sdp', 2]];
     const total = weights.reduce((a, [, w]) => a + w, 0);
     for (let i = 0; i < n; i++) {
       let x = r.int(total);
       const [mv] = weights.find(([, w]) => (x -= w) < 0);
       const sid = r.pick(sids);
-      if (['otherRotate', 'kick', 'join', 'hold', 'lead', 'rollback', 'owedFor', 'history', 'ready', 'state'].includes(mv)) await moves[mv](sid);
+      if (['otherRotate', 'kick', 'join', 'hold', 'lead', 'rollback', 'owedFor', 'history', 'ready', 'state', 'msg'].includes(mv)) await moves[mv](sid);
       else await moves[mv]();
     }
   }
@@ -404,6 +467,16 @@ const T = [
   ['refused-rotation', { meMode: 'seed', moves: [['otherRotate', 's1', 'alice', 'ok'], ['kick', 's1', 'carol'], ['refuse', 'rotate_too_soon'], ['lead', 's1', 'bob'], ['ready', 's1'], ['wait', 61000], ['state', 's1'], ['refuse', 'stale_keys'], ['otherRotate', 's1', 'alice', 'ok'], ['kick', 's1', 'alice'], ['ready', 's1'], ['tick']] }],
   // A first key for a new server.
   ['first-key', { meMode: 'seed', servers: [['s1', ['bob', 'alice']], ['s2', ['bob']]], moves: [['lead', 's1', 'bob'], ['state', 's2'], ['ready', 's2']] }],
+  // L: DMs go post-quantum and never back (d3 vs d2), a d2 dated after that is flagged, a relabelled DM is refused.
+  ['dm-pq', { meMode: 'seed', moves: [['dmWrite', 'alice', false], ['dmWrite', 'dave', false], ['dmOpen', 'carol', 'd3'], ['dmOpen', 'carol', 'd2late'], ['pqBreak', 'carol', 'badSig'], ['user', 'carol'], ['dmWrite', 'carol', false], ['dmWrite', 'carol', true], ['dmOpen', 'alice', 'd2']] }],
+  ['dm-relabel', { meMode: 'seed', moves: [['dmWrite', 'carol', false], ['dmRelabel', 'd-carol', 'dave'], ['dmWrite', 'carol', false], ['dmOpen', 'carol', 'd2'], ['sdp', 'dave', 'dm:d-carol', 'ok'], ['sdp', 'alice', 'dm:d-alice', 'ok'], ['sdp', 'carol', 'dm:d-alice', 'ok']] }],
+  ['dm-key-change', { meMode: 'seed', moves: [['dmOpen', 'alice', 'd2'], ['keyChange', 'alice', true], ['dmOpen', 'alice', 'old'], ['dmOpen', 'alice', 'd2'], ['dmWrite', 'alice', false], ['accept', 'alice'], ['dmWrite', 'alice', false]] }],
+  ['dm-p256-only', { meMode: 'none', moves: [['dmWrite', 'alice', false], ['dmOpen', 'alice', 'd3'], ['dmWrite', 'dave', false]] }],
+  ['dm-no-seed', { meMode: 'noSeed', moves: [['dmWrite', 'alice', false], ['dmWrite', 'dave', false], ['dmOpen', 'alice', 'd3']] }],
+  // K: channel messages: verified, by a key from before a reset, forged, or at an epoch never handed out.
+  ['messages', { meMode: 'seed', moves: [['otherRotate', 's1', 'alice', 'ok'], ['msg', 's1', 'alice', 'ok'], ['msg', 's1', 'carol', 'forged'], ['msg', 's1', 'carol', 'unknown'], ['keyChange', 'alice', true], ['msg', 's1', 'alice', 'old'], ['msg', 's1', 'alice', 'ok'], ['accept', 'alice'], ['msg', 's1', 'alice', 'ok']] }],
+  // M: call handshakes.
+  ['calls', { meMode: 'seed', moves: [['sdp', 'alice', 'dm', 'ok'], ['sdp', 'alice', 'voice', 'ok'], ['sdp', 'alice', 'text', 'ok'], ['sdp', 'alice', 'voice', 'forged'], ['sdp', 'bob', 'voice', 'ok'], ['sdp', 'carol', 'voice', 'none'], ['sdp', 'carol', 'voice', 'ok'], ['keyChange', 'carol', true], ['sdp', 'carol', 'voice', 'ok'], ['sdp', 'dave', 'nowhere', 'ok']] }],
 ];
 
 // ---------------------------------------------------------------- run

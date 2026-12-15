@@ -8,11 +8,13 @@
 //!   `node keys-diff.mjs --random 500 --out <file>`.
 mod common;
 
-use cindrly_keys::manager::ReadyError;
+use cindrly_keys::dm::{DmWrite, DmWriteRefused};
+use cindrly_keys::manager::{DmOpened, GroupOpened, ReadyError};
 use cindrly_keys::own::PqNeed;
 use cindrly_keys::pins::PqKeyRecord;
+use cindrly_keys::pins::Trust;
 use cindrly_keys::state::ServerKeyState;
-use cindrly_keys::{Action, KeyManager, MapDirectory, Server, Step};
+use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Server, Step};
 use common::{manager_for, obj, person};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -54,6 +56,30 @@ fn need(n: Option<PqNeed>) -> Value {
         Some(PqNeed::Publish) => json!("publish"),
         Some(PqNeed::Upgrade) => json!("upgrade"),
     }
+}
+fn trust(t: Option<Trust>) -> Value {
+    match t {
+        None => Value::Null,
+        Some(Trust::Now) => json!("now"),
+        Some(Trust::New) => json!("new"),
+        Some(Trust::Pinned) => json!("pinned"),
+        Some(Trust::Listed) => json!("listed"),
+    }
+}
+fn refused(e: &DmWriteRefused) -> &'static str {
+    match e {
+        DmWriteRefused::NeedPassword => "need_password",
+        DmWriteRefused::Untrusted => "untrusted",
+        DmWriteRefused::OwnKeyMismatch => "own_key_mismatch",
+        _ => "error",
+    }
+}
+fn text_of(p: &Value) -> Value {
+    json!(match p.get("t") {
+        Some(Value::String(t)) => t.clone(),
+        None | Some(Value::Null) => String::new(),
+        Some(x) => x.to_string(),
+    })
 }
 fn sorted(mut v: Vec<Value>) -> Vec<Value> {
     v.sort_by_key(|x| x.to_string());
@@ -224,11 +250,12 @@ impl Replay {
     }
 }
 
-/// The server's answer for someone's post-quantum key. secure.js asks for a batch's keys at once (POST
-/// /users/pq-keys): someone it leaves out is an answer too ("nothing listed": the empty record), not a failed lookup.
-fn pq_record(v: &Value) -> PqKeyRecord {
+fn pq_record(v: &Value) -> Option<PqKeyRecord> {
+    if v.is_null() {
+        return None;
+    }
     let s = |k: &str| v.get(k).and_then(Value::as_str).map(str::to_owned);
-    PqKeyRecord { public_key: s("publicKey"), pq_public_key: s("pqPublicKey"), pq_sig: s("pqSig") }
+    Some(PqKeyRecord { public_key: s("publicKey"), pq_public_key: s("pqPublicKey"), pq_sig: s("pqSig") })
 }
 
 fn deferred_js(km: &KeyManager) -> Value {
@@ -242,7 +269,8 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
     let km = manager_for(bob, &me, mode == "seed" || mode == "stale");
     let mut r = Replay {
         km,
-        dir: MapDirectory::default(),
+        // (The fake server answers secure.js's batch requests: someone it leaves out has no key listed.)
+        dir: MapDirectory { batch_answered: true, ..Default::default() },
         mine: BTreeMap::new(),
         checks: BTreeMap::new(),
         timers: vec![],
@@ -268,7 +296,12 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
             .collect();
         if let Some(d) = ev.get("dir").and_then(Value::as_object) {
             r.dir.users = d.iter().map(|(k, v)| (k.clone(), obj(v))).collect();
-            r.dir.pq_keys = ev["pqDir"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), pq_record(v))).collect();
+            r.dir.pq_keys = ev["pqDir"]
+                .as_object()
+                .unwrap()
+                .iter()
+                .filter_map(|(k, v)| pq_record(v).map(|p| (k.clone(), p)))
+                .collect();
         }
         let mut out = Value::Null;
         match ev["ev"].as_str().unwrap() {
@@ -286,7 +319,12 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
                             .iter()
                             .map(|x| x.as_str().unwrap().into())
                             .collect(),
-                        channels: BTreeMap::new(),
+                        channels: s["channels"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|c| (c["id"].as_str().unwrap().to_owned(), c["type"] == "voice"))
+                            .collect(),
                     })
                     .collect();
                 r.km.set_servers(servers);
@@ -308,6 +346,88 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
                 }
             }
             "ready" => out = r.ready(ev["sid"].as_str().unwrap()),
+            "dms" => {
+                let dms = ev["dms"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|d| Dm {
+                        id: d["id"].as_str().unwrap().into(),
+                        user_id: d["userId"].as_str().map(str::to_owned),
+                    })
+                    .collect();
+                r.km.set_dms(dms);
+            }
+            "dmWrite" => {
+                let mut acts = vec![];
+                let payload = ev["payload"].to_string();
+                out = match r.km.encrypt_dm(ev["dmId"].as_str().unwrap(), &payload, r.now, &mut r.dir, &mut acts) {
+                    Ok(sealed) => {
+                        let prefix = sealed.text.split(':').next().unwrap_or_default().to_owned();
+                        let want = match sealed.format {
+                            DmWrite::D2 => "d2",
+                            DmWrite::D3 => "d3",
+                        };
+                        assert_eq!(prefix, want, "the text is in the format decided");
+                        json!({ "format": want })
+                    }
+                    Err(e) => json!({ "error": refused(&e) }),
+                };
+                r.run(acts);
+            }
+            "dmOpen" => {
+                let mut acts = vec![];
+                let o = r.km.open_dm(
+                    ev["dmId"].as_str().unwrap(),
+                    ev["authorId"].as_str().unwrap(),
+                    ev["text"].as_str().unwrap(),
+                    ev["at"].as_f64().unwrap(),
+                    r.now,
+                    &mut r.dir,
+                    &mut acts,
+                );
+                out = match o {
+                    DmOpened::PendingPq => json!({ "pending": true }),
+                    DmOpened::Error => json!({ "error": true }),
+                    DmOpened::Opened { payload, legacy, no_pq, key_note } => {
+                        json!({ "t": text_of(&payload), "legacy": legacy, "noPq": no_pq, "keyNote": trust(key_note) })
+                    }
+                };
+                r.run(acts);
+            }
+            "msg" => {
+                let o = r.km.open_group(
+                    ev["sid"].as_str().unwrap(),
+                    ev["channelId"].as_str().unwrap(),
+                    ev["authorId"].as_str().unwrap(),
+                    ev["text"].as_str().unwrap(),
+                    ev["at"].as_f64().unwrap(),
+                    r.now,
+                    &mut r.dir,
+                );
+                out = match o {
+                    GroupOpened::Pending { pq, before } => json!({ "pending": true, "pq": pq, "before": before }),
+                    GroupOpened::Error => json!({ "error": true }),
+                    GroupOpened::Opened { payload, verified, key_note } => {
+                        json!({ "t": text_of(&payload), "verified": verified, "keyNote": trust(key_note) })
+                    }
+                };
+            }
+            "sdp" => {
+                let sig = ev["sig"].as_str().unwrap();
+                out = match r.km.check_sdp(
+                    ev["room"].as_str().unwrap(),
+                    ev["from"].as_str().unwrap(),
+                    ev["kind"].as_str().unwrap(),
+                    ev["sdp"].as_str(),
+                    sig,
+                    r.now,
+                    &mut r.dir,
+                ) {
+                    Ok(()) => json!({ "ok": true }),
+                    Err(why) => json!({ "ok": false, "why": why.why() }),
+                };
+            }
             other => panic!("unknown event {other}"),
         }
         let o = &ev["obs"];
@@ -329,6 +449,17 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
             "seen": r.km.state.pins.to_js()["seen"],
             "deferred": deferred_js(&r.km),
             "pqSelf": r.km.state.own_pq_pin,
+            "dmPq": r.km.state.dm_pq.iter().map(|(k, d)| {
+                let mut o = json!({});
+                if d.pq {
+                    o["pq"] = json!(1);
+                }
+                if d.first > 0 {
+                    o["first"] = json!(d.first);
+                }
+                (k.clone(), o)
+            }).collect::<serde_json::Map<_, _>>(),
+            "dmPeers": r.km.state.dm_peers,
             "out": out,
         });
         let want = {

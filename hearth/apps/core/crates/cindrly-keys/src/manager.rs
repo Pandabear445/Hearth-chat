@@ -43,10 +43,11 @@ pub const LIMITED: [&str; 2] = ["rotate_too_soon", "rate_limited"];
 pub trait Directory {
     /// GET /users/:id: the server's record of that account.
     fn user(&mut self, id: &str) -> Option<Json>;
-    /// The post-quantum key the server lists for that account (secure.js asks POST /users/pq-keys for a batch first,
-    /// then GET /users/:id/pq-key). `Some(PqKeyRecord::default())` when the server answered without one for them (the
-    /// batch leaves them out): they are then left out of what is wrapped, as in secure.js. None: the lookup failed.
-    fn pq_key(&mut self, id: &str) -> Option<PqKeyRecord>;
+    /// The post-quantum key the server lists for that account. `batch`: asked while wrapping keys for several
+    /// members, which secure.js asks of POST /users/pq-keys at once; the server's answer leaving someone out is an
+    /// answer (give `Some(PqKeyRecord::default())`: they are left out of what is wrapped). Otherwise it is GET
+    /// /users/:id/pq-key, where a 404 is a failed lookup. None: the lookup failed.
+    fn pq_key(&mut self, id: &str, batch: bool) -> Option<PqKeyRecord>;
 }
 
 /// A directory with nothing in it: every lookup fails (for calls that don't look anything up).
@@ -55,7 +56,7 @@ impl Directory for NoLookups {
     fn user(&mut self, _: &str) -> Option<Json> {
         None
     }
-    fn pq_key(&mut self, _: &str) -> Option<PqKeyRecord> {
+    fn pq_key(&mut self, _: &str, _: bool) -> Option<PqKeyRecord> {
         None
     }
 }
@@ -67,6 +68,8 @@ pub struct MapDirectory {
     pub users: BTreeMap<String, Json>,
     pub pq_keys: BTreeMap<String, PqKeyRecord>,
     pub missing_users: BTreeSet<String>,
+    /// The batch request (POST /users/pq-keys) was answered: whoever isn't in `pq_keys` has no key listed.
+    pub batch_answered: bool,
     pub missing_pq: BTreeSet<String>,
 }
 impl Directory for MapDirectory {
@@ -77,8 +80,8 @@ impl Directory for MapDirectory {
         }
         r
     }
-    fn pq_key(&mut self, id: &str) -> Option<PqKeyRecord> {
-        let r = self.pq_keys.get(id).cloned();
+    fn pq_key(&mut self, id: &str, batch: bool) -> Option<PqKeyRecord> {
+        let r = self.pq_keys.get(id).cloned().or_else(|| (batch && self.batch_answered).then(PqKeyRecord::default));
         if r.is_none() {
             self.missing_pq.insert(id.to_owned());
         }
@@ -727,7 +730,13 @@ impl KeyManager {
 
     /// E-1..E-4, secure.js pqKeyOf(): the checked post-quantum key to write to someone with, None for P-256, or why
     /// nothing may be written to them.
-    pub fn pq_key_of(&mut self, user: &Json, now: f64, dir: &mut dyn Directory) -> Result<Option<String>, WrapError> {
+    pub fn pq_key_of(
+        &mut self,
+        user: &Json,
+        now: f64,
+        dir: &mut dyn Directory,
+        batch: bool,
+    ) -> Result<Option<String>, WrapError> {
         let id = id_of(user).to_owned();
         if id == self.my_id() {
             return self.my_pq_for_writing().map_err(|e| match e {
@@ -744,7 +753,7 @@ impl KeyManager {
         };
         let k = (id.clone(), fp.clone());
         if !self.s.pq_fetched.contains_key(&k) {
-            let r = dir.pq_key(&id).ok_or(WrapError::Lookup)?;
+            let r = dir.pq_key(&id, batch).ok_or(WrapError::Lookup)?;
             self.s.pq_fetched.insert(k.clone(), r);
         }
         let ck = (id.clone(), fp.clone(), rec.public_key.raw().unwrap_or_default().to_owned());
@@ -1253,7 +1262,7 @@ impl KeyManager {
         } else {
             u.get("publicKey").and_then(Value::as_str).unwrap_or_default().to_owned()
         };
-        let pq = match self.pq_key_of(u, now, dir) {
+        let pq = match self.pq_key_of(u, now, dir, true) {
             Ok(p) => p,
             Err(WrapError::Untrusted(_)) if !own => return Ok(None),
             Err(e) => return Err(e),
@@ -1551,7 +1560,7 @@ impl KeyManager {
         out: &mut Vec<Action>,
     ) -> Result<DmSealed, DmWriteRefused> {
         let peer = self.writable_peer(dm_id, now, dir, out)?;
-        let peer_pq = self.pq_key_of(&peer, now, dir).map_err(|e| match e {
+        let peer_pq = self.pq_key_of(&peer, now, dir, false).map_err(|e| match e {
             WrapError::Untrusted(_) => DmWriteRefused::Untrusted,
             WrapError::OwnKeyMismatch => DmWriteRefused::OwnKeyMismatch,
             WrapError::NeedPassword => DmWriteRefused::NeedPassword,
