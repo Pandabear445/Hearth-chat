@@ -74,15 +74,40 @@ try {
     cwd: path.join(APPS, 'app'),
     env: { ...process.env, CINDRLY_FLOW_PASSWORD: password },
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: true, // its own process group, so a stop reaches flutter test and the app under it
   });
+  // Flutter's exception reports are relayed whole (from the EXCEPTION line to the closing rule), so a CI log says
+  // what failed even when the run then hangs.
+  let inReport = false;
   const read = (s) => readline.createInterface({ input: s }).on('line', (l) => {
     lines.push(l);
-    if (/^FLOW |\+\d+|-\d+:|EXCEPTION|Error/.test(l)) console.log(`  | ${l}`);
+    if (/EXCEPTION CAUGHT/.test(l)) inReport = true;
+    if (inReport || /^FLOW |\+\d+|-\d+:|EXCEPTION|Error/.test(l)) console.log(`  | ${l}`);
+    if (inReport && /^═+/.test(l) && !/EXCEPTION/.test(l)) inReport = false;
   });
   read(child.stdout);
   read(child.stderr);
+  // A run that hangs (the app's own test timeout does not always fire on a device) is stopped, not left to the job's
+  // timeout: FLOW_DEADLINE_MIN minutes for the whole app run (default 25).
+  const deadlineMin = Number(process.env.FLOW_DEADLINE_MIN || 25);
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    console.error(`\n  app: no end after ${deadlineMin} min, stopping it`);
+    try {
+      process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      child.kill('SIGTERM');
+    }
+  }, deadlineMin * 60 * 1000);
   const code = await new Promise((r) => child.on('close', r));
+  clearTimeout(deadline);
+  // The web sides wait for the app's end marker: a run that was stopped or crashed never printed one.
+  if (!lines.some((l) => /All tests passed|Some tests failed|FLOW done:/.test(l))) {
+    lines.push('Some tests failed (the app run ended without a result)');
+  }
   await Promise.all(sides);
+  check(!timedOut, `the app run ended by itself within ${deadlineMin} min`);
 
   check(code === 0, `flutter test exited ${code}`);
   for (const step of ['server picker', 'sign up', 'sign out', 'sign in', 'done']) {
