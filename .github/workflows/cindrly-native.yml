@@ -176,7 +176,7 @@ jobs:
       - name: Linux build tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev xvfb imagemagick pulseaudio
+          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev libsecret-1-dev xvfb imagemagick pulseaudio
       - name: Flutter
         run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
       - name: Rust (cargokit builds the core with the stable toolchain)
@@ -307,7 +307,7 @@ jobs:
       - name: Linux build tools
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev xvfb pulseaudio
+          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev libsecret-1-dev xvfb pulseaudio
       - name: Flutter
         working-directory: hearth/apps/app
         run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
