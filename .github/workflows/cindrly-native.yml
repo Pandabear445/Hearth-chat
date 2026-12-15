@@ -187,7 +187,21 @@ jobs:
       - name: Rust core library for the tests
         working-directory: hearth/apps/core
         run: cargo build --locked -p cindrly_ffi
-      - run: flutter test
+      # Every unit, widget and golden test. The goldens (test/*/goldens, Linux only) are compared here; on a
+      # mismatch the failures/ images (expected, actual, diff) are uploaded below.
+      - name: flutter test (unit, widget and golden tests)
+        run: |
+          set -o pipefail
+          flutter test 2>&1 | tee "$RUNNER_TEMP/flutter-test.log"
+          echo "### Flutter tests: $(find test -path '*/goldens/*.png' | wc -l) goldens; $(grep -o '+[0-9]*: All tests passed' "$RUNNER_TEMP/flutter-test.log" | tail -1)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Golden failures
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-golden-failures
+          path: hearth/apps/app/test/**/failures/
+          if-no-files-found: ignore
+          retention-days: 7
       # The Dart and Rust bridge code is generated (flutter_rust_bridge_codegen) and committed. This fails if someone
       # changed the Rust API without regenerating it.
       - name: Generated bridge code is up to date
@@ -221,11 +235,14 @@ jobs:
             sleep 25
             import -window root "$RUNNER_TEMP/shots/linux.png"
             kill $app'
+      # A test build to download: unsigned, the release bundle as a tar.gz (run bundle/cindrly).
+      - name: Pack the bundle
+        run: tar -C build/linux/x64/release -czf "$RUNNER_TEMP/Cindrly-linux-x64-unsigned.tar.gz" bundle
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cindrly-native-linux
           path: |
-            hearth/apps/app/build/linux/x64/release/bundle
+            ${{ runner.temp }}/Cindrly-linux-x64-unsigned.tar.gz
             ${{ runner.temp }}/shots/*.png
           retention-days: 7
 
@@ -473,6 +490,16 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: Build for the simulator (unsigned)
         run: flutter build ios --simulator --debug 2>&1 | tee "$RUNNER_TEMP/build.log"
+      # A test build to download: the simulator app, zipped (xcrun simctl install booted Runner.app).
+      - name: Zip the simulator app
+        run: |
+          app="$(ls -d build/ios/iphonesimulator/*.app | head -1)"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/Cindrly-ios-simulator-unsigned.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-native-ios-simulator
+          path: ${{ runner.temp }}/Cindrly-ios-simulator-unsigned.zip
+          retention-days: 7
       # Swift Package Manager: Flutter falls back to CocoaPods for every plugin without a Package.swift, and then
       # writes a Podfile. The summary lists which plugins needed it.
       - name: Swift Package Manager or CocoaPods
@@ -679,8 +706,12 @@ jobs:
             grep -ho 'M0 [^:]*: .*' "$RUNNER_TEMP/it.log" | sed 's/^/- /' || true
             echo "- Release folder: $(du -sh build/windows/x64/runner/Release | cut -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
+      # A test build to download: unsigned, the Release folder as a zip (run cindrly.exe).
+      - name: Zip the release folder
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$env:RUNNER_TEMP/Cindrly-windows-x64-unsigned.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cindrly-native-windows-unsigned
-          path: hearth/apps/app/build/windows/x64/runner/Release
+          path: ${{ runner.temp }}/Cindrly-windows-x64-unsigned.zip
           retention-days: 7
