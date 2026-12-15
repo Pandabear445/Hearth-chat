@@ -219,8 +219,11 @@ dependencies = [
  "base64",
  "hex",
  "hkdf",
+ "kem",
+ "ml-kem",
  "p256",
  "pbkdf2",
+ "rand_core",
  "serde_json",
  "sha2",
  "unicode-normalization",
@@ -766,6 +769,7 @@ dependencies = [
  "kem",
  "rand_core",
  "sha3",
+ "zeroize",
 ]
 
 [[package]]
