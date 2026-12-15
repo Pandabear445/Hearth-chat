@@ -806,5 +806,267 @@
    "jsError": "Bad post-quantum key"
   }
  ],
+ "td1": [
+  {
+   "name": "short",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "from": "alice",
+   "to": "bob",
+   "payloadJson": "{\"n\":\"Bob\",\"fu\":\"/uploads/abc.jpg\"}",
+   "rand": [
+    "y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=",
+    "XjpxLQfGdjcO82Gf"
+   ],
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g="
+  },
+  {
+   "name": "unicode label",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "from": "alice",
+   "to": "bob",
+   "payloadJson": "{\"n\":\"Zoë 🔥\",\"fu\":\"/uploads/x.webp\"}",
+   "rand": [
+    "mDwel7ssDq3gWGYqknw8JlCZqwEkA4oiu0e6vZQouq8=",
+    "3j+OmbuOubdXy6A5"
+   ],
+   "text": "td1:mDwel7ssDq3gWGYqknw8JlCZqwEkA4oiu0e6vZQouq8=:3j+OmbuOubdXy6A5:hD9UHduwA5DiigGj2sXD/NevL5XLJlDCBfCGzelm+y4thjS2PpAp2qAz1uhZZ7XdycnBlsDcKA3yuNd1ieF7cFiCYKoMr9KrDWI1iaTSNXdcH2PjXvpq7/0tIh34VFeYfMlH8QgjVF2xBIqviS4P0A80Xkfiwrpd4ynMyk5oT9ZVBcaDlweIK+jp64B6u751alVij/M+/WNgDyQCKTfdtKEB84dkqtERthdKSwGRA4H76w8EJvJApAh6uVp8ArTP47nffWAJgWvv1wr1tXHLqccG5QnN+0izHzea0+/SL3VsQjAMEJk/fopKavWscf+00ye/LjwDyh+HrERdzcO6gWvP4Wd/kfVReR8vCSkVz1I="
+  },
+  {
+   "name": "longest that fits",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "from": "alice",
+   "to": "bob",
+   "payloadJson": "{\"n\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"fu\":\"/u\"}",
+   "rand": [
+    "cMJiWiwn4E0k3cBrR+jRRfgMLVSqcBOjenREAdODJW0=",
+    "Y2+k46oFXuGVj1sG"
+   ],
+   "text": "td1:cMJiWiwn4E0k3cBrR+jRRfgMLVSqcBOjenREAdODJW0=:Y2+k46oFXuGVj1sG:e7mkF7KnIDJSozzxDGZiox/D8QlmVUsAR9JU32ZxWlurzhHZIEyXO9rwro3dRZcyxF9gSC08KuvTvcmHkH1XtCYGR96wBP1ooXv6X4pTGRtq+Vpd4mvyJWesoWiQpSM4dQ3lfGhOWHnPoJe8KJ1WSKFPjMqsLcWzzsPt1TwvzhiXZIe0FulxLEWtg2I3ib3T3XsSwEfQ5roWyCql1ME+vXuP4phPGw8OV/+973nHT0yE1OQaPeQMsHn0UBSKFBvY0gmYywqlva8LwBShT/0mpROEuR6j1/PZgNCgY77Wf2TgrVCL7D+9rNYGY3SC9Gaza2BFW/R2q/g97NkkyAjX3n/XBGRs45TCup9XtT1lwkA="
+  }
+ ],
+ "lkd1": [
+  {
+   "name": "preset",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "from": "alice",
+   "to": "bob",
+   "payloadJson": "{\"p\":\"dusk\"}",
+   "rand": [
+    "UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=",
+    "PC/XrPwyO0uh+BKm"
+   ],
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YF4GL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o"
+  },
+  {
+   "name": "picture",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "from": "alice",
+   "to": "bob",
+   "payloadJson": "{\"u\":\"/uploads/bg.jpg\",\"k\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"d\":0.4}",
+   "rand": [
+    "hM/udE0iHu08P0K0VsnL/zqb64emPdoeQv710YyxJ/c=",
+    "3ykvrfNb1Qi6VjK9"
+   ],
+   "text": "lkd1:hM/udE0iHu08P0K0VsnL/zqb64emPdoeQv710YyxJ/c=:3ykvrfNb1Qi6VjK9:Q8SzGzVT0XSEbYlG3qs9FgE2n2yegV/1w/puhg1dMKoh9CIhvcGO+5HoQzpilHgLBT/9snRGs8UorEzxVpKkGyVbHu9wkXseUAvuGclz99tjNEea1GUV40awMiUT4JmqD/1MiSLiHm95zWGk7J8YSnDZ/7nZnWSj/DqM+Pb/dAhgpbdBEbLY2Q3WJMuZCS1ZY/vSj9m0X0StGEcVR9+FML/2yM1FFQI5lDE09SpfyarNPADQiUhAK3mnFvZ7NNtNqAqxs4EwllnfjpfpwiJrzpkgkiSq/olR21QSZy8FNy14YtmCIi9v3D5+F6N5JzGyocryFFB04EjNWue+WgIb6IYfnrx5CYEQcYFdmjNOB5iqjhfZN396etBDYuGCwG/g8eNCBwAZhoW4tG3vXnFxZJPNKxi9669OFyEDZ/62dusvxPkMoci08KgZG+6u5HIrCIun7xzngzJhAiL1J2bUx3HxOhKxN4Kh31HEew7pcj3ieXhofWhv74rXixVpQxoB3WfYzMwOCVgceXDSNBtR9nrm9HLoZnX55ny4gl4phw5mrEv+uVR5DdlB3OKNdksZ781Q397axynre+soOkTeoZf+xZWCprCikpauo9yIcXF55BQKHtDJcj36U/ceUCmZDYeSxMlf5zYMJyuZoyGt2jxxJA/N/rrX5Y78hMgMwaMn5DeaiObltW6I/UXKMcWS"
+  }
+ ],
+ "satelliteNegative": [
+  {
+   "name": "td1 another message",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_2",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 another file",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 3,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 another tag id",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_8",
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 another author",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_bob",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 another DM",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_other",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 tampered",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2Lm2MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 as a d2",
+   "kind": "td1",
+   "text": "d2:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "Unknown format"
+  },
+  {
+   "name": "td1 5 fields",
+   "kind": "td1",
+   "text": "td1:y3IXIrqMHm0JshUSZOQkrD9QZ2psOpV3uF5cERAknQY=:XjpxLQfGdjcO82Gf:tIl2L22MyVvWb/lb92dSo5WQClhwRv8JaVEiYm/nKxZN3Jbk46e8Q6YUj+LJAvut5iIw7YS1kH3WvJ9YjUXVizc/VlyDV/ZFZ7TwhmSc5HqgN0Rq4skDtawpEkjrpjcDnv59ZbnKYCFi4XJhNv33fn1lh49c1MHsQt6MkgDR/IRzyOSI/6VSEWWnp42mgJUGfDjZ4l9tsIxcZRmrY0vc2uU0CofsY3sIsO67/JUv+qtmob0f2wB3aL6Ms4M09/nWNQMSgWM4vhYKomHIiYqbXM6NvalinUl0JwUO7Km9DVZrb4CFOj+9oEWfHRV2XJHNWXNaQsKT5YZByn0p6VIFl9ypsGg+zOQr2yh2TlTE32g=:x",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "Unknown format"
+  },
+  {
+   "name": "lkd1 another version",
+   "kind": "lkd1",
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YF4GL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o",
+   "dmId": "dm_alice_bob",
+   "version": 8,
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "lkd1 version 0",
+   "kind": "lkd1",
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YF4GL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o",
+   "dmId": "dm_alice_bob",
+   "version": 0,
+   "authorId": "u_alice",
+   "jsError": "Bad background version"
+  },
+  {
+   "name": "lkd1 another author",
+   "kind": "lkd1",
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YF4GL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_bob",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "lkd1 another DM",
+   "kind": "lkd1",
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YF4GL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o",
+   "dmId": "dm_other",
+   "version": 7,
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "lkd1 tampered",
+   "kind": "lkd1",
+   "text": "lkd1:UPfkqp3W34W2AZy0wjZVCPWOcTPDcoJB9F2qI38A7wI=:PC/XrPwyO0uh+BKm:nD9YFoGL8PDv8YbmWUyZp7sT1C+7KBWWrE6vo3sIc5ws9/fwyHDBe1I3u5ubmXCEXJbsDSsc1KF9Ouz/iEcOiAqIsS3vH5w5ng2hda4H50fjCTsrzuXpc79gFeBz+9WuLbCmN5LSl7wvcDszqVYRC56bFw4xRZx5FsQ1BhOgctY5F+aQQeIdRyaP6UHoxLLIRUBk+FCCnp1/OvD3Pjhum/gqktw+tYXEk8OzNY/wS0z0+ONrduB87MC7YNDbbtOEgYxMNx0AbVMgluqcckzc1GrlALsPi2w138jurnU09SZEgWDQiNhZIOP1NMORdBzZI2f15vQqtEnI7EwWf9rc8Vi5GzhguAWxHOWMzPv/3IHBRUu2i1Eh9/Fu5sYj/+MWWsfw3FnDQI0pCDvn5AvRWOYrFl+ktClvpT4gFvJp7kWckcrVTCNg2lQ7NdEOeX7SW58h5AWB4plD0dZpXfjmQYbE/MBmASvfYBAZ2/7q9PmBxiMZb7nBMxmnPjZlUifMBaA2u2rmryHNj+ZS55x26FTtvoyyu+Zw9Iur7flg5D4yY/KUt6P8P16lucCgxCa3ORgfbzRbtw2rFy60pCWqc3IPxtF0FLmfKUABbiu7+9e9iR7JsE9qWam096gt/7JExW1kgXVev1c2QKYpzjaK/7o2MV5TlbvQE2lpUfp9V/m2gOBw/mHwJ0QGNKv4Y/1o",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "lkd1 not 512 bytes inside",
+   "kind": "lkd1",
+   "text": "lkd1:ZSQy5fUOUaZYoAWSAVuI2ccolJjBMy5Azbrm1V5Z2oo=:AaxZA+k681QRAfC2:1xkAftCIYF7SeNLCgccaH9F2TTRvZLtUd30LVXQWuflsodGe0CGZqRlNAjpnMsJ5DQRjOKrsKJfTKUEIGZMbWUXen1B23m0MH3WwWk0chC6hJ8WeAZiX5iPZnG+GLLJOcmnsYGijICbUOxSZ54tKCPAKloqjfYeUPju8CYoRk+HRugnUBG7HOq78Y7AzFLDNmAoRVCkeRO0OAjRAUFaFFsnsA7fMuG8My+0jkPq2FbqPsA9QEXQar0KhfjK788DGHKjD9L2V7xs25oz/TFLM+AOZw9L+o/MU33PGC3pEB/sNYeeZOaZReGbDcNIVvIBmbQ0uwpbwDfJDqUJYoRBKTvwTOwzi7psIEwZhNaZOkHM=",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "jsError": "Unknown format"
+  },
+  {
+   "name": "lkd1 a d2 text",
+   "kind": "lkd1",
+   "text": "lkd1:XUOZ87+rW2z+8PAlz6etbPNchGdjGOLrca6WTAQAyYE=:VSuupALfR2DyIJsM:oQ6iiO/BEk0woatXte3GUA+asl3UypSuNjI9ciu6SP+I2sM2PiENyy0TLwpAJCBw4uKyKOpPBCIosif3KAPku/GMejSvZSQ8c2FcKRhxBylTuwh8dNCfkacDSIEzLk8cyWZUJnwVkuceMvzk0wnc10NxHJvg8Hb4purzYN1vrzUk7GKAoY2t9JsIwlAHuFMgEI2ZrGxLFDmtX5PbRoETOTZzbkN1hqf7ayDl29A8GWgsjZjB9dWpd3YU0ufPBZ/4g4el8+yAwmImOfDtivJyTcA7REI6rPClg7cpBkoDN1dvtQCToZQoIq2WiadMK/BQTij88StCl8TEnTceFNE3l9DsHOs9mk8ATENawIaoaA8=",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "jsError": "The operation failed for an operation-specific reason"
+  },
+  {
+   "name": "td1 payload over 255 bytes",
+   "kind": "td1-write",
+   "payloadJson": "{\"n\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"fu\":\"/u\"}",
+   "dmId": "dm_alice_bob",
+   "messageId": "m_1",
+   "fileIndex": 2,
+   "tagId": "t_9",
+   "authorId": "u_alice",
+   "jsError": "That tag is too long."
+  },
+  {
+   "name": "lkd1 payload over 512 bytes",
+   "kind": "lkd1-write",
+   "payloadJson": "{\"p\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+   "dmId": "dm_alice_bob",
+   "version": 7,
+   "authorId": "u_alice",
+   "jsError": "That background doesn’t fit."
+  },
+  {
+   "name": "lkd1 version 1000000001",
+   "kind": "lkd1-write",
+   "payloadJson": "{\"p\":\"x\"}",
+   "dmId": "dm_alice_bob",
+   "version": 1000000001,
+   "authorId": "u_alice",
+   "jsError": "Bad background version"
+  }
+ ],
  "e2eeSha256": "37b6824a8a829bef3f0c8697ee0ece2e2f7c4f1b1026d80ae8ec51dea1d72807"
 }

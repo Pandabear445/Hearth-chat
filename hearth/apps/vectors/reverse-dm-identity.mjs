@@ -87,6 +87,18 @@ for (const [i, c] of cases.entries()) {
     const moved = await E.decryptDm3({ text: c.d3.text, dmId: c.d3.dmId + 'x', authorId: A.id, myId: B.id, myPriv: B.priv, myPub: B.publicKey, myPq: B.pq, authorPubs: [A.publicKey] }).then(() => true, () => false);
     return same(byBob.payload, want) && byBob.index === 1 && same(byAlice.payload, want) && !moved;
   });
+  await check('td1 DM photo tag', i, async () => {
+    const t = { dmId: c.d2.dmId, messageId: 'm_1', fileIndex: c.td1.fileIndex, tagId: 't_1', authorId: A.id, text: c.td1.text };
+    const r = await E.decryptDmTag({ myPriv: B.priv, theirPub: A.publicKey, ...t });
+    const moved = await E.decryptDmTag({ myPriv: B.priv, theirPub: A.publicKey, ...t, fileIndex: t.fileIndex + 1 }).then(() => true, () => false);
+    return same(r.payload, JSON.parse(c.td1.payloadJson)) && !moved;
+  });
+  await check('lkd1 DM background', i, async () => {
+    const l = { dmId: c.d2.dmId, version: c.lkd1.version, authorId: A.id, text: c.lkd1.text };
+    const r = await E.decryptDmLook({ myPriv: A.priv, theirPub: B.publicKey, ...l });
+    const older = await E.decryptDmLook({ myPriv: B.priv, theirPub: A.publicKey, ...l, version: l.version + 1 }).then(() => true, () => false);
+    return same(r.payload, JSON.parse(c.lkd1.payloadJson)) && !older;
+  });
 }
 for (const [format, n] of Object.entries(count)) console.log(`${n.ok === n.all ? 'PASS' : 'FAIL'}  ${n.ok}/${n.all}  e2ee.js opens Rust's ${format}`);
 console.log(`JS SUMMARY: ${Object.values(count).reduce((a, n) => a + n.ok, 0)} passed, ${failed} failed`);

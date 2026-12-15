@@ -215,14 +215,9 @@ fn encrypt_d2_rng(
     payload_json: &str,
     rng: &mut dyn FnMut(&mut [u8]),
 ) -> Result<String, Error> {
-    let bits = dm_bits(mine, their_pub_b64)?;
-    let mut salt = [0u8; 32];
-    rng(&mut salt);
-    let mut iv = [0u8; 12];
-    rng(&mut iv);
-    let key = hkdf32(bits.as_ref(), &salt, format!("hearth-dm-v2|{dm_id}").as_bytes());
-    let ct = gcm_seal(&key, &iv, &padded(payload_json), &format!("hearth-d2|{dm_id}|{author_id}"));
-    Ok(format!("d2:{}:{}:{}", b64(&salt), b64(&iv), b64(&ct)))
+    let info = format!("hearth-dm-v2|{dm_id}");
+    let aad = format!("hearth-d2|{dm_id}|{author_id}");
+    satellite_seal(mine, their_pub_b64, "d2", &info, &padded(payload_json), &aad, rng)
 }
 
 /// e2ee.js decryptDm(): a d2 or v1 DM, read by either person (`their_pub_b64` is the other person's identity key, the
@@ -239,14 +234,8 @@ pub fn decrypt_dm(
         let plain = crate::keys::open_sealed(&key, sealed)?;
         return Ok(DmOpened { json: payload_text(&plain)?, legacy: true });
     }
-    let mut p = text.split(':');
-    let (Some("d2"), Some(salt), Some(iv), Some(ct), None) = (p.next(), p.next(), p.next(), p.next(), p.next()) else {
-        return Err(Error::Format("unknown format"));
-    };
-    let (salt, iv, ct) = (unb64(salt)?, unb64(iv)?, unb64(ct)?);
-    let bits = dm_bits(mine, their_pub_b64)?;
-    let key = hkdf32(bits.as_ref(), &salt, format!("hearth-dm-v2|{dm_id}").as_bytes());
-    let plain = gcm_open(&key, &iv, &ct, &format!("hearth-d2|{dm_id}|{author_id}"))?;
+    let info = format!("hearth-dm-v2|{dm_id}");
+    let plain = satellite_open(mine, their_pub_b64, "d2", &info, &format!("hearth-d2|{dm_id}|{author_id}"), text)?;
     Ok(DmOpened { json: payload_text(&plain)?, legacy: false })
 }
 
@@ -410,6 +399,156 @@ pub fn decrypt_d3(r: &D3Read<'_>) -> Result<D3Opened, Error> {
         return Ok(D3Opened { json: payload_text(&plain)?, index });
     }
     Err(Error::Invalid("missing key"))
+}
+
+// --------------------------------------------------------------------------------------- td1 / lkd1 (DM satellites)
+
+/// Which photo a DM tag belongs to (the additional data binds all of it).
+#[derive(Debug, Clone, Copy)]
+pub struct DmTagPlace<'a> {
+    pub dm_id: &'a str,
+    pub message_id: &'a str,
+    pub file_index: u32,
+    pub tag_id: &'a str,
+    pub author_id: &'a str,
+}
+
+fn dm_tag_aad(t: &DmTagPlace<'_>) -> String {
+    format!("hearth-td1|{}|{}|{}|{}|{}", t.dm_id, t.message_id, t.file_index, t.tag_id, t.author_id)
+}
+
+/// e2ee.js encryptDmTag(): `td1:<salt>:<iv>:<ct>`, the payload (`{n, fu}`) padded to exactly 256 bytes.
+pub fn encrypt_dm_tag(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    place: &DmTagPlace<'_>,
+    payload_json: &str,
+) -> Result<String, Error> {
+    encrypt_dm_tag_rng(mine, their_pub_b64, place, payload_json, &mut os_fill)
+}
+
+fn encrypt_dm_tag_rng(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    place: &DmTagPlace<'_>,
+    payload_json: &str,
+    rng: &mut dyn FnMut(&mut [u8]),
+) -> Result<String, Error> {
+    let plain = padded(payload_json);
+    if plain.len() != 256 {
+        return Err(Error::Invalid("tag too long"));
+    }
+    let info = format!("hearth-dm-tag-v1|{}", place.dm_id);
+    satellite_seal(mine, their_pub_b64, "td1", &info, &plain, &dm_tag_aad(place), rng)
+}
+
+/// e2ee.js decryptDmTag().
+pub fn decrypt_dm_tag(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    place: &DmTagPlace<'_>,
+    text: &str,
+) -> Result<String, Error> {
+    let info = format!("hearth-dm-tag-v1|{}", place.dm_id);
+    let plain = satellite_open(mine, their_pub_b64, "td1", &info, &dm_tag_aad(place), text)?;
+    payload_text(&plain)
+}
+
+/// e2ee.js LOOK_BYTES: a background's plaintext is always exactly this long.
+pub const LOOK_BYTES: usize = 512;
+
+fn dm_look_aad(dm_id: &str, version: u32, author_id: &str) -> Result<String, Error> {
+    // e2ee.js lookVersion(): a whole number from 1 to 1e9.
+    if !(1..=1_000_000_000).contains(&version) {
+        return Err(Error::Invalid("bad background version"));
+    }
+    Ok(format!("hearth-lkd1|{dm_id}|{version}|{author_id}"))
+}
+
+/// e2ee.js encryptDmLook(): `lkd1:<salt>:<iv>:<ct>`, the JSON padded with spaces to exactly 512 bytes.
+pub fn encrypt_dm_look(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    dm_id: &str,
+    version: u32,
+    author_id: &str,
+    payload_json: &str,
+) -> Result<String, Error> {
+    encrypt_dm_look_rng(mine, their_pub_b64, dm_id, version, author_id, payload_json, &mut os_fill)
+}
+
+fn encrypt_dm_look_rng(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    dm_id: &str,
+    version: u32,
+    author_id: &str,
+    payload_json: &str,
+    rng: &mut dyn FnMut(&mut [u8]),
+) -> Result<String, Error> {
+    let aad = dm_look_aad(dm_id, version, author_id)?;
+    if payload_json.len() > LOOK_BYTES {
+        return Err(Error::Invalid("background too big"));
+    }
+    let mut plain = Zeroizing::new(payload_json.as_bytes().to_vec());
+    plain.resize(LOOK_BYTES, b' ');
+    satellite_seal(mine, their_pub_b64, "lkd1", &format!("hearth-dm-look-v1|{dm_id}"), &plain, &aad, rng)
+}
+
+/// e2ee.js decryptDmLook().
+pub fn decrypt_dm_look(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    dm_id: &str,
+    version: u32,
+    author_id: &str,
+    text: &str,
+) -> Result<String, Error> {
+    let aad = dm_look_aad(dm_id, version, author_id)?;
+    let plain = satellite_open(mine, their_pub_b64, "lkd1", &format!("hearth-dm-look-v1|{dm_id}"), &aad, text)?;
+    if plain.len() != LOOK_BYTES {
+        return Err(Error::Format("unknown format"));
+    }
+    payload_text(&plain)
+}
+
+/// `<prefix>:<salt>:<iv>:<ct>` with key HKDF(ECDH(me, them), salt, info) (the shape of d2, td1 and lkd1).
+fn satellite_seal(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    prefix: &str,
+    info: &str,
+    plain: &[u8],
+    aad: &str,
+    rng: &mut dyn FnMut(&mut [u8]),
+) -> Result<String, Error> {
+    let bits = dm_bits(mine, their_pub_b64)?;
+    let mut salt = [0u8; 32];
+    rng(&mut salt);
+    let mut iv = [0u8; 12];
+    rng(&mut iv);
+    let key = hkdf32(bits.as_ref(), &salt, info.as_bytes());
+    Ok(format!("{prefix}:{}:{}:{}", b64(&salt), b64(&iv), b64(&gcm_seal(&key, &iv, plain, aad))))
+}
+
+fn satellite_open(
+    mine: &SecretKey,
+    their_pub_b64: &str,
+    prefix: &str,
+    info: &str,
+    aad: &str,
+    text: &str,
+) -> Result<Zeroizing<Vec<u8>>, Error> {
+    let mut p = text.split(':');
+    let (Some(v), Some(salt), Some(iv), Some(ct), None) = (p.next(), p.next(), p.next(), p.next(), p.next()) else {
+        return Err(Error::Format("unknown format"));
+    };
+    if v != prefix {
+        return Err(Error::Format("unknown format"));
+    }
+    let (salt, iv, ct) = (unb64(salt)?, unb64(iv)?, unb64(ct)?);
+    let bits = dm_bits(mine, their_pub_b64)?;
+    gcm_open(&hkdf32(bits.as_ref(), &salt, info.as_bytes()), &iv, &ct, aad)
 }
 
 // ---------------------------------------------------------------------------------------- post-quantum DM policy
@@ -710,6 +849,85 @@ mod tests {
         assert!(payload_text(b"{\"t\":").is_err());
         assert!(payload_text(b"{} x").is_err());
         assert!(payload_text(b"").is_err());
+    }
+
+    fn tag_place(c: &Value) -> DmTagPlace<'_> {
+        DmTagPlace {
+            dm_id: s(c, "dmId"),
+            message_id: s(c, "messageId"),
+            file_index: c["fileIndex"].as_u64().unwrap() as u32,
+            tag_id: s(c, "tagId"),
+            author_id: s(c, "authorId"),
+        }
+    }
+
+    #[test]
+    fn dm_tags_and_backgrounds_byte_for_byte() {
+        let v = vectors("dm.json");
+        for c in v["td1"].as_array().unwrap() {
+            let (from, to) = (person(&v, s(c, "from")), person(&v, s(c, "to")));
+            let text = encrypt_dm_tag_rng(
+                &secret(s(from, "pkcs8")),
+                s(to, "publicKey"),
+                &tag_place(c),
+                s(c, "payloadJson"),
+                &mut tape(&c["rand"]),
+            )
+            .unwrap();
+            assert_eq!(text, s(c, "text"), "{}", s(c, "name"));
+            let back = decrypt_dm_tag(&secret(s(to, "pkcs8")), s(from, "publicKey"), &tag_place(c), &text).unwrap();
+            assert_eq!(back, s(c, "payloadJson"));
+        }
+        for c in v["lkd1"].as_array().unwrap() {
+            let (from, to) = (person(&v, s(c, "from")), person(&v, s(c, "to")));
+            let version = c["version"].as_u64().unwrap() as u32;
+            let text = encrypt_dm_look_rng(
+                &secret(s(from, "pkcs8")),
+                s(to, "publicKey"),
+                s(c, "dmId"),
+                version,
+                s(c, "authorId"),
+                s(c, "payloadJson"),
+                &mut tape(&c["rand"]),
+            )
+            .unwrap();
+            assert_eq!(text, s(c, "text"), "{}", s(c, "name"));
+            let back = decrypt_dm_look(
+                &secret(s(to, "pkcs8")),
+                s(from, "publicKey"),
+                s(c, "dmId"),
+                version,
+                s(c, "authorId"),
+                &text,
+            );
+            assert_eq!(back.unwrap(), s(c, "payloadJson"));
+        }
+    }
+
+    #[test]
+    fn refuses_dm_tags_and_backgrounds_e2ee_js_refuses() {
+        let v = vectors("dm.json");
+        let (a, b) = (person(&v, "alice"), person(&v, "bob"));
+        let (alice, bob) = (secret(s(a, "pkcs8")), secret(s(b, "pkcs8")));
+        for c in v["satelliteNegative"].as_array().unwrap() {
+            let version = || c["version"].as_u64().unwrap() as u32;
+            let r = match s(c, "kind") {
+                "td1" => decrypt_dm_tag(&bob, s(a, "publicKey"), &tag_place(c), s(c, "text")),
+                "lkd1" => {
+                    decrypt_dm_look(&bob, s(a, "publicKey"), s(c, "dmId"), version(), s(c, "authorId"), s(c, "text"))
+                }
+                "td1-write" => encrypt_dm_tag(&alice, s(b, "publicKey"), &tag_place(c), s(c, "payloadJson")),
+                _ => encrypt_dm_look(
+                    &alice,
+                    s(b, "publicKey"),
+                    s(c, "dmId"),
+                    version(),
+                    s(c, "authorId"),
+                    s(c, "payloadJson"),
+                ),
+            };
+            assert!(r.is_err(), "Rust accepts what e2ee.js refuses: {}", s(c, "name"));
+        }
     }
 
     #[test]

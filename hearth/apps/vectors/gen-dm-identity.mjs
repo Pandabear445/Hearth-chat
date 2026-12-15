@@ -472,7 +472,7 @@ for (let i = 0; i < 3; i++) {
 }
 
 // ================================================================== dm.json
-const dm = { people: Object.fromEntries(PEOPLE.map((n) => [n, pub(people[n])])), d2: [], v1: [], v1Files: [], d3: [], negative: [], badPqKey: [] };
+const dm = { people: Object.fromEntries(PEOPLE.map((n) => [n, pub(people[n])])), d2: [], v1: [], v1Files: [], d3: [], negative: [], badPqKey: [], td1: [], lkd1: [], satelliteNegative: [] };
 // Payloads: the JSON text e2ee.js pads is JSON.stringify(payload); sizes chosen at the padding steps.
 const withLen = (n) => { const p = { t: 'x'.repeat(n - 8) }; if (JSON.stringify(p).length !== n) throw new Error('len'); return p; };
 const PAYLOADS = [
@@ -602,6 +602,73 @@ for (const [name, payload] of PAYLOADS.filter(([n]) => ['short', 'unicode and bi
     seed(`d3-bad|${name}`);
     useKeys('eph|bad');
     dm.badPqKey.push(await negative(name, { peerPq, myPq }, () => E.encryptDm3({ dmId: DM, authorId: alice.id, myPriv: alice._priv, myPub: alice.publicKey, myPq, peerId: bob.id, peerPub: bob.publicKey, peerPq, payload: { t: 'x' } })));
+    tape();
+  }
+}
+
+// DM photo tags (td1) and DM backgrounds (lkd1): the same DM key (ECDH of the two identity keys), their own HKDF info
+// and additional data. A tag's padded payload is exactly 256 bytes; a background's exactly 512.
+{
+  const TAG = { dmId: DM, messageId: 'm_1', fileIndex: 2, tagId: 't_9', authorId: alice.id };
+  for (const [name, payload] of [['short', { n: 'Bob', fu: '/uploads/abc.jpg' }], ['unicode label', { n: 'Zoë 🔥', fu: '/uploads/x.webp' }], ['longest that fits', { n: 'x'.repeat(255 - JSON.stringify({ n: '', fu: '/u' }).length), fu: '/u' }]]) {
+    seed(`td1|${name}`);
+    const text = await E.encryptDmTag({ myPriv: alice._priv, theirPub: bob.publicKey, ...TAG, payload });
+    const rand = tape();
+    const back = await E.decryptDmTag({ myPriv: bob._priv, theirPub: alice.publicKey, ...TAG, text });
+    if (JSON.stringify(back.payload) !== JSON.stringify(payload)) throw new Error('td1');
+    dm.td1.push({ name, ...TAG, from: 'alice', to: 'bob', payloadJson: JSON.stringify(payload), rand, text });
+  }
+  const LOOK = { dmId: DM, version: 7, authorId: alice.id };
+  for (const [name, payload] of [['preset', { p: 'dusk' }], ['picture', { u: '/uploads/bg.jpg', k: 'A'.repeat(43) + '=', d: 0.4 }]]) {
+    seed(`lkd1|${name}`);
+    const text = await E.encryptDmLook({ myPriv: alice._priv, theirPub: bob.publicKey, ...LOOK, payload });
+    const rand = tape();
+    const back = await E.decryptDmLook({ myPriv: bob._priv, theirPub: alice.publicKey, ...LOOK, text });
+    if (JSON.stringify(back.payload) !== JSON.stringify(payload)) throw new Error('lkd1');
+    dm.lkd1.push({ name, ...LOOK, from: 'alice', to: 'bob', payloadJson: JSON.stringify(payload), rand, text });
+  }
+  const tag = dm.td1[0].text;
+  const look = dm.lkd1[0].text;
+  const tp = tag.split(':');
+  const lp = look.split(':');
+  // A background whose plaintext is not 512 bytes (sealed with the right key here, by Node).
+  const lookKey = (salt) => b64(new Uint8Array(hkdfSync('sha256', dmBits('alice', 'bob'), unb64(salt), `hearth-dm-look-v1|${DM}`, 32)));
+  const shortLookSalt = b64(sha256('short-look-salt'));
+  const shortLook = 'lkd1:' + shortLookSalt + ':' + (await nodeSeal(lookKey(shortLookSalt), b64(sha256('short-look-iv').subarray(0, 12)), new Uint8Array(256).fill(0x20).fill(0x7b, 0, 1).fill(0x7d, 1, 2), `hearth-lkd1|${DM}|7|${alice.id}`));
+  const tagCases = [
+    ['td1 another message', tag, { ...TAG, messageId: 'm_2' }],
+    ['td1 another file', tag, { ...TAG, fileIndex: 3 }],
+    ['td1 another tag id', tag, { ...TAG, tagId: 't_8' }],
+    ['td1 another author', tag, { ...TAG, authorId: bob.id }],
+    ['td1 another DM', tag, { ...TAG, dmId: 'dm_other' }],
+    ['td1 tampered', [tp[0], tp[1], tp[2], flipB64(tp[3], 3)].join(':'), TAG],
+    ['td1 as a d2', 'd2:' + tp.slice(1).join(':'), TAG],
+    ['td1 5 fields', tag + ':x', TAG],
+  ];
+  for (const [name, text, t] of tagCases) {
+    dm.satelliteNegative.push(await negative(name, { kind: 'td1', text, ...t }, () => E.decryptDmTag({ myPriv: bob._priv, theirPub: alice.publicKey, ...t, text })));
+  }
+  const lookCases = [
+    ['lkd1 another version', look, { ...LOOK, version: 8 }],
+    ['lkd1 version 0', look, { ...LOOK, version: 0 }],
+    ['lkd1 another author', look, { ...LOOK, authorId: bob.id }],
+    ['lkd1 another DM', look, { ...LOOK, dmId: 'dm_other' }],
+    ['lkd1 tampered', [lp[0], lp[1], lp[2], flipB64(lp[3], 3)].join(':'), LOOK],
+    ['lkd1 not 512 bytes inside', shortLook, LOOK],
+    ['lkd1 a d2 text', dm.d2[0].text.replace(/^d2/, 'lkd1'), LOOK],
+  ];
+  for (const [name, text, t] of lookCases) {
+    dm.satelliteNegative.push(await negative(name, { kind: 'lkd1', text, ...t }, () => E.decryptDmLook({ myPriv: bob._priv, theirPub: alice.publicKey, ...t, text })));
+  }
+  // Payloads the writers refuse.
+  for (const [name, fn] of [
+    ['td1 payload over 255 bytes', () => E.encryptDmTag({ myPriv: alice._priv, theirPub: bob.publicKey, ...TAG, payload: { n: 'x'.repeat(250), fu: '/u' } })],
+    ['lkd1 payload over 512 bytes', () => E.encryptDmLook({ myPriv: alice._priv, theirPub: bob.publicKey, ...LOOK, payload: { p: 'x'.repeat(510) } })],
+    ['lkd1 version 1000000001', () => E.encryptDmLook({ myPriv: alice._priv, theirPub: bob.publicKey, ...LOOK, version: 1000000001, payload: { p: 'x' } })],
+  ]) {
+    seed(`sat-bad|${name}`);
+    const payloadJson = name.startsWith('td1') ? JSON.stringify({ n: 'x'.repeat(250), fu: '/u' }) : name.includes('version') ? JSON.stringify({ p: 'x' }) : JSON.stringify({ p: 'x'.repeat(510) });
+    dm.satelliteNegative.push(await negative(name, { kind: name.startsWith('td1') ? 'td1-write' : 'lkd1-write', payloadJson, ...(name.startsWith('td1') ? TAG : { ...LOOK, version: name.includes('version') ? 1000000001 : 7 }) }, fn));
     tape();
   }
 }

@@ -103,7 +103,24 @@ fn one_case(i: usize) -> Value {
         payload_json: &p3,
     })
     .unwrap();
+    // A photo tag and a background in the DM.
+    let place = dm::DmTagPlace {
+        dm_id: &dm_id,
+        message_id: "m_1",
+        file_index: i as u32 % 10,
+        tag_id: "t_1",
+        author_id: "u_alice",
+    };
+    let tag_json = json!({ "n": format!("Zoë {i}"), "fu": "/uploads/a.jpg" }).to_string();
+    let tag = dm::encrypt_dm_tag(&a.secret, &bob.made.identity.public_key_b64, &place, &tag_json).unwrap();
+    let look_json = json!({ "p": "dusk", "i": i }).to_string();
+    let version = 1 + i as u32;
+    let look =
+        dm::encrypt_dm_look(&a.secret, &bob.made.identity.public_key_b64, &dm_id, version, "u_alice", &look_json)
+            .unwrap();
     json!({
+        "td1": { "fileIndex": place.file_index, "payloadJson": tag_json, "text": tag },
+        "lkd1": { "version": version, "payloadJson": look_json, "text": look },
         "alice": person_json(&alice),
         "bob": person_json(&bob),
         "legacy": { "encPrivateKey": legacy, "upgraded": upgraded.enc_private_key, "pqSeed": b64(upgraded.pq_seed.as_ref()) },
