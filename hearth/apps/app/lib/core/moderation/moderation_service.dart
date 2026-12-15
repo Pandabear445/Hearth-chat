@@ -144,14 +144,20 @@ class ModerationService implements ModerationActions {
     late StreamController<bool> c;
     void push() => c.add(blocked.value.contains(userId));
     c = StreamController<bool>(
+      // A widget may still subscribe while the session closes (sign-out rebuilds): it gets no updates then.
       onListen: () {
+        if (_disposed) return;
         push();
         blocked.addListener(push);
       },
-      onCancel: () => blocked.removeListener(push),
+      onCancel: () {
+        if (!_disposed) blocked.removeListener(push);
+      },
     );
     return c.stream.distinct();
   }
+
+  bool _disposed = false;
 
   bool blockedNow(String userId) => blocked.value.contains(userId);
 
@@ -277,6 +283,7 @@ class ModerationService implements ModerationActions {
   }
 
   void dispose() {
+    _disposed = true;
     blocked.dispose();
     tosAccepted.dispose();
   }

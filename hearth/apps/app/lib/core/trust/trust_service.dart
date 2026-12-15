@@ -128,11 +128,13 @@ class TrustService extends ChangeNotifier implements TrustPort {
   final Future<void> Function(String userId)? afterTrustChange;
   final int Function() _now;
   Listenable? _changes;
+  bool _disposed = false;
 
   double get _nowD => _now().toDouble();
 
   @override
   void dispose() {
+    _disposed = true;
     _changes?.removeListener(notifyListeners);
     _changes = null;
     super.dispose();
@@ -157,11 +159,15 @@ class TrustService extends ChangeNotifier implements TrustPort {
     }
 
     c = StreamController<T>(
+      // A widget may still subscribe while the session closes (sign-out rebuilds): it gets no updates then.
       onListen: () {
+        if (_disposed) return;
         push();
         addListener(push);
       },
-      onCancel: () => removeListener(push),
+      onCancel: () {
+        if (!_disposed) removeListener(push);
+      },
     );
     return c.stream;
   }

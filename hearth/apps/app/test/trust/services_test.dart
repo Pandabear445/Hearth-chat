@@ -283,6 +283,19 @@ void main() {
       t.dispose();
       await db.close();
     });
+
+    test('a watch started after the session closed is quiet instead of throwing (sign-out rebuilds)', () async {
+      final db = _db();
+      final t = TrustService(engine: FakeKeyEngine(), api: _api({}).api, db: db, myId: 'me');
+      final m = ModerationService(api: _api({}).api, db: db);
+      t.dispose();
+      m.dispose();
+      final a = t.watchUser('u2').listen((_) {});
+      final b = m.isBlocked('u2').listen((_) {});
+      await a.cancel();
+      await b.cancel();
+      await db.close();
+    });
   });
 
   group('ModerationService', () {
