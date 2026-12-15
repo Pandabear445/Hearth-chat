@@ -11,6 +11,11 @@ import 'package:cindrly/core/filter/filter_service.dart';
 import 'package:cindrly/core/keys/key_engine.dart';
 import 'package:cindrly/features/safety/register.dart';
 
+import 'package:cindrly/app/app_services.dart';
+import 'package:cindrly/ui/theme/theme.dart';
+import 'package:cindrly/ui/widgets/toaster.dart';
+import 'package:material_ui/material_ui.dart';
+
 import '../support/harness.dart';
 
 class FakeKeyEngine implements KeyEngine {
@@ -246,3 +251,30 @@ HttpReply Function(Req r) routes(Map<String, Object> m) => (r) {
   if (v is HttpReply) return v;
   return json(200, v);
 };
+
+/// TestFrame with the toaster inside the Navigator (its Dismiss button has a tooltip, which needs an Overlay).
+class TrustFrame extends StatelessWidget {
+  const TrustFrame({super.key, required this.world, required this.child, this.session, this.brightness = Brightness.dark});
+  final TestWorld world;
+  final Widget child;
+  final Session? session;
+  final Brightness brightness;
+
+  @override
+  Widget build(BuildContext context) => AppScope(
+    services: world.services,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(brightness),
+      builder: (context, child) =>
+          Theme(data: buildTheme(brightness, phone: MediaQuery.sizeOf(context).width <= 760), child: child!),
+      home: Toaster(
+        controller: world.services.toaster,
+        child: session == null ? child : SessionScope(session: session!, child: child),
+      ),
+    ),
+  );
+}
+
+/// The toasts shown, as text.
+List<String> toasts(TestWorld w) => [for (final t in w.services.toaster.toasts) t.text];

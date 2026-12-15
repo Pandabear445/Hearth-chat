@@ -399,8 +399,9 @@ void main() {
         }
         if (r.method == 'PUT') {
           final b = r.body as Map;
-          if (b['base'] != updatedAt)
+          if (b['base'] != updatedAt) {
             return json(409, {'error': 'Your word filter was changed on another device.', 'code': 'stale'});
+          }
           saved = b['data'] as String;
           return json(200, {'ok': true, 'updatedAt': ++updatedAt});
         }

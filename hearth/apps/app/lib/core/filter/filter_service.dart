@@ -35,8 +35,9 @@ String filterLabel(FilterVerdict v) =>
 String tryItLine(String? hit, {required bool blur}) {
   final done = blur ? 'Blurred' : 'Hidden';
   if (hit == null) return 'Not filtered: nothing on the list matches.';
-  if (hit == filterTooCostly)
+  if (hit == filterTooCostly) {
     return '$done: it would take too long to check against this list, so it counts as a match.';
+  }
   return '$done: it matches “$hit”.';
 }
 
