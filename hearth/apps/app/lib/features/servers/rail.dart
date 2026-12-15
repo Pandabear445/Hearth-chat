@@ -136,6 +136,24 @@ class ServerInitials extends StatelessWidget {
   }
 }
 
+/// A server's initials on a small rounded square, for lists outside the rail (Home, Settings).
+class ServerBadge extends StatelessWidget {
+  const ServerBadge({super.key, required this.name, this.size = 32});
+  final String name;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: context.tokens.s3, borderRadius: BorderRadius.circular(size * .3)),
+    child: ExcludeSemantics(
+      child: ServerInitials(name: name, size: size),
+    ),
+  );
+}
+
 /// One rail tile: 44 px rounded square (48 on phones), the accent "socket" ring when active, unread dot top-right,
 /// mention badge bottom-right.
 class RailTile extends StatelessWidget {

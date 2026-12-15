@@ -10,6 +10,7 @@ import '../../core/lists/lists_service.dart';
 import '../../core/lists/model.dart';
 import '../../ui/icons/icons.dart';
 import '../../ui/layout/form_factor.dart';
+import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
 import '../dms/dm_list.dart';
 import '../friends/friends_page.dart';
@@ -30,13 +31,14 @@ void registerLists(Session s, {bool watchIdle = true}) {
   s.provide<ListsActions>(lists);
 
   final panes = s.registries.panes;
-  panes.rail((c) => const ServerRail());
+  panes.rail((c) => ServerRail(tile: FormFactor.of(c).isPhone ? Sizes.phoneRailTile : Sizes.railTile));
   panes.sidebar(listsSidebar);
   panes.members(_members);
   panes.main((l) => l is HomeLocation, (c, l) => const HomePage());
   panes.main((l) => l is FriendsLocation, (c, l) => const FriendsPage());
   panes.main((l) => l is InboxLocation, (c, l) => const InboxPage());
   panes.main((l) => l is ServerHomeLocation, (c, l) => ServerHomePage(serverId: (l as ServerHomeLocation).serverId));
+  panes.phoneTab(PhoneTab.home, (c) => const _PhoneHome());
   panes.phoneTab(PhoneTab.messages, (c) => const DmList(title: 'Messages'));
   panes.phoneTab(PhoneTab.inbox, (c) => const InboxPage());
   panes.userPanel((c) => const ListsUserPanel());
@@ -121,4 +123,37 @@ class _DmProfile extends StatelessWidget {
       return ProfileCard(key: ValueKey('dm-profile-$userId'), userId: userId);
     },
   );
+}
+
+/// The phone's Home tab: the rail beside the lists (as SHELL's default), or the Friends page when it is open (the
+/// phone shell only pushes conversations, so Friends lives in its tab).
+class _PhoneHome extends StatelessWidget {
+  const _PhoneHome();
+
+  @override
+  Widget build(BuildContext context) {
+    final session = SessionScope.of(context);
+    final t = context.tokens;
+    return ValueListenableBuilder<NavLocation>(
+      valueListenable: session.nav.location,
+      builder: (context, l, _) {
+        if (l is FriendsLocation) return ColoredBox(color: t.s1, child: const FriendsPage());
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: Sizes.railW,
+              child: ColoredBox(
+                color: t.bg,
+                child: const ServerRail(tile: Sizes.phoneRailTile),
+              ),
+            ),
+            Expanded(
+              child: ColoredBox(color: t.s1, child: listsSidebar(context, l)),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

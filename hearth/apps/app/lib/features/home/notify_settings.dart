@@ -9,7 +9,7 @@ import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
 import '../channels/server_menu.dart';
-import '../servers/rail.dart' show ServerInitials;
+import '../servers/rail.dart' show ServerBadge;
 import '../settings/settings_view.dart';
 import 'lists_ui.dart';
 
@@ -52,7 +52,7 @@ class NotifySettings extends StatelessWidget {
                     ListTile(
                       key: Key('notify-server-${r.id}'),
                       minTileHeight: 48,
-                      leading: SizedBox.square(dimension: 32, child: ServerInitials(name: r.name, size: 32)),
+                      leading: ServerBadge(name: r.name),
                       title: Text(r.name, style: s.rowLabel, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
                         levelLabel(choiceOf(prefs[NotifyTarget.server(r.id)]), server: true),

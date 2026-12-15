@@ -241,7 +241,7 @@ class _ServerChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ServerInitials(name: server.name, size: 32),
+              ServerBadge(name: server.name),
               const SizedBox(width: 8),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 160),
