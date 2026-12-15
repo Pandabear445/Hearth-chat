@@ -2,7 +2,7 @@
 # client (hearth/public/js/e2ee.js). No network, no files, no async runtime: the Dart app does all I/O.
 [workspace]
 resolver = "3"
-members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-vec"]
+members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-keys", "crates/cindrly-vec"]
 
 [workspace.package]
 version = "0.1.0"
@@ -29,6 +29,7 @@ rand_core = { version = "0.6", features = ["getrandom"] }
 serde_json = "1.0.157"
 flutter_rust_bridge = "=2.13.0"
 cindrly-crypto = { path = "crates/cindrly-crypto" }
+cindrly-keys = { path = "crates/cindrly-keys" }
 # ML-KEM-768: libcrux (formally verified) is the only implementation the core runs (cindrly_crypto::mlkem, used by d3
 # DMs and w2 group-key wraps); RustCrypto ml-kem above is a dev-dependency, the cross-check in tests and cindrly-vec.
 libcrux-ml-kem = { version = "0.0.13", default-features = false, features = ["mlkem768"] }

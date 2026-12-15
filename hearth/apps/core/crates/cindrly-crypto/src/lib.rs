@@ -19,7 +19,6 @@ pub mod push;
 pub mod recovery;
 pub mod safety;
 pub mod sign;
-pub mod trust;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 

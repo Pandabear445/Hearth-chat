@@ -282,6 +282,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cindrly-keys"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "cindrly-crypto",
+ "p256",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "cindrly-vec"
 version = "0.1.0"
 dependencies = [

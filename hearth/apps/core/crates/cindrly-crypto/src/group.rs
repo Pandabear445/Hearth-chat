@@ -264,7 +264,7 @@ pub struct Wrap<'a> {
     /// The recipient's identity key (base64 SPKI).
     pub recipient_pub: &'a str,
     /// The recipient's verified ML-KEM key: with it the wrap is w2, without it w1. Whether a w1 is allowed at all
-    /// (the post-quantum pin rules) is decided before this: trust::recipient_pq.
+    /// (the post-quantum pin rules) is decided before this: cindrly_keys::pins::recipient_pq.
     pub recipient_pq: Option<&'a PqPublicKey>,
     pub wrapper_id: &'a str,
     pub sign_key: &'a SigningKey,

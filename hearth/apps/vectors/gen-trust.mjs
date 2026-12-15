@@ -4,7 +4,7 @@
 //   node gen-trust.mjs           writes out/trust.json (commit it)
 //   node gen-trust.mjs --check   CI: today's e2ee.js and secure.js give the same answers, step by step
 // One device's store (localStorage) goes through a story, step by step, with the clock (Date.now) set at each step;
-// every step records its answer and the whole store after it. The Rust tests replay the story on trust::PinStore.
+// every step records its answer and the whole store after it. The Rust tests replay the story on cindrly_keys::pins::PinStore.
 import fs from 'node:fs';
 import { webcrypto, createHash, createECDH } from 'node:crypto';
 
@@ -173,7 +173,7 @@ const norm = (x) => JSON.stringify(x, (k, v) => (k === 'pqSig' ? undefined : v))
 if (norm(saved.steps) !== norm(out.steps)) {
   const i = saved.steps.findIndex((s, j) => norm(s) !== norm(out.steps[j]));
   console.log(`FAIL  trust rules changed at step ${i}: ${saved.steps[i] && saved.steps[i].name}`);
-  console.log('::error title=Protocol changed::e2ee.js or secure.js changed a trust rule. Update hearth/apps/core (trust.rs) in the same PR, then run `node gen-trust.mjs`.');
+  console.log('::error title=Protocol changed::e2ee.js or secure.js changed a trust rule. Update hearth/apps/core (cindrly-keys pins.rs) in the same PR, then run `node gen-trust.mjs`.');
   process.exit(1);
 }
 console.log('PASS  trust vectors match e2ee.js and secure.js');
