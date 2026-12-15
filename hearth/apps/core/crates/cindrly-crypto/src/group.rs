@@ -24,8 +24,6 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
 };
 use hkdf::Hkdf;
-use kem::{Decapsulate, Encapsulate};
-use ml_kem::{EncodedSizeUser, KemCore, MlKem768, B32};
 use p256::{
     ecdsa::{signature::RandomizedSigner, signature::Verifier, Signature, SigningKey, VerifyingKey},
     elliptic_curve::{sec1::ToEncodedPoint, subtle::ConstantTimeEq},
@@ -161,108 +159,22 @@ pub fn verify_any(sign_pubs: &[&str], text: &str, sig_b64: &str) -> Option<usize
 
 // ---------------------------------------------------------------- ML-KEM-768
 
-pub const PQ_SEED_BYTES: usize = 64;
-pub const PQ_PUBLIC_BYTES: usize = 1184;
-pub const PQ_CT_BYTES: usize = 1088;
+// One ML-KEM implementation for every format: crate::mlkem (libcrux), the one the KATs, the reverse harness and the
+// fuzz targets check. These names are kept for the group-key API.
+pub use crate::mlkem::{PqKeyPair, PqPublicKey};
 
-type Dk = <MlKem768 as KemCore>::DecapsulationKey;
-type Ek = <MlKem768 as KemCore>::EncapsulationKey;
+pub const PQ_SEED_BYTES: usize = crate::mlkem::SEED_BYTES;
+pub const PQ_PUBLIC_BYTES: usize = crate::mlkem::PUBLIC_BYTES;
+pub const PQ_CT_BYTES: usize = crate::mlkem::CIPHERTEXT_BYTES;
 
-/// e2ee.js pqModulusOk(): the FIPS 203 section 7.2 encapsulation-key check, every 12-bit number below q = 3329.
+/// e2ee.js pqModulusOk() (mlkem::modulus_ok).
 pub fn pq_modulus_ok(bytes: &[u8]) -> bool {
-    bytes.len() == PQ_PUBLIC_BYTES
-        && bytes[..1152].chunks_exact(3).all(|c| {
-            let a = c[0] as u16 | ((c[1] as u16 & 0x0f) << 8);
-            let b = (c[1] as u16 >> 4) | ((c[2] as u16) << 4);
-            a < 3329 && b < 3329
-        })
-}
-
-/// A published ML-KEM-768 public key that passed e2ee.js's checks (pqPublicBytes): 1580 base64 characters, 1184
-/// bytes, and the modulus check.
-#[derive(Clone, PartialEq, Eq)]
-pub struct PqPublicKey(Box<[u8; PQ_PUBLIC_BYTES]>);
-
-impl std::fmt::Debug for PqPublicKey {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "PqPublicKey({})", pq_fingerprint(self))
-    }
-}
-
-impl PqPublicKey {
-    pub fn from_b64(s: &str) -> Result<Self, Error> {
-        if s.len() != 1580 {
-            return Err(Error::Invalid("post-quantum key length"));
-        }
-        Self::from_bytes(&unb64(s)?)
-    }
-    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
-        if !pq_modulus_ok(bytes) {
-            return Err(Error::Invalid("post-quantum key"));
-        }
-        let mut out = Box::new([0u8; PQ_PUBLIC_BYTES]);
-        out.copy_from_slice(bytes);
-        Ok(Self(out))
-    }
-    pub fn as_bytes(&self) -> &[u8] {
-        &self.0[..]
-    }
-    pub fn to_b64(&self) -> String {
-        b64(self.as_bytes())
-    }
-    fn ek(&self) -> Ek {
-        let enc = ml_kem::Encoded::<Ek>::try_from(&self.0[..]).expect("1184 bytes");
-        Ek::from_bytes(&enc)
-    }
-    /// ML-KEM-768 encapsulation with fresh randomness: (ciphertext, shared secret).
-    pub(crate) fn encapsulate(&self) -> (Vec<u8>, Zeroizing<[u8; 32]>) {
-        let (ct, ss) = self.ek().encapsulate(&mut OsRng).expect("ML-KEM encapsulation cannot fail");
-        let mut out = Zeroizing::new([0u8; 32]);
-        out.copy_from_slice(&ss);
-        (ct.to_vec(), out)
-    }
-    /// Encapsulation with a given 32-byte m (noble's encapsulate(pk, m)): only for known-answer tests.
-    #[cfg(test)]
-    pub(crate) fn encapsulate_with(&self, m: &[u8; 32]) -> (Vec<u8>, Zeroizing<[u8; 32]>) {
-        use ml_kem::EncapsulateDeterministic;
-        let (ct, ss) = self.ek().encapsulate_deterministic(&B32::from(*m)).expect("cannot fail");
-        let mut out = Zeroizing::new([0u8; 32]);
-        out.copy_from_slice(&ss);
-        (ct.to_vec(), out)
-    }
+    crate::mlkem::modulus_ok(bytes)
 }
 
 /// e2ee.js pqFingerprint(): base64 of the first 16 bytes of SHA-256 of the key (what the server lists as user.pq).
 pub fn pq_fingerprint(pk: &PqPublicKey) -> String {
-    b64(&sha256(pk.as_bytes())[..16])
-}
-
-/// The account's ML-KEM-768 key pair, made from the 64-byte seed in the identity envelope (d = seed[0..32],
-/// z = seed[32..64], as noble's ml_kem768.keygen(seed)). The decapsulation key is wiped on drop.
-pub struct PqKeyPair {
-    dk: Dk,
-    public: PqPublicKey,
-}
-
-impl PqKeyPair {
-    pub fn from_seed(seed: &[u8; PQ_SEED_BYTES]) -> Self {
-        let d = B32::try_from(&seed[..32]).expect("32 bytes");
-        let z = B32::try_from(&seed[32..]).expect("32 bytes");
-        let (dk, ek) = MlKem768::generate_deterministic(&d, &z);
-        let public = PqPublicKey::from_bytes(&ek.as_bytes()).expect("a generated key passes the modulus check");
-        Self { dk, public }
-    }
-    pub fn public(&self) -> &PqPublicKey {
-        &self.public
-    }
-    /// Decapsulation (implicit rejection, as FIPS 203 and noble: a wrong ciphertext gives an unrelated secret).
-    pub(crate) fn decapsulate(&self, ct: &[u8]) -> Result<Zeroizing<[u8; 32]>, Error> {
-        let ct = ml_kem::Ciphertext::<MlKem768>::try_from(ct).map_err(|_| Error::Format("ML-KEM ciphertext"))?;
-        let ss = self.dk.decapsulate(&ct).map_err(|_| Error::Auth)?;
-        let mut out = Zeroizing::new([0u8; 32]);
-        out.copy_from_slice(&ss);
-        Ok(out)
-    }
+    pk.fingerprint()
 }
 
 /// e2ee.js framed(): each part as a 4-byte big-endian length, then the bytes.
@@ -364,7 +276,7 @@ pub fn wrap_group_key(w: &Wrap) -> Result<String, Error> {
     match w.recipient_pq {
         Some(pq) => {
             let (kem_ct, ss) = pq.encapsulate();
-            wrap_w2(w, pq, &eph, &kem_ct, &ss, &random::<12>())
+            wrap_w2(w, pq, &eph, &kem_ct[..], &ss, &random::<12>())
         }
         None => wrap_w1(w, &eph, &random::<12>()),
     }
@@ -433,7 +345,7 @@ impl std::fmt::Debug for Unwrapped {
 }
 
 fn is_b64_of(x: &str, bytes: usize) -> Option<Vec<u8>> {
-    if x.len() != 4 * bytes.div_ceil(3) {
+    if x.len() != 4 * bytes.div_ceil(3) || !crate::is_b64_text(x) {
         return None;
     }
     unb64(x).ok().filter(|b| b.len() == bytes)
@@ -481,7 +393,7 @@ pub fn unwrap_group_key(
                 &ctx,
                 ss.as_ref(),
                 &[dh.as_ref()],
-                &[&unb64(eph_pub)?, &kct, &unb64(me.public_key_b64)?, pq.public().as_bytes()],
+                &[&unb64(eph_pub)?, &kct, &unb64(me.public_key_b64)?, &pq.public_key().as_bytes()[..]],
             );
             let raw = gcm_open(&key, &unb64(iv)?, &unb64(ct)?, &ctx)?;
             Ok(Unwrapped { raw: to_key(&raw)?, format: WrapFormat::W2, signed_by })
@@ -545,7 +457,7 @@ pub(crate) mod tests {
         };
         assert_eq!(p.public_key, s(v, "publicKey"), "identity SPKI as WebCrypto exports it");
         assert_eq!(p.sign_public_key, s(v, "signPublicKey"), "signing SPKI as WebCrypto exports it");
-        assert_eq!(p.pq.public().to_b64(), s(v, "pqPublicKey"), "ML-KEM key from the seed, as noble makes it");
+        assert_eq!(p.pq.public_key().to_b64(), s(v, "pqPublicKey"), "ML-KEM key from the seed, as noble makes it");
         p
     }
 
@@ -605,7 +517,7 @@ pub(crate) mod tests {
             let raw: [u8; 32] = unb64(s(c, "raw")).unwrap().try_into().unwrap();
             let eph = SecretKey::from_pkcs8_der(&unb64(s(c, "ephPkcs8")).unwrap()).unwrap();
             let iv: [u8; 12] = unb64(s(c, "iv")).unwrap().try_into().unwrap();
-            let pq = to.pq.public().clone();
+            let pq = to.pq.public_key().clone();
             let w = Wrap {
                 raw: &raw,
                 server_id: s(c, "serverId"),
@@ -619,8 +531,8 @@ pub(crate) mod tests {
             let ours = match w.recipient_pq {
                 Some(pq) => {
                     let m: [u8; 32] = unb64(s(c, "m")).unwrap().try_into().unwrap();
-                    let (kct, ss) = pq.encapsulate_with(&m);
-                    wrap_w2(&w, pq, &eph, &kct, &ss, &iv).unwrap()
+                    let (kct, ss) = pq.encapsulate_with_m(m);
+                    wrap_w2(&w, pq, &eph, &kct[..], &ss, &iv).unwrap()
                 }
                 None => wrap_w1(&w, &eph, &iv).unwrap(),
             };
@@ -735,8 +647,14 @@ pub(crate) mod tests {
                     continue;
                 }
                 let r = unwrap_group_key(&m, s(c, "serverId"), epoch, &to.me(), &by.id, &[&by.sign_public_key]);
-                // Only a change the format cannot see (none here: every byte is signed) could still open.
-                assert!(r.is_err(), "{m}");
+                // Every byte is signed except the signature itself, whose spelling atob forgives (padding left out,
+                // dropped bits): only a respelling of the same signature may still open, as it does in e2ee.js.
+                if r.is_ok() {
+                    let (orig, got) = (s(c, "wrapped"), m.as_str());
+                    let (ob, os) = orig.rsplit_once(':').unwrap();
+                    let (mb, ms) = got.rsplit_once(':').unwrap();
+                    assert!(ob == mb && unb64(os).unwrap() == unb64(ms).unwrap(), "{m}");
+                }
             }
         }
     }

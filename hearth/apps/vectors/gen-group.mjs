@@ -118,6 +118,9 @@ function der(sigB64) {
   const body = Buffer.concat([int(b.subarray(0, 32)), int(b.subarray(32))]);
   return Buffer.concat([Buffer.of(0x30, body.length), body]).toString('base64');
 }
+// The same bytes in another spelling atob reads: the last character changed only in the bits atob drops.
+const B64ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const respell = (b64) => { const body = b64.replace(/=+$/, ''); const i = body.length - 1; return body.slice(0, i) + B64ABC[B64ABC.indexOf(body[i]) ^ 1] + b64.slice(body.length); };
 const flip = (b64, at = 5) => { const b = Buffer.from(b64, 'base64'); b[at % b.length] ^= 1; return b.toString('base64'); };
 
 // ---------------------------------------------------------------- the cases
@@ -234,6 +237,10 @@ async function build() {
     neg('w2 signed by the second of two listed keys', w2, { signPubs: [P.carol.out.signPublicKey, P.alice.out.signPublicKey] }, 'opens'),
     neg('w1 sealing a 31-byte key (e2ee.js takes it; Rust wants 32)', w1, { wrapped: await shortSealed(w1, 31) }, 'strict'),
     neg('w1 with a part after the signature (e2ee.js ignores it)', w1, { wrapped: w1.wrapped + ':extra' }, 'strict'),
+    // The signature is not part of the signed text: a server could respell it, and atob reads it the same.
+    neg('w2 signature respelled (bits atob drops)', w2, { wrapped: `w2:${body2.join(':')}:${respell(sig2)}` }, 'opens'),
+    neg('w2 signature without its padding', w2, { wrapped: `w2:${body2.join(':')}:${sig2.replace(/=+$/, '')}` }, 'opens'),
+    neg('w1 signature respelled (bits atob drops)', w1, { wrapped: `w1:${body1.join(':')}:${respell(w1.wrapped.split(':')[4])}` }, 'opens'),
   ];
 
   // padding steps
@@ -266,13 +273,16 @@ async function build() {
   const cneg = (name, over) => ({ name, raw: c.raw, channelId: c.channelId, authorId: 'alice', text: c.text, ...over });
   const bobSig = await E.sign(P.bob.signKey, `hearth-c2|${c.channelId}|${ep}|alice|${ep}:${salt}:${iv}:${ct}`);
   // A message whose plaintext is not JSON, sealed properly with the c2 key (e2ee.js's JSON.parse throws).
-  const notJson = async () => {
-    const aad = `hearth-c2|${c.channelId}|${ep}|alice`;
-    const hk = await subtle.importKey('raw', Buffer.from(c.raw, 'base64'), 'HKDF', false, ['deriveKey']);
-    const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: Buffer.from(salt, 'base64'), info: Buffer.from(`hearth-msg-v2|${c.channelId}`) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    const body = `${ep}:${salt}:${iv}:${E.b64(new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: Buffer.from(iv, 'base64'), additionalData: Buffer.from(aad) }, key, Buffer.from('{"t":"no end'))))}`;
+  // A c2 sealed and signed the way e2ee.js does, around plaintext bytes chosen here (e2ee.js itself only seals JSON
+  // it wrote: these are what another client, or a future one, could send).
+  const sealC2 = async (rawB64, channelId, epoch, saltB64, ivB64, plain) => {
+    const aad = `hearth-c2|${channelId}|${epoch}|alice`;
+    const hk = await subtle.importKey('raw', Buffer.from(rawB64, 'base64'), 'HKDF', false, ['deriveKey']);
+    const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: Buffer.from(saltB64, 'base64'), info: Buffer.from(`hearth-msg-v2|${channelId}`) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+    const body = `${epoch}:${saltB64}:${ivB64}:${E.b64(new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv: Buffer.from(ivB64, 'base64'), additionalData: Buffer.from(aad) }, key, plain)))}`;
     return `c2:${body}:${await E.sign(P.alice.signKey, `${aad}|${body}`)}`;
   };
+  const notJson = () => sealC2(c.raw, c.channelId, ep, salt, iv, Buffer.from('{"t":"no end'));
   out.c2Negatives = [
     cneg('ciphertext flipped', { text: ['c2', ep, salt, iv, flip(ct, 3), sig].join(':') }),
     cneg('tag flipped', { text: ['c2', ep, salt, iv, flip(ct, Buffer.from(ct, 'base64').length - 1), sig].join(':') }),
@@ -291,7 +301,88 @@ async function build() {
     cneg('no signature (e2ee.js shows it unverified; Rust refuses it)', { text: ['c2', ep, salt, iv, ct].join(':'), rust: 'error' }),
     cneg('a part after the signature (e2ee.js ignores it)', { text: c.text + ':x' }),
     cneg('epoch written as 03', { text: ['c2', '0' + ep, salt, iv, ct, sig].join(':') }),
+    // Spellings atob forgives. The signature is not signed, so a respelled one still verifies; any other part is
+    // signed as text, so the message opens but is unverified.
+    cneg('signature respelled (bits atob drops)', { text: ['c2', ep, salt, iv, ct, respell(sig)].join(':'), rust: 'opens' }),
+    cneg('signature without its padding', { text: ['c2', ep, salt, iv, ct, sig.replace(/=+$/, '')].join(':'), rust: 'opens' }),
+    cneg('ciphertext respelled (bits atob drops)', { text: ['c2', ep, salt, iv, respell(ct), sig].join(':') }),
+    cneg('salt without its padding', { text: ['c2', ep, salt.replace(/=+$/, ''), iv, ct, sig].join(':') }),
   ];
+
+  // c2 payloads JSON.parse reads and serde_json would not: a cut emoji (app.js slices file names and alt text in UTF-16
+  // units, and JSON.stringify writes the lone half as \ud83d), a number beyond a double (Infinity), nesting deeper
+  // than 128, and a leading byte-order mark (TextDecoder drops it).
+  out.c2Odd = [];
+  const cut = (s, n) => s.slice(0, n);
+  const deep = (n) => { let x = 'end'; for (let i = 0; i < n; i++) x = i % 2 ? { d: x } : [x]; return x; };
+  const odd = [
+    ['cut emoji in a file name and its alt text', { t: '', f: [{ name: cut('n'.repeat(254) + '🔥.jpg', 255), alt: cut('a'.repeat(199) + '🔥', 200), k: 'AAAA' }], ts: 1765700000000 }],
+    ['cut emoji in the text', { t: cut('🔥'.repeat(3), 5), ts: 1765700000000 }],
+    ['nested 200 deep', { t: 'x', p: deep(200) }],
+    ['a number beyond a double', Buffer.from('{"t":"x","n":1e400,"m":-1e400,"s":1e-400}')],
+    ['a leading byte-order mark', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"t":"bom"}' + ' '.repeat(200))])],
+  ];
+  for (const [i, [name, payload]] of odd.entries()) {
+    const raw = E.b64(det(`c2 odd raw|${i}`, 32));
+    const s2 = det(`c2 odd salt|${i}`, 32);
+    const i2 = det(`c2 odd iv|${i}`, 12);
+    const text = Buffer.isBuffer(payload)
+      ? await sealC2(raw, 'c_1', 5, E.b64(s2), E.b64(i2), payload)
+      : await scripted([s2, i2], [], () => E.encryptGroup({ raw: new Uint8Array(Buffer.from(raw, 'base64')), serverId: 's_1', channelId: 'c_1', epoch: 5, authorId: 'alice', signKey: P.alice.signKey, payload }));
+    out.c2Odd.push({ name, channelId: 'c_1', epoch: 5, raw, text });
+  }
+
+  // tc1: channel and group-chat photo tags (salt and IV scripted).
+  out.tc1 = [];
+  const tagPlaces = [
+    { channelId: 'c_1', messageId: 'm_1', fileIndex: 0, tagId: 't_1', authorId: 'alice' },
+    { channelId: 'chän|nel', messageId: 'm_ü', fileIndex: 7, tagId: 't|2', authorId: 'alice' },
+  ];
+  const tagPayloads = [{ n: 'Grandma', fu: '/u/abc.jpg' }, { n: 'héllo 🔥 ' + 'x'.repeat(150), fu: '/u/' + 'z'.repeat(20) }];
+  for (const [i, place] of tagPlaces.entries()) {
+    const raw = det(`tc1 raw|${i}`, 32);
+    const s2 = det(`tc1 salt|${i}`, 32);
+    const i2 = det(`tc1 iv|${i}`, 12);
+    const epoch = [1, 999999999][i];
+    const payload = tagPayloads[i];
+    const text = await scripted([s2, i2], [], () => E.encryptGroupTag({ raw, serverId: 's_1', epoch, ...place, signKey: P.alice.signKey, payload }));
+    out.tc1.push({ name: `tag ${i}`, ...place, epoch, raw: E.b64(raw), salt: E.b64(s2), iv: E.b64(i2), payloadJson: JSON.stringify(payload), payload, text });
+  }
+  const t0 = out.tc1[0];
+  const [, tep, tsalt, tiv, tct, tsig] = t0.text.split(':');
+  const tneg = (name, over) => ({ name, raw: t0.raw, channelId: t0.channelId, messageId: t0.messageId, fileIndex: t0.fileIndex, tagId: t0.tagId, authorId: 'alice', text: t0.text, ...over });
+  out.tc1Negatives = [
+    tneg('another message', { messageId: 'm_2' }),
+    tneg('another file', { fileIndex: 1 }),
+    tneg('another tag id', { tagId: 't_2' }),
+    tneg('another author', { authorId: 'bob' }),
+    tneg('another channel', { channelId: 'c_2' }),
+    tneg('another epoch\'s key', { raw: out.tc1[1].raw }),
+    tneg('epoch field changed', { text: ['tc1', '2', tsalt, tiv, tct, tsig].join(':') }),
+    tneg('epoch 0', { text: ['tc1', '0', tsalt, tiv, tct, tsig].join(':') }),
+    tneg('epoch written as 01', { text: ['tc1', '01', tsalt, tiv, tct, tsig].join(':') }),
+    tneg('epoch of 10 digits', { text: ['tc1', '1000000000', tsalt, tiv, tct, tsig].join(':') }),
+    tneg('a c2 message is not a tag', { text: 'c2' + t0.text.slice(3) }),
+    tneg('ciphertext flipped', { text: ['tc1', tep, tsalt, tiv, flip(tct, 3), tsig].join(':') }),
+    tneg('a part after the signature', { text: t0.text + ':x' }),
+    tneg('no signature', { text: ['tc1', tep, tsalt, tiv, tct].join(':') }),
+    tneg('signature flipped', { text: ['tc1', tep, tsalt, tiv, tct, flip(tsig)].join(':') }),
+    tneg('signature respelled (bits atob drops)', { text: ['tc1', tep, tsalt, tiv, tct, respell(tsig)].join(':') }),
+  ];
+
+  // Voice handshakes: the text secure.js signs (sdpText, read out of secure.js itself) and checks with the pinned key.
+  const secure = fs.readFileSync(new URL('../../public/js/secure.js', import.meta.url), 'utf8');
+  const sdpLine = secure.match(/const sdpText = (\(channelId, from, to, desc\) => `[^`]*`);/);
+  if (!sdpLine) throw new Error('secure.js sdpText not found');
+  const sdpText = (0, eval)(sdpLine[1]);
+  out.voiceSdp = [];
+  for (const [channelId, from, to, type, sdp] of [
+    ['vc_1', 'alice', 'bob', 'offer', 'v=0\r\no=- 1 2 IN IP4 127.0.0.1\r\ns=-\r\n'],
+    ['dm:dm_1', 'alice', 'carol', 'answer', 'v=0\r\na=fingerprint:sha-256 AB:CD|x\r\n'],
+  ]) {
+    const text = sdpText(channelId, from, to, { type, sdp });
+    out.voiceSdp.push({ channelId, from, to, type, sdp, text, sig: await E.sign(P.alice.signKey, text) });
+  }
   return out;
 }
 
@@ -302,7 +393,7 @@ async function evaluate(v) {
     people[k] = { ...p, priv: await subtle.importKey('pkcs8', Buffer.from(p.pkcs8, 'base64'), ECDH, false, ['deriveBits']), pq: E.pqKeyPair(new Uint8Array(Buffer.from(p.pqSeed, 'base64'))) };
     if (people[k].pq.publicKey !== p.pqPublicKey) throw new Error('ML-KEM key from seed changed');
   }
-  const res = { keyCheck: [], canonicalKey: [], pqKeys: [], wraps: [], wrapChecks: [], padding: [], c2: [], c2Negatives: [] };
+  const res = { keyCheck: [], canonicalKey: [], pqKeys: [], wraps: [], wrapChecks: [], padding: [], c2: [], c2Negatives: [], c2Odd: [], tc1: [], tc1Negatives: [], voiceSdp: [] };
   for (const c of v.keyCheck) res.keyCheck.push(await E.keyCheck(new Uint8Array(Buffer.from(c.raw, 'base64')), c.serverId, c.epoch));
   for (const c of v.canonicalKey) res.canonicalKey.push(E.canonicalKey(c.key));
   for (const c of v.pqKeys) res.pqKeys.push([E.isPqPublicKey(c.key), await E.pqFingerprint(c.key)]);
@@ -323,6 +414,20 @@ async function evaluate(v) {
   for (const c of v.c2Negatives) {
     try { const r = await open(c); res.c2Negatives.push(r.verified ? 'opens' : 'unverified'); } catch { res.c2Negatives.push('error'); }
   }
+  // What the page holds after JSON.parse, written as JSON.stringify would write it once made well formed (a lone
+  // surrogate as U+FFFD; Infinity is written as null anyway).
+  const wellFormed = (x) => JSON.stringify(x, function (k, y) {
+    if (typeof y === 'string') return y.toWellFormed();
+    if (y && typeof y === 'object' && !Array.isArray(y)) return Object.fromEntries(Object.entries(y).map(([a, b]) => [a.toWellFormed(), b]));
+    return y;
+  });
+  for (const c of v.c2Odd) { const r = await open(c); res.c2Odd.push({ verified: r.verified, expect: wellFormed(r.payload) }); }
+  const openTag = (c) => E.decryptGroupTag({ raw: new Uint8Array(Buffer.from(c.raw, 'base64')), serverId: 's_1', channelId: c.channelId, messageId: c.messageId, fileIndex: c.fileIndex, tagId: c.tagId, authorId: c.authorId, authorSignPub: [v.people.alice.signPublicKey], text: c.text });
+  for (const c of v.tc1) { const r = await openTag(c); res.tc1.push({ payload: r.payload, verified: r.verified, epoch: E.tagEpoch(c.text) }); }
+  for (const c of v.tc1Negatives) {
+    try { const r = await openTag(c); res.tc1Negatives.push(r.verified ? 'opens' : 'unverified'); } catch { res.tc1Negatives.push('error'); }
+  }
+  for (const c of v.voiceSdp) res.voiceSdp.push(await E.verify(v.people.alice.signPublicKey, c.text, c.sig));
   return res;
 }
 
@@ -341,22 +446,29 @@ function record(v, r) {
   });
   v.c2Negatives.forEach((c, i) => {
     const js = r.c2Negatives[i];
-    // Rust refuses all but 'unverified'; where e2ee.js opens one, the vector says Rust is stricter on purpose.
-    c.js = js === 'opens' ? 'strict' : js;
+    // Where e2ee.js opens one, Rust must too if the case says rust: 'opens'; otherwise Rust is stricter on purpose.
+    c.js = js === 'opens' && c.rust !== 'opens' ? 'strict' : js;
   });
+  v.c2Odd.forEach((c, i) => {
+    if (!r.c2Odd[i].verified) throw new Error(`c2 "${c.name}" does not open in e2ee.js`);
+    c.expect = r.c2Odd[i].expect;
+  });
+  v.tc1.forEach((c, i) => { if (!r.tc1[i].verified || r.tc1[i].epoch !== c.epoch || JSON.stringify(r.tc1[i].payload) !== JSON.stringify(c.payload)) throw new Error('tc1 does not open'); });
+  v.tc1Negatives.forEach((c, i) => { c.js = r.tc1Negatives[i]; });
+  v.voiceSdp.forEach((c, i) => { if (r.voiceSdp[i] !== true) throw new Error('voice signature'); });
   return v;
 }
 
 // Signatures (64 bytes: 88 characters; DER: 96) are left out of the comparison: WebCrypto's ECDSA is randomised.
-const noSigs = (x) => x.split(':').map((p) => (p.length === 88 || p.length === 96 ? '<sig>' : p)).join(':');
-const normal = (v) => JSON.stringify(v, (k, x) => (typeof x === 'string' && /^(w[123]|c[12]):/.test(x) ? noSigs(x) : k === 'jsError' || k === 'e2eeSha256' ? undefined : x));
+const noSigs = (x) => x.split(':').map((p, i) => (i > 0 && p.length >= 84 && p.length <= 96 && !/[|]/.test(p) ? '<sig>' : p)).join(':');
+const normal = (v) => JSON.stringify(v, (k, x) => (typeof x === 'string' && /^(w[123]|c[12]|tc1):/.test(x) ? noSigs(x) : k === 'jsError' || k === 'e2eeSha256' || k === 'sig' ? undefined : x));
 
 if (!check) {
   const v = await build();
   record(v, await evaluate(v));
   fs.mkdirSync(new URL('./out/', import.meta.url), { recursive: true });
   fs.writeFileSync(OUT, JSON.stringify(v, null, 1) + '\n');
-  console.log('wrote', OUT.pathname, `(${v.wraps.length} wraps, ${v.wrapChecks.length} wrap checks, ${v.c2.length} c2, ${v.c2Negatives.length} c2 negatives)`);
+  console.log('wrote', OUT.pathname, `(${v.wraps.length} wraps, ${v.wrapChecks.length} wrap checks, ${v.c2.length} c2, ${v.c2Negatives.length} c2 negatives, ${v.c2Odd.length} odd c2, ${v.tc1.length} tc1, ${v.tc1Negatives.length} tc1 negatives, ${v.voiceSdp.length} voice)`);
   process.exit(0);
 }
 

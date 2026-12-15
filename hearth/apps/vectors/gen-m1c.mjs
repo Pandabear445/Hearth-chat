@@ -19,6 +19,7 @@ import { createECDH, createHash, webcrypto } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { E, HEARTH, e2eeSha256 } from './shim.mjs';
+import { serverPushBody, serverApnsBody, sourceSha256 } from './lib/snippets.mjs';
 
 const require = createRequire(HEARTH + 'package.json');
 const webpush = require('web-push');
@@ -355,7 +356,37 @@ async function blobsVectors() {
     if (Number.isFinite(x)) numbers.push({ bits: b.subarray(0, 8).toString('hex'), x: le(x), js: String(x) });
   }
   for (const x of [2208545687094781.2, 5e-324, 1.7976931348623157e308, 0.1 + 0.2, 1e21, 1e-7, 123e-20, -0]) numbers.push({ x: le(x), js: String(x) });
-  return { e2eeSha256: e2eeSha256(), keys: keysOut, padded, numbers, vault, vaultBodies, dmLook, groupLook, cleanLook, reject };
+
+  // Vault items JSON.parse reads and a strict JSON reader would not: a cut emoji (saved and scheduled messages keep
+  // what app.js sliced in UTF-16 units), nesting deeper than 128, a number beyond a double and a leading byte-order
+  // mark (the last two sealed here with the vault key around chosen bytes). `expect` is what the page holds, written
+  // as JSON.stringify would once made well formed.
+  reseed('vault-odd');
+  const wellFormed = (x) => JSON.stringify(x, (k, y) => (typeof y === 'string' ? y.toWellFormed() : y));
+  const vbits = await subtle.deriveBits({ name: 'ECDH', public: await subtle.importKey('spki', Buffer.from(K.alice.spki, 'base64'), ECDH, false, []) }, K.alice.priv, 256);
+  const vraw = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: AAD('hearth-vault-salt'), info: AAD('hearth-vault-v1') }, await subtle.importKey('raw', vbits, 'HKDF', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const sealRaw = async (kind, id, plain) => {
+    const iv = new Uint8Array(12); crypto.getRandomValues(iv);
+    return `x1:${b64(iv)}:${b64(new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: AAD(`hearth-vault|${kind}|${id}`) }, vraw, plain)))}`;
+  };
+  let deepest = 'end'; for (let i = 0; i < 200; i++) deepest = i % 2 ? { d: deepest } : [deepest];
+  const vaultOdd = [];
+  for (const [kind, id, payload] of [
+    ['scheduled', 's_1|c_9|', { t: '🔥🔥🔥'.slice(0, 5), f: [{ name: ('n'.repeat(254) + '🔥.jpg').slice(0, 255) }], ts: 1760000000000 }],
+    ['saved', 'm_deep', { n: 'deep', p: deepest }],
+    ['saved', 'm_big', Buffer.from('{"n":1e400,"m":-1e400}')],
+    ['nicknames', 'u_alice', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"v":1,"n":0,"names":{}}  ')])],
+  ]) {
+    const text = Buffer.isBuffer(payload) ? await sealRaw(kind, id, payload) : await E.sealVault(vk, kind, id, payload);
+    vaultOdd.push({ kind, id, text, expect: wellFormed(await E.openVault(vk, kind, id, text)) });
+  }
+  // Spellings e2ee.js opens (x1 is not signed; AES-GCM guards the bytes, not their base64): the padding left out, and a
+  // part after the ciphertext, which openBytes ignores.
+  const [, xiv, xct] = vault[0].text.split(':');
+  for (const text of [`x1:${xiv.replace(/=+$/, '')}:${xct}`, `${vault[0].text}:x`]) {
+    vaultOdd.push({ kind: vault[0].kind, id: vault[0].id, text, expect: wellFormed(await E.openVault(vk, vault[0].kind, vault[0].id, text)) });
+  }
+  return { e2eeSha256: e2eeSha256(), keys: keysOut, padded, numbers, vault, vaultBodies, vaultOdd, dmLook, groupLook, cleanLook, reject };
 }
 
 // ================================================================== push.json
@@ -473,10 +504,16 @@ function phone(label) {
 const P = { a: phone('a'), b: phone('b') };
 const eceOpen = (encB64, ph) => ece.decrypt(Buffer.from(encB64, 'base64'), { version: 'aes128gcm', privateKey: ph.ecdh, authSecret: b64url(ph.auth) });
 
+const SERVER = serverPushBody(HEARTH);
+// What Apple gets for an iPhone (server/apns.js apnsBody, run as is), with `enc` padded by the server's pushBody.
+const apnsBody = serverApnsBody(HEARTH, { webpush, pad: (p) => SERVER.pushBody(p, SERVER.APNS_PUSH_MAX_BYTES), brandName: () => 'Cindrly' });
+
 async function pushVectors(java) {
   const plains = [
-    ['what the server sends (pushBody, 256-byte steps)', JSON.stringify({ title: 'Zoë 🔥', body: 'Sent you a message', tag: 'd:abc123', url: '/#m/xyz789', at: NOW, generic: 'New message', _: ' '.repeat(132) })],
-    ['the largest UnifiedPush one', JSON.stringify({ title: 't', body: 'b', tag: 'c:a', url: '/', at: NOW, _: ' '.repeat(3072 - 55) })],
+    // The server's own pushBody (server/index.js, run as is: lib/snippets.mjs), so a change to its fields or padding
+    // changes these vectors.
+    ['what the server sends (pushBody, 256-byte steps)', SERVER.pushBody({ title: 'Zoë 🔥', body: 'Sent you a message', tag: 'd:abc123', url: '/#m/xyz789', at: NOW, generic: 'New message' })],
+    ['the largest UnifiedPush one', JSON.stringify({ title: 't', body: 'b', tag: 'c:a', url: '/', at: NOW, _: ' '.repeat(SERVER.PUSH_MAX_BYTES - 55) })],
     ['empty', ''],
   ];
   const decrypt = [];
@@ -529,7 +566,19 @@ async function pushVectors(java) {
   ].map((c) => ({ phone: 'a', ...c }));
   for (const c of reject) if (!(await refuses(() => eceOpen(c.enc, P[c.phone])))) fail(`push: http_ece opens ${c.name}`);
 
-  const out = { phones: { a: P.a.out, b: P.b.out }, decrypt, reject, now: NOW };
+  // APNs bodies as the server sends them: the routing fields beside `enc` (parse_apns), and `enc` opening to the
+  // server's padded push (the iOS extension's path). `plain` is fixed (pushBody is); `json` is not (enc is random).
+  const apns = [];
+  for (const [name, payload, kind, generic] of [
+    ['a message', { title: 'Zoë 🔥', body: 'Sent you a message', tag: 'd:abc123', url: '/#m/xyz789', at: NOW, generic: 'New message' }, 'message', 'New message'],
+    ['a call', { title: 'Alex', body: 'Incoming call', tag: 'call:dm:abc', url: '/#call/dm:abc', at: NOW }, 'call', 'Incoming call'],
+    ['names too long for Apple (the hidden-preview text instead)', { title: 'é'.repeat(200), body: '🔥'.repeat(300), generic: 'g'.repeat(100), tag: 'c:abc', url: '/#c/abc', at: NOW }, 'message', 'New activity'],
+  ]) {
+    const json = apnsBody(payload, P.a.out, kind, generic);
+    if (!json) fail(`apns: no body for ${name}`);
+    apns.push({ name, phone: 'a', json, plain: hex(eceOpen(JSON.parse(json).enc, P.a)) });
+  }
+  const out = { phones: { a: P.a.out, b: P.b.out }, decrypt, reject, apns, now: NOW };
   if (java) {
     const pc = payloadCases();
     const lines = [...pc.map((b) => `payload ${hex(b)}`), ...CLEAN.map(([s, m]) => `clean ${hex(Buffer.from(s))} ${m}`),
@@ -551,8 +600,11 @@ const blobs = await blobsVectors();
 const push = await pushVectors(true);
 const write = (n, v) => fs.writeFileSync(OUT(n), JSON.stringify(v, null, 1) + '\n');
 // The drift alarm (drift.mjs) checks these: push.json follows the Android app's push reader, not the web client.
-const PUSH_SOURCES = ['mobile/native/PushPayload.java', 'mobile/native/PushPolicy.java'];
-const pushSources = Object.fromEntries(PUSH_SOURCES.map((p) => [p, createHash('sha256').update(fs.readFileSync(path.join(HEARTH, p))).digest('hex')]));
+// Also the server's side of the push protocol (pushBody, apnsBody, its Web Push libraries) and HearthKit's push reader,
+// the iPhone reference the Rust extension code replaces: a change to any of them must regenerate these vectors.
+const PUSH_SOURCES = ['mobile/native/PushPayload.java', 'mobile/native/PushPolicy.java', 'server/index.js#pushBody', 'server/apns.js#apnsBody',
+  'package-lock.json#push-libraries', 'mobile/ios-native/HearthKit/Sources/HearthKit/PushPayload.swift', 'mobile/ios-native/HearthKit/Sources/HearthKit/WebPushDecrypt.swift'];
+const pushSources = Object.fromEntries(PUSH_SOURCES.map((p) => [p, sourceSha256(HEARTH, p)]));
 
 if (!check) {
   if (!push.payloads) fail('javac is needed to make push.json (the Android app\'s PushPayload.java is the reference)');
@@ -571,7 +623,7 @@ const same = (what, a, b) => {
 const saved = { files: JSON.parse(fs.readFileSync(OUT('files.json'))), blobs: JSON.parse(fs.readFileSync(OUT('blobs.json'))), push: JSON.parse(fs.readFileSync(OUT('push.json'))) };
 // files.json and most of blobs.json are fixed by the seed: compared whole.
 for (const k of ['encrypt', 'reject', 'accept', 'clean', 'uploadUrl']) same(`files ${k}`, files[k], saved.files[k]);
-for (const k of ['keys', 'padded', 'numbers', 'vault', 'vaultBodies', 'dmLook', 'cleanLook']) same(`blobs ${k}`, blobs[k], saved.blobs[k]);
+for (const k of ['keys', 'padded', 'numbers', 'vault', 'vaultBodies', 'vaultOdd', 'dmLook', 'cleanLook']) same(`blobs ${k}`, blobs[k], saved.blobs[k]);
 // Group backgrounds: the same bytes up to the signature, and each committed signature still verifies.
 const unsigned = (l) => l.map((c) => ({ ...c, text: c.text.split(':').slice(0, 5).join(':') }));
 same('blobs groupLook (up to the signature)', unsigned(blobs.groupLook), unsigned(saved.blobs.groupLook));
@@ -603,6 +655,11 @@ ok = true;
 for (const c of saved.push.reject) if (!(await refuses(() => eceOpen(c.enc, P[c.phone])))) { ok = false; console.log('  opened:', c.name); }
 same('push reject: http_ece refuses every one', ok, true);
 same('push phones', push.phones, saved.push.phones);
+// APNs bodies: the same routing fields and the same padded push (pushBody, apnsBody), and the committed ones still open.
+const noEnc = (l) => l.map((c) => ({ ...c, json: JSON.stringify({ ...JSON.parse(c.json), enc: undefined }) }));
+same('push apns (server/apns.js apnsBody, server/index.js pushBody)', noEnc(push.apns), noEnc(saved.push.apns || []));
+same('push apns: http_ece opens the committed enc', (saved.push.apns || []).every((c) => hex(eceOpen(JSON.parse(c.json).enc, P[c.phone])) === c.plain), true);
+same('push sources (server push code, HearthKit, the Android reader)', pushSources, saved.push.sources);
 if (push.payloads) {
   for (const k of ['payloads', 'clean', 'policy', 'fresh']) same(`push ${k} (PushPayload.java / PushPolicy.java)`, push[k], saved.push[k]);
 } else console.log('SKIP  push payloads: no javac here');

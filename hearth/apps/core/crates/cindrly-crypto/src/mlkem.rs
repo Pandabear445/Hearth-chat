@@ -1,7 +1,8 @@
 //! ML-KEM-768 (FIPS 203), the post-quantum half of the hybrid formats (e2ee.js:283-343, map-crypto section 3).
 //!
-//! The implementation is libcrux-ml-kem (formally verified; plan section 2). RustCrypto `ml-kem` is run against it in
-//! the tests (tests/mlkem.rs), and both against noble 0.7.1, the library the web client vendors
+//! The implementation is libcrux-ml-kem (formally verified; plan section 2), and it is the only one the app runs: d3
+//! DMs (dm.rs) and w2 group-key wraps (group.rs) both use the types here. RustCrypto `ml-kem` is only a dev-dependency,
+//! run against it in the tests (tests/mlkem.rs), and both against noble 0.7.1, the library the web client vendors
 //! (apps/vectors/out/mlkem.json, made by the real e2ee.js and ml-kem.js).
 //!
 //! - An account's key pair comes from a 64-byte seed `d || z` (ML-KEM.KeyGen_internal), which lives in the identity
@@ -13,11 +14,6 @@
 //!   (J(z || c)), as FIPS 203 requires; the AES-GCM that follows then fails.
 
 use crate::{b64, Error};
-use base64::{
-    alphabet,
-    engine::{general_purpose::GeneralPurpose, GeneralPurposeConfig},
-    Engine,
-};
 use libcrux_ml_kem::mlkem768::{self, MlKem768Ciphertext, MlKem768KeyPair, MlKem768PublicKey};
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
@@ -51,11 +47,6 @@ pub fn modulus_ok(bytes: &[u8]) -> bool {
     })
 }
 
-// atob(), which e2ee.js unb64 uses, ignores the unused low bits of the last character; padding is still required
-// here because a published key is exactly 1580 characters, which only a padded encoding of 1184 bytes is.
-const LENIENT_TRAILING: GeneralPurpose =
-    GeneralPurpose::new(&alphabet::STANDARD, GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true));
-
 /// A published ML-KEM-768 public key that passed the checks e2ee.js makes (isPqPublicKey).
 #[derive(Clone, PartialEq, Eq)]
 pub struct PqPublicKey(Box<[u8; PUBLIC_BYTES]>);
@@ -87,7 +78,9 @@ impl PqPublicKey {
         if text.len() != PUBLIC_B64_LEN {
             return Err(Error::Format("ML-KEM public key length"));
         }
-        let bytes = LENIENT_TRAILING.decode(text).map_err(|_| Error::Format("base64"))?;
+        // e2ee.js pqPublicBytes: the length, then atob (crate::unb64), which forgives what atob forgives. The text
+        // is what is signed and compared, so a respelling never passes for the key the account published.
+        let bytes = crate::unb64(text)?;
         Self::from_bytes(&bytes)
     }
 
@@ -118,7 +111,8 @@ impl PqPublicKey {
         self.encapsulate_m(m)
     }
 
-    fn encapsulate_m(&self, m: [u8; 32]) -> (Box<[u8; CIPHERTEXT_BYTES]>, Zeroizing<[u8; SHARED_BYTES]>) {
+    /// Encapsulation with `m` drawn by the caller (dm.rs draws it in e2ee.js's order of random requests).
+    pub(crate) fn encapsulate_m(&self, m: [u8; 32]) -> (Box<[u8; CIPHERTEXT_BYTES]>, Zeroizing<[u8; SHARED_BYTES]>) {
         // libcrux wipes its copy of m.
         let (ct, mut ss) = mlkem768::encapsulate(&MlKem768PublicKey::from(&*self.0), m);
         let mut out = Box::new([0u8; CIPHERTEXT_BYTES]);

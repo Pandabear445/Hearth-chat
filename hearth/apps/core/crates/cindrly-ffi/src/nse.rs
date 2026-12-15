@@ -40,6 +40,13 @@ pub unsafe extern "C" fn cindrly_open_sealed(
     plain.len() as isize
 }
 
+/// Room for any output of cindrly_open_push and cindrly_open_push_notification: neither ever writes more, so with an
+/// `out` this big they never return -2 (header: CINDRLY_PUSH_OUT_MAX). A push's plaintext is at most
+/// push::MAX_PAYLOAD_BYTES (decrypt refuses more), and the notification JSON is bounded by display()'s limits (title
+/// 120, body and public text 240 characters each, at most 6 bytes per character escaped; tag 107 and url 74 bytes),
+/// about 3.9 KB.
+pub const PUSH_OUT_MAX: usize = cindrly_crypto::push::MAX_PAYLOAD_BYTES;
+
 /// Copies `bytes` to `out` and returns the length, or -2 if `out_len` is too small.
 ///
 /// # Safety
@@ -73,7 +80,7 @@ unsafe fn open_push(
     let keys = PushKeys::from_parts(private_key, auth).map_err(|_| -5isize)?;
     push::decrypt_enc(enc, &keys).map_err(|e| match e {
         PushError::Decrypt | PushError::Padding => -1,
-        PushError::Base64 | PushError::Header | PushError::Key => -4,
+        PushError::Base64 | PushError::Header | PushError::Key | PushError::TooLong => -4,
         PushError::Auth => -5,
     })
 }
@@ -81,8 +88,9 @@ unsafe fn open_push(
 /// Decrypts a push the server encrypted to this phone (RFC 8291, aes128gcm; server/apns.js): `enc` is the `enc` of the
 /// APNs payload (standard base64; base64url and missing padding are accepted), `private_key` the phone's raw 32-byte
 /// P-256 push key and `auth` its 16-byte auth secret. Writes the plaintext (the push JSON) to `out` and returns its
-/// length; -1 if it does not decrypt (wrong keys or changed on the way), -2 if `out` is too small, -3 if an argument
-/// is null or not UTF-8, -4 if `enc` is not base64 or not an aes128gcm body, -5 if the keys are not valid.
+/// length; -1 if it does not decrypt (wrong keys or changed on the way), -2 if `out` is too small (never with
+/// PUSH_OUT_MAX bytes), -3 if an argument is null or not UTF-8, -4 if `enc` is not base64, not an aes128gcm body or
+/// longer than PUSH_OUT_MAX once decrypted, -5 if the keys are not valid.
 ///
 /// # Safety
 /// `private_key` must point to 32 readable bytes, `auth` to 16, `enc` to a NUL-terminated string, `out` to
@@ -109,8 +117,8 @@ pub unsafe extern "C" fn cindrly_open_push(
 /// cindrly_open_push, then reads the push by the app's rules (PushPayload, PushPolicy) at `now_ms` (the phone's clock,
 /// ms since 1970) and writes what the notification shows as UTF-8 JSON:
 /// `{"title","body","tag","url","ring","missedCall","publicText"}`. An empty title means: keep the alert's own.
-/// `url` is always an address inside the app. Returns the JSON's length, the codes of cindrly_open_push, or -6 if it
-/// decrypted but is not a Cindrly push (then show the alert as it came).
+/// `url` is always an address inside the app. Returns the JSON's length (never more than PUSH_OUT_MAX), the codes of
+/// cindrly_open_push, or -6 if it decrypted but is not a Cindrly push (then show the alert as it came).
 ///
 /// # Safety
 /// As for cindrly_open_push.
@@ -202,6 +210,58 @@ mod tests {
         let other = cindrly_crypto::push::encrypt(b"{}", &keys.public_bytes(), &v.auth, 4096).unwrap();
         let other = CString::new(cindrly_crypto::b64(&other)).unwrap();
         assert_eq!(unsafe { cindrly_open_push_notification(p, a, other.as_ptr(), 0, out.as_mut_ptr(), 4096) }, -6);
+    }
+
+    #[test]
+    fn push_out_max_is_always_enough_room() {
+        use cindrly_crypto::push::{encrypt, PushKeys};
+        let keys = PushKeys::from_parts(&[7u8; 32], &[5u8; 16]).unwrap();
+        let (p, a) = ([7u8; 32], [5u8; 16]);
+        let seal = |plain: &[u8]| {
+            CString::new(cindrly_crypto::b64(&encrypt(plain, &keys.public_bytes(), &a, 4096).unwrap())).unwrap()
+        };
+        let mut out = vec![0u8; PUSH_OUT_MAX];
+        let mut shown = 0;
+        // The longest notification JSON: every text at its limit in the characters that take the most bytes.
+        // (the character as JSON text in the push)
+        for unit in ["\\u0001", "\\\"", "\\\\", "🔥", "\u{2028}", "é", "x"] {
+            let long = |n: usize| unit.repeat(n);
+            let tag = format!("c:{}", "a".repeat(98));
+            for (t, b, g) in [(200, 400, 0), (120, 240, 80), (60, 200, 60)] {
+                let push = format!(
+                    r#"{{"title":"{}","body":"{}","generic":"{}","tag":"{tag}","url":"/#call/dm:abc","at":0}}"#,
+                    long(t),
+                    long(b),
+                    long(g)
+                );
+                let plain = push.into_bytes();
+                let Some(_) = cindrly_crypto::push::PushPayload::parse(&plain) else { continue };
+                let enc = seal(&plain);
+                for now in [0, i64::MAX] {
+                    let n = unsafe {
+                        cindrly_open_push_notification(
+                            p.as_ptr(),
+                            a.as_ptr(),
+                            enc.as_ptr(),
+                            now,
+                            out.as_mut_ptr(),
+                            out.len(),
+                        )
+                    };
+                    assert!(n > 0, "{unit}: {n}");
+                    shown += 1;
+                }
+            }
+        }
+        assert!(shown >= 30, "{shown}");
+        // A push that decrypts to more than that is refused (-4), never answered with -2.
+        let enc = seal(&vec![b' '; PUSH_OUT_MAX + 1]);
+        assert_eq!(unsafe { cindrly_open_push(p.as_ptr(), a.as_ptr(), enc.as_ptr(), out.as_mut_ptr(), out.len()) }, -4);
+        let enc = seal(&vec![b' '; PUSH_OUT_MAX]);
+        assert_eq!(
+            unsafe { cindrly_open_push(p.as_ptr(), a.as_ptr(), enc.as_ptr(), out.as_mut_ptr(), out.len()) },
+            PUSH_OUT_MAX as isize
+        );
     }
 }
 

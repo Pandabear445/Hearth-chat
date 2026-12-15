@@ -281,7 +281,7 @@ pub fn pick_reset_seed(
             return ResetSeed { seed: envelope_seed.map(copy), in_envelope: envelope_seed.is_some(), put_kept: false };
         }
     };
-    let fits = |s: Option<&[u8; PQ_SEED_BYTES]>| s.is_some_and(|s| dm::pq_key_pair(s).public_b64 == listed);
+    let fits = |s: Option<&[u8; PQ_SEED_BYTES]>| s.is_some_and(|s| dm::pq_key_pair(s).public_key().to_b64() == listed);
     if fits(envelope_seed) {
         return ResetSeed { seed: envelope_seed.map(copy), in_envelope: true, put_kept: false };
     }
@@ -390,7 +390,11 @@ pub(crate) mod tests {
             let opened = open_identity(&wrap, s(p, "encPrivateKey")).unwrap();
             assert_eq!(opened.public_key_b64, s(p, "publicKey"));
             assert_eq!(b64(opened.pq_seed.as_deref().unwrap()), s(p, "pqSeed"));
-            assert_eq!(dm::pq_key_pair(&seed64(s(p, "pqSeed"))).public_b64, s(p, "pqPublicKey"), "{name} ML-KEM key");
+            assert_eq!(
+                dm::pq_key_pair(&seed64(s(p, "pqSeed"))).public_key().to_b64(),
+                s(p, "pqPublicKey"),
+                "{name} ML-KEM key"
+            );
             // The public sealing function (fresh IV) opens to the same identity.
             let again = open_identity(&wrap, &seal_identity(&wrap, &opened).unwrap()).unwrap();
             assert_eq!(again.public_key_b64, s(p, "publicKey"));

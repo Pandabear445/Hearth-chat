@@ -44,6 +44,8 @@ pub enum PushError {
     Padding,
     /// `enc` is not base64.
     Base64,
+    /// It decrypts to more than MAX_PAYLOAD_BYTES, which no Cindrly server sends (and PushPayload would refuse).
+    TooLong,
 }
 
 impl std::fmt::Display for PushError {
@@ -156,7 +158,8 @@ fn record_nonce(base: &[u8; 12], seq: u64) -> [u8; 12] {
     n
 }
 
-/// Decrypts an aes128gcm body with the phone's private key and auth secret (WebPushDecrypt.decrypt).
+/// Decrypts an aes128gcm body with the phone's private key and auth secret (WebPushDecrypt.decrypt). A plaintext
+/// longer than MAX_PAYLOAD_BYTES is refused (PushError::TooLong).
 pub fn decrypt(body: &[u8], secret: &SecretKey, auth: &[u8]) -> Result<Zeroizing<Vec<u8>>, PushError> {
     if body.len() <= 21 {
         return Err(PushError::Header);
@@ -210,6 +213,11 @@ pub fn decrypt(body: &[u8], secret: &SecretKey, auth: &[u8]) -> Result<Zeroizing
             return Err(PushError::Padding);
         }
         out.extend_from_slice(&plain[..i]);
+        // Checked as it grows, so a huge body is refused before it is all decrypted, and a caller can rely on the
+        // bound (the iOS extension's C interface promises MAX_PAYLOAD_BYTES is always enough room).
+        if out.len() > MAX_PAYLOAD_BYTES {
+            return Err(PushError::TooLong);
+        }
         start = end;
         seq += 1;
     }
@@ -837,6 +845,24 @@ mod tests {
             let keys = keys_of(&v["phones"][c["phone"].as_str().unwrap()]);
             let r = decrypt_enc(c["enc"].as_str().unwrap(), &keys);
             assert!(r.is_err(), "{} decrypted", c["name"]);
+        }
+    }
+
+    #[test]
+    fn apns_bodies_the_server_sends_open_and_read() {
+        let v = vectors("push.json");
+        let list = v["apns"].as_array().unwrap();
+        assert!(list.len() >= 3);
+        for c in list {
+            let name = c["name"].as_str().unwrap();
+            let keys = keys_of(&v["phones"][c["phone"].as_str().unwrap()]);
+            let body = c["json"].as_str().unwrap();
+            let apns = parse_apns(body.as_bytes()).unwrap_or_else(|| panic!("{name}: parse_apns"));
+            let plain = decrypt_enc(&apns.enc, &keys).unwrap();
+            assert_eq!(hex::encode(&plain[..]), c["plain"].as_str().unwrap(), "{name}");
+            assert!(plain.len() <= MAX_PAYLOAD_BYTES);
+            let p = PushPayload::parse(&plain).unwrap_or_else(|| panic!("{name}: PushPayload"));
+            assert_eq!(apns.tag.as_deref(), Some(p.tag.as_str()), "{name}: the routing tag is the one inside");
         }
     }
 

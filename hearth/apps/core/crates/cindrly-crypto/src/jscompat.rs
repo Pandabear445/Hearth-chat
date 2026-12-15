@@ -3,14 +3,18 @@
 //!
 //! The web client's attachment, background and vault code (attachments.js, secure.js cleanLook, e2ee.js padded) runs
 //! these on data a sender chose, so the native app has to give the same answer for every input, odd ones included.
-//! Used by files.rs, blobs.rs and push.rs.
+//! Used by files.rs, blobs.rs and push.rs, and its JSON.parse (parse_text) by every format that decrypts a payload.
 //!
-//! One difference cannot be avoided: a Rust string cannot hold half of a UTF-16 surrogate pair. Where JavaScript would
-//! keep a lone half (a `slice` that cuts a pair, or a `"\ud800"` escape), the result here has U+FFFD instead, which is
-//! what JavaScript's own `toWellFormed()` gives and what a page shows for it.
+//! Two differences cannot be avoided, and both are only in what a value holds, never in whether it opens:
+//! - A Rust string cannot hold half of a UTF-16 surrogate pair. Where JavaScript would keep a lone half (a `slice` that
+//!   cuts a pair, or a `"\ud800"` escape in JSON), the result here has U+FFFD instead, which is what JavaScript's own
+//!   `toWellFormed()` gives and what a page shows for it.
+//! - A JSON value cannot hold Infinity. A number too large for a double (`1e400`), which JSON.parse reads as
+//!   ±Infinity, reads here as null, what JSON.stringify writes for it.
 
 use crate::Error;
 use serde_json::{Map, Number, Value};
+use zeroize::Zeroizing;
 
 /// WHATWG forgiving-base64 decode (`atob`): ASCII white space is ignored, the `=` padding may be left out, and bits
 /// left over in the last character are dropped. Anything else that is not standard base64 is refused.
@@ -324,11 +328,268 @@ pub fn stringify(v: &Value) -> String {
     out
 }
 
-/// `JSON.parse(new TextDecoder().decode(bytes))`: bad UTF-8 becomes U+FFFD and a leading byte-order mark is dropped.
-pub fn parse_text(bytes: &[u8]) -> Result<Value, Error> {
+/// `new TextDecoder().decode(bytes)`: bad UTF-8 becomes U+FFFD and a leading byte-order mark is dropped.
+pub fn decode_text(bytes: &[u8]) -> Zeroizing<String> {
     let text = String::from_utf8_lossy(bytes);
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    serde_json::from_str(text).map_err(|_| Error::Invalid("JSON"))
+    Zeroizing::new(text.strip_prefix('\u{feff}').unwrap_or(&text).to_string())
+}
+
+/// `JSON.parse(new TextDecoder().decode(bytes))`: bad UTF-8 becomes U+FFFD and a leading byte-order mark is dropped.
+/// What it accepts is what JSON.parse accepts (see [`json_parse`]). Every decrypted payload goes through this one
+/// parser (channel and group messages, DMs, tags, vault items, backgrounds), so formats never disagree.
+pub fn parse_text(bytes: &[u8]) -> Result<Value, Error> {
+    json_parse(&decode_text(bytes))
+}
+
+/// How deep arrays and objects may nest. JSON.parse has no fixed limit; this one only keeps dropping and printing the
+/// value (both recursive) well inside a small thread stack, such as the iOS notification extension's. No Cindrly
+/// client nests a payload more than a few levels.
+pub const MAX_JSON_DEPTH: usize = 1000;
+
+enum Frame {
+    Array(Vec<Value>),
+    Object(Map<String, Value>, String),
+}
+
+struct Reader<'a> {
+    s: &'a str,
+    b: &'a [u8],
+    i: usize,
+}
+
+const BAD: Error = Error::Invalid("JSON");
+
+impl Reader<'_> {
+    fn ws(&mut self) {
+        while matches!(self.b.get(self.i), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            self.i += 1;
+        }
+    }
+
+    fn eat(&mut self, c: u8) -> Result<(), Error> {
+        if self.b.get(self.i) == Some(&c) {
+            self.i += 1;
+            Ok(())
+        } else {
+            Err(BAD)
+        }
+    }
+
+    fn hex4(&mut self) -> Result<u32, Error> {
+        let h = self.s.get(self.i..self.i + 4).ok_or(BAD)?;
+        if !h.bytes().all(|c| c.is_ascii_hexdigit()) {
+            return Err(BAD);
+        }
+        self.i += 4;
+        u32::from_str_radix(h, 16).map_err(|_| BAD)
+    }
+
+    /// A string, the opening quote next. A lone surrogate escape becomes U+FFFD (module doc).
+    fn string(&mut self) -> Result<String, Error> {
+        self.eat(b'"')?;
+        let mut out = String::new();
+        loop {
+            let start = self.i;
+            while matches!(self.b.get(self.i), Some(&c) if c >= 0x20 && c != b'"' && c != b'\\') {
+                self.i += 1;
+            }
+            // Only ASCII bytes stop the run, so both ends are character boundaries.
+            out.push_str(&self.s[start..self.i]);
+            match self.b.get(self.i) {
+                Some(b'"') => {
+                    self.i += 1;
+                    return Ok(out);
+                }
+                Some(b'\\') => {
+                    self.i += 1;
+                    let e = *self.b.get(self.i).ok_or(BAD)?;
+                    self.i += 1;
+                    match e {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'/' => out.push('/'),
+                        b'b' => out.push('\u{8}'),
+                        b'f' => out.push('\u{c}'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        b'u' => {
+                            let u = self.hex4()?;
+                            let c = if (0xd800..0xdc00).contains(&u) && self.s[self.i..].starts_with("\\u") {
+                                let save = self.i;
+                                self.i += 2;
+                                let lo = self.hex4()?;
+                                if (0xdc00..0xe000).contains(&lo) {
+                                    char::from_u32(0x10000 + ((u - 0xd800) << 10) + (lo - 0xdc00))
+                                } else {
+                                    // Not a pair: this half alone, and the next escape read on its own.
+                                    self.i = save;
+                                    None
+                                }
+                            } else {
+                                char::from_u32(u)
+                            };
+                            out.push(c.unwrap_or('\u{fffd}'));
+                        }
+                        _ => return Err(BAD),
+                    }
+                }
+                // End of text, or a control character JSON does not allow unescaped.
+                _ => return Err(BAD),
+            }
+        }
+    }
+
+    /// A number as JSON.parse reads it. One too large for a double reads as null (module doc).
+    fn number(&mut self) -> Result<Value, Error> {
+        let start = self.i;
+        let digits = |r: &mut Self| {
+            let s = r.i;
+            while matches!(r.b.get(r.i), Some(c) if c.is_ascii_digit()) {
+                r.i += 1;
+            }
+            r.i - s
+        };
+        if self.b.get(self.i) == Some(&b'-') {
+            self.i += 1;
+        }
+        match self.b.get(self.i) {
+            Some(b'0') => self.i += 1,
+            Some(b'1'..=b'9') => {
+                digits(self);
+            }
+            _ => return Err(BAD),
+        }
+        if self.b.get(self.i) == Some(&b'.') {
+            self.i += 1;
+            if digits(self) == 0 {
+                return Err(BAD);
+            }
+        }
+        if matches!(self.b.get(self.i), Some(b'e' | b'E')) {
+            self.i += 1;
+            if matches!(self.b.get(self.i), Some(b'+' | b'-')) {
+                self.i += 1;
+            }
+            if digits(self) == 0 {
+                return Err(BAD);
+            }
+        }
+        let token = &self.s[start..self.i];
+        // Whole numbers that fit stay integers (as serde_json keeps them); everything else is the double JSON.parse
+        // reads, correctly rounded (Rust's parse is; serde_json's own float reading can be one unit off).
+        if !token.contains(['.', 'e', 'E']) && token != "-0" {
+            if let Ok(i) = token.parse::<i64>() {
+                return Ok(Value::Number(i.into()));
+            }
+            if let Ok(u) = token.parse::<u64>() {
+                return Ok(Value::Number(u.into()));
+            }
+        }
+        let x: f64 = token.parse().map_err(|_| BAD)?;
+        Ok(Number::from_f64(x).map_or(Value::Null, Value::Number))
+    }
+
+    fn literal(&mut self, word: &str, v: Value) -> Result<Value, Error> {
+        if self.s[self.i..].starts_with(word) {
+            self.i += word.len();
+            Ok(v)
+        } else {
+            Err(BAD)
+        }
+    }
+}
+
+/// `JSON.parse(text)`: the same grammar (ECMA-404, white space being space, tab, CR and LF), the last of repeated keys
+/// wins at the first one's place, and nothing JSON.parse reads is refused except nesting deeper than
+/// [`MAX_JSON_DEPTH`]. Lone surrogates and out-of-range numbers: see the module doc. Not recursive.
+pub fn json_parse(text: &str) -> Result<Value, Error> {
+    let mut r = Reader { s: text, b: text.as_bytes(), i: 0 };
+    let mut stack: Vec<Frame> = Vec::new();
+    loop {
+        r.ws();
+        let opens = matches!(r.b.get(r.i), Some(b'{' | b'['));
+        if opens && stack.len() >= MAX_JSON_DEPTH {
+            return Err(Error::Invalid("JSON nested too deep"));
+        }
+        let mut v = match r.b.get(r.i).ok_or(BAD)? {
+            b'{' => {
+                r.i += 1;
+                r.ws();
+                if r.b.get(r.i) == Some(&b'}') {
+                    r.i += 1;
+                    Value::Object(Map::new())
+                } else {
+                    let k = r.string()?;
+                    r.ws();
+                    r.eat(b':')?;
+                    stack.push(Frame::Object(Map::new(), k));
+                    continue;
+                }
+            }
+            b'[' => {
+                r.i += 1;
+                r.ws();
+                if r.b.get(r.i) == Some(&b']') {
+                    r.i += 1;
+                    Value::Array(Vec::new())
+                } else {
+                    stack.push(Frame::Array(Vec::new()));
+                    continue;
+                }
+            }
+            b'"' => Value::String(r.string()?),
+            b't' => r.literal("true", Value::Bool(true))?,
+            b'f' => r.literal("false", Value::Bool(false))?,
+            b'n' => r.literal("null", Value::Null)?,
+            _ => r.number()?,
+        };
+        // Hand the finished value to the array or object it is in, closing every one that ends here.
+        loop {
+            match stack.last_mut() {
+                None => {
+                    r.ws();
+                    return if r.i == r.b.len() { Ok(v) } else { Err(BAD) };
+                }
+                Some(Frame::Array(a)) => {
+                    a.push(v);
+                    r.ws();
+                    match r.b.get(r.i) {
+                        Some(b',') => {
+                            r.i += 1;
+                            break;
+                        }
+                        Some(b']') => {
+                            r.i += 1;
+                            let Some(Frame::Array(a)) = stack.pop() else { unreachable!() };
+                            v = Value::Array(a);
+                        }
+                        _ => return Err(BAD),
+                    }
+                }
+                Some(Frame::Object(m, k)) => {
+                    m.insert(std::mem::take(k), v);
+                    r.ws();
+                    match r.b.get(r.i) {
+                        Some(b',') => {
+                            r.i += 1;
+                            r.ws();
+                            *k = r.string()?;
+                            r.ws();
+                            r.eat(b':')?;
+                            break;
+                        }
+                        Some(b'}') => {
+                            r.i += 1;
+                            let Some(Frame::Object(m, _)) = stack.pop() else { unreachable!() };
+                            v = Value::Object(m);
+                        }
+                        _ => return Err(BAD),
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// An empty JSON object.
@@ -468,6 +729,91 @@ mod tests {
         assert_eq!(slice_utf16("a🔥b", 3), "a🔥");
         assert_eq!(trim("\u{feff}\u{3000} x \u{2028}"), "x");
         assert_eq!(trim("\u{85}x"), "\u{85}x", "U+0085 is not white space to JavaScript");
+    }
+
+    #[test]
+    fn json_parse_accepts_what_json_parse_accepts() {
+        // A cut emoji (JSON.stringify of "x".slice that splits a pair), alone and before another escape.
+        assert_eq!(parse_text(br#"{"t":"\ud83d"}"#).unwrap(), json!({"t": "\u{fffd}"}));
+        assert_eq!(
+            parse_text(br#"["a\ud83d\u0041","\udd25","\ud83d\ud83d\udd25"]"#).unwrap(),
+            json!(["a\u{fffd}A", "\u{fffd}", "\u{fffd}🔥"])
+        );
+        assert_eq!(parse_text(br#""\ud83d\udd25\u00e9\/\b""#).unwrap(), json!("🔥é/\u{8}"));
+        // Out of a double's range: JSON.parse gives ±Infinity, JSON.stringify writes null.
+        assert_eq!(parse_text(b"[1e400,-1e400,1e-400,12345678901234567890,-0]").unwrap()[0], Value::Null);
+        assert_eq!(parse_text(b"[1e400,-1e400]").unwrap(), json!([null, null]));
+        // Correctly rounded, as JSON.parse reads it (serde_json's own reading gives 88888888888888590000 here).
+        let big = parse_text(b"88888888888888600000").unwrap();
+        assert_eq!(stringify(&big), "88888888888888600000");
+        assert_eq!(big.as_f64(), Some(88888888888888600000.0));
+        // Deep nesting (serde_json stops at 128).
+        let deep = format!("{}1{}", "[".repeat(200), "]".repeat(200));
+        assert!(parse_text(deep.as_bytes()).is_ok());
+        let deep = format!("{}{}", "[".repeat(MAX_JSON_DEPTH), "]".repeat(MAX_JSON_DEPTH));
+        assert!(parse_text(deep.as_bytes()).is_ok());
+        let deep = format!("{}{}", "{\"a\":".repeat(MAX_JSON_DEPTH), "1".to_string() + &"}".repeat(MAX_JSON_DEPTH));
+        assert!(parse_text(deep.as_bytes()).is_ok());
+        let deeper = format!("{}{}", "[".repeat(MAX_JSON_DEPTH + 1), "]".repeat(MAX_JSON_DEPTH + 1));
+        assert!(parse_text(deeper.as_bytes()).is_err());
+        // A byte-order mark TextDecoder drops, white space JSON allows, repeated keys.
+        assert_eq!(
+            parse_text(b"\xef\xbb\xbf \t\r\n{\"a\":1,\"b\":2,\"a\":3} ").unwrap().to_string(),
+            r#"{"a":3,"b":2}"#
+        );
+        assert_eq!(parse_text(b"0").unwrap(), json!(0));
+        for bad in [
+            &b""[..],
+            b" ",
+            b"{",
+            b"[1,]",
+            b"{\"a\":1,}",
+            b"01",
+            b"1.",
+            b".5",
+            b"+1",
+            b"-",
+            b"1e",
+            b"1e+",
+            b"tru",
+            b"nul",
+            b"\"\x01\"",
+            b"\"\\x\"",
+            b"\"\\u12\"",
+            b"\"\\u12g4\"",
+            b"\"abc",
+            b"[1]x",
+            b"{1:2}",
+            b"{\"a\" 1}",
+            b"NaN",
+            b"Infinity",
+            b"\xef\xbb\xbf\xef\xbb\xbf{}",
+            b"[\"a\" \"b\"]",
+            b"\x0c1",
+        ] {
+            assert!(parse_text(bad).is_err(), "{}", String::from_utf8_lossy(bad));
+        }
+    }
+
+    #[test]
+    fn json_parse_agrees_with_serde_on_ordinary_json() {
+        let mut rng = fuzz::Rng(7);
+        let v = crate::tests::vectors("group.json");
+        let seeds: Vec<String> =
+            v["c2"].as_array().unwrap().iter().map(|c| c["payloadJson"].as_str().unwrap().to_string()).collect();
+        for seed in &seeds {
+            assert_eq!(json_parse(seed).unwrap(), serde_json::from_str::<Value>(seed).unwrap());
+            for _ in 0..2000 {
+                let mut b = seed.as_bytes().to_vec();
+                rng.mutate(&mut b);
+                let Ok(t) = std::str::from_utf8(&b) else { continue };
+                // Where serde_json reads it, the two agree (serde_json refuses the lone surrogates and huge numbers
+                // this parser reads).
+                if let Ok(x) = serde_json::from_str::<Value>(t) {
+                    assert_eq!(json_parse(t).unwrap(), x, "{t}");
+                }
+            }
+        }
     }
 
     #[test]

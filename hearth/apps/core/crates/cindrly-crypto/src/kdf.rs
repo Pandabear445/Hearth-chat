@@ -19,16 +19,17 @@ pub const ARGON2_PARALLELISM: u32 = 1;
 /// PBKDF2 rounds for accounts made before Argon2id.
 pub const PBKDF2_ROUNDS: u32 = 310_000;
 
-/// What a password gives. `auth_key_hex` goes to the server; `wrap_key` stays on the device and is wiped on drop.
+/// What a password gives. `auth_key_hex` goes to the server; `wrap_key` stays on the device. Both are wiped on drop:
+/// the auth key is password-equivalent for logging in.
 pub struct AccountKeys {
-    pub auth_key_hex: String,
+    pub auth_key_hex: Zeroizing<String>,
     pub wrap_key: Zeroizing<[u8; 32]>,
 }
 
 impl std::fmt::Debug for AccountKeys {
-    // Never print the wrap key, even in a debug log.
+    // Never print either key, even in a debug log: the auth key logs in as this account.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("AccountKeys").field("auth_key_hex", &self.auth_key_hex).finish_non_exhaustive()
+        f.debug_struct("AccountKeys").finish_non_exhaustive()
     }
 }
 
@@ -57,7 +58,7 @@ pub fn derive_argon2id(password: &str, salt_b64: &str) -> Result<AccountKeys, Er
         .map_err(|_| Error::Invalid("argon2 input"))?;
     let mut auth = hkdf_expand(master.as_ref(), b"hearth-auth-v2");
     let keys = AccountKeys {
-        auth_key_hex: hex::encode(auth),
+        auth_key_hex: Zeroizing::new(hex::encode(auth)),
         wrap_key: Zeroizing::new(hkdf_expand(master.as_ref(), b"hearth-wrap-v2")),
     };
     auth.zeroize();
@@ -79,7 +80,8 @@ pub fn derive_pbkdf2(username: &str, password: &str) -> AccountKeys {
         out
     };
     let mut auth = run("hearth-auth:");
-    let keys = AccountKeys { auth_key_hex: hex::encode(auth), wrap_key: Zeroizing::new(run("hearth-wrap:")) };
+    let keys =
+        AccountKeys { auth_key_hex: Zeroizing::new(hex::encode(auth)), wrap_key: Zeroizing::new(run("hearth-wrap:")) };
     auth.zeroize();
     keys
 }
@@ -94,7 +96,7 @@ mod tests {
         let v = vectors("kdf.json");
         for case in v["argon2id"].as_array().unwrap() {
             let keys = derive_argon2id(case["password"].as_str().unwrap(), case["salt"].as_str().unwrap()).unwrap();
-            assert_eq!(keys.auth_key_hex, case["authKey"].as_str().unwrap(), "case {}", case["name"]);
+            assert_eq!(*keys.auth_key_hex, case["authKey"].as_str().unwrap(), "case {}", case["name"]);
         }
     }
 
@@ -103,7 +105,7 @@ mod tests {
         let v = vectors("kdf.json");
         for case in v["pbkdf2"].as_array().unwrap() {
             let keys = derive_pbkdf2(case["username"].as_str().unwrap(), case["password"].as_str().unwrap());
-            assert_eq!(keys.auth_key_hex, case["authKey"].as_str().unwrap(), "case {}", case["name"]);
+            assert_eq!(*keys.auth_key_hex, case["authKey"].as_str().unwrap(), "case {}", case["name"]);
         }
     }
 
@@ -113,6 +115,13 @@ mod tests {
         let a = derive_argon2id("ＢＡＴＴＥＲＹ", salt).unwrap();
         let b = derive_argon2id("BATTERY", salt).unwrap();
         assert_eq!(a.auth_key_hex, b.auth_key_hex);
+    }
+
+    #[test]
+    fn debug_prints_neither_key() {
+        let k = derive_argon2id("pw", "AAAAAAAAAAAAAAAAAAAAAA==").unwrap();
+        let shown = format!("{k:?}");
+        assert!(!shown.contains(k.auth_key_hex.as_str()) && !shown.contains(&hex::encode(*k.wrap_key)), "{shown}");
     }
 
     #[test]

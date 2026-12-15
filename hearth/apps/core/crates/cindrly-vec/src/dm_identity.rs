@@ -47,7 +47,7 @@ fn person_json(p: &Person) -> Value {
         "encPrivateKey": p.made.enc_private_key,
         "publicKey": p.made.identity.public_key_b64,
         "pqSeed": b64(p.made.identity.pq_seed.as_deref().unwrap()),
-        "pqPublicKey": p.pq.public_b64,
+        "pqPublicKey": p.pq.public_key().to_b64(),
         "signPublicKey": p.signing.sign_public_key,
         "encSignPrivateKey": p.signing.enc_sign_private_key,
     })
@@ -72,7 +72,8 @@ fn one_case(i: usize) -> Value {
     // Signatures.
     let text = format!("hearth-own-key|u_alice|{}|é🔥", b64(&rand_bytes::<16>()));
     let sig = sign::sign(&alice.signing.signing_key, &text);
-    let pq_sig = sign::sign_pq_key(&alice.signing.signing_key, "u_alice", &a.public_key_b64, &alice.pq.public_b64);
+    let pq_sig =
+        sign::sign_pq_key(&alice.signing.signing_key, "u_alice", &a.public_key_b64, &alice.pq.public_key().to_b64());
     // A proof for a one-off server key.
     let server = p256::SecretKey::random(&mut OsRng);
     let server_pub = identity::public_key_b64(&server.public_key());
@@ -96,10 +97,10 @@ fn one_case(i: usize) -> Value {
         author_id: "u_alice",
         my_secret: &a.secret,
         my_pub_b64: &a.public_key_b64,
-        my_pq_b64: &alice.pq.public_b64,
+        my_pq_b64: &alice.pq.public_key().to_b64(),
         peer_id: "u_bob",
         peer_pub_b64: &bob.made.identity.public_key_b64,
-        peer_pq_b64: &bob.pq.public_b64,
+        peer_pq_b64: &bob.pq.public_key().to_b64(),
         payload_json: &p3,
     })
     .unwrap();

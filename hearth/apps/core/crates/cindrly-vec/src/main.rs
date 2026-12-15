@@ -91,7 +91,7 @@ struct Keys {
 }
 fn derive_keys(password: &str, salt_b64: &str) -> Keys {
     let k = cindrly_crypto::kdf::derive_argon2id(password, salt_b64).expect("argon2id");
-    Keys { auth_key_hex: k.auth_key_hex.clone(), wrap_key: *k.wrap_key }
+    Keys { auth_key_hex: k.auth_key_hex.to_string(), wrap_key: *k.wrap_key }
 }
 
 // ---------------------------------------------------------------- identity envelope (cindrly-crypto)

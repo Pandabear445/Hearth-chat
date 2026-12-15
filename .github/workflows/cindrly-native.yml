@@ -6,7 +6,7 @@
 #            matches the committed vectors, or e2ee.js/ml-kem.js/binding.js/secure.js changed without regenerating
 #            them: update the Rust core in the same PR), the reverse harness (200 Rust-made cases per format opened
 #            by the real e2ee.js) and a round trip with the real e2ee.js
-#   fuzz     every cargo-fuzz target for 2 minutes (pinned nightly compiler)
+#   fuzz     every cargo-fuzz target for 1 minute (pinned nightly compiler)
 #   linux    analyze, unit tests, generated bindings up to date, integration test under Xvfb, release build
 #   android  debug APK (signed with Flutter's throwaway debug key, like every debug build; no secrets)
 #   android-emulator  the integration test on an Android emulator
@@ -37,6 +37,12 @@ on:
       - 'hearth/public/js/my-reels.js'
       - 'hearth/mobile/native/PushPayload.java'
       - 'hearth/mobile/native/PushPolicy.java'
+      # The server's side of the push protocol and HearthKit's push reader (out/push.json sources; drift alarm).
+      - 'hearth/server/index.js'
+      - 'hearth/server/apns.js'
+      - 'hearth/package-lock.json'
+      - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/PushPayload.swift'
+      - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/WebPushDecrypt.swift'
       - '.github/workflows/cindrly-native.yml'
   pull_request:
     paths:
@@ -50,6 +56,12 @@ on:
       - 'hearth/public/js/my-reels.js'
       - 'hearth/mobile/native/PushPayload.java'
       - 'hearth/mobile/native/PushPolicy.java'
+      # The server's side of the push protocol and HearthKit's push reader (out/push.json sources; drift alarm).
+      - 'hearth/server/index.js'
+      - 'hearth/server/apns.js'
+      - 'hearth/package-lock.json'
+      - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/PushPayload.swift'
+      - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/WebPushDecrypt.swift'
       - '.github/workflows/cindrly-native.yml'
   workflow_dispatch:
 
@@ -117,7 +129,7 @@ jobs:
 
   fuzz:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: hearth/apps/core/fuzz
@@ -130,8 +142,8 @@ jobs:
         run: |
           rustup toolchain install nightly-2026-12-14 --profile minimal
           cargo +nightly-2026-12-14 install cargo-fuzz --version 0.13.2 --locked
-      - name: Every fuzz target, 2 minutes each
-        run: ./smoke.sh 120
+      - name: Every fuzz target, 1 minute each
+        run: ./smoke.sh 60
       - name: Crashing inputs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every fuzz target for a while (default 60 s each; CI gives each 120 s, so 10 minutes in all for 5 targets).
+# Runs every fuzz target for a while (default 60 s each, as in CI: about 15 minutes in all for the 14 targets).
 # Needs a nightly compiler (pinned below, like everything else) and cargo-fuzz:
 #   rustup toolchain install nightly-2026-12-14 --profile minimal && cargo install cargo-fuzz --version 0.13.2 --locked
 # Usage: ./smoke.sh [seconds] [target...]

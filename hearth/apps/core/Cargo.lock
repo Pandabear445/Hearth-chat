@@ -304,6 +304,7 @@ version = "0.1.0"
 dependencies = [
  "cindrly-crypto",
  "flutter_rust_bridge",
+ "zeroize",
 ]
 
 [[package]]
@@ -1071,7 +1072,6 @@ dependencies = [
  "kem",
  "rand_core 0.6.4",
  "sha3",
- "zeroize",
 ]
 
 [[package]]

@@ -1184,7 +1184,7 @@ mod group_key_tests {
         let f = fixture();
         let mut store = PinStore::default();
         let mut alice = rec("alice", &f.alice.public_key, &f.alice.sign_public_key);
-        alice.pq = Some(group::pq_fingerprint(f.alice.pq.public()));
+        alice.pq = Some(group::pq_fingerprint(f.alice.pq.public_key()));
         store.check_pins("bob", std::slice::from_ref(&alice), NOW);
         assert!(store.pinned_pq(&alice));
         alice.pq = None;

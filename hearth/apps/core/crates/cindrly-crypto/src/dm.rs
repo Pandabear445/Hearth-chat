@@ -12,17 +12,12 @@
 //! Payloads are the JSON text the app makes (e2ee.js pads `JSON.stringify(payload)`); they are passed in and out as
 //! text, so the bytes are exactly the ones the app chose.
 
+use crate::group::{gcm_open, gcm_seal, hybrid_key};
 use crate::identity::{ecdh, hkdf32, os_fill, parse_public_key, public_key_b64, PQ_SEED_BYTES};
 use crate::{b64, unb64, Error};
-use aes_gcm::{
-    aead::{Aead, KeyInit, Payload},
-    Aes256Gcm, Nonce,
-};
-use kem::Decapsulate;
-use ml_kem::{EncapsulateDeterministic, EncodedSizeUser, KemCore, MlKem768, B32};
 use p256::{PublicKey, SecretKey};
 use sha2::{Digest, Sha256};
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 /// ML-KEM-768 sizes (e2ee.js PQ_PUBLIC_BYTES, PQ_CT_BYTES).
 pub const PQ_PUBLIC_BYTES: usize = 1184;
@@ -32,75 +27,37 @@ const D3_WRAP_BYTES: usize = 12 + 32 + 16;
 /// secure.js PQ_SKEW: how far a d2 from the peer may be dated after the DM went post-quantum before it is flagged.
 pub const PQ_SKEW_MS: i64 = 10 * 60 * 1000;
 
-type MlDk = <MlKem768 as KemCore>::DecapsulationKey;
-type MlEk = <MlKem768 as KemCore>::EncapsulationKey;
-
 // ---------------------------------------------------------------------------------------------------------- ML-KEM
 
-/// An account's ML-KEM-768 key pair, made from its 64-byte seed (FIPS 203 KeyGen_internal(d = seed[..32],
-/// z = seed[32..]), as noble's ml_kem768.keygen(seed)). The decapsulation key is wiped when this is dropped.
-pub struct PqKeyPair {
-    dk: MlDk,
-    public: Vec<u8>,
-    /// The public key as e2ee.js publishes it (base64, 1580 characters).
-    pub public_b64: String,
-}
+// The one ML-KEM implementation (crate::mlkem, libcrux), shared with group.rs: the KATs, the reverse harness and the
+// fuzz targets check exactly what runs here.
+pub use crate::mlkem::PqKeyPair;
+use crate::mlkem::PqPublicKey;
 
-/// e2ee.js pqKeyPair(seed).
+/// e2ee.js pqKeyPair(seed): FIPS 203 KeyGen_internal(d = seed[..32], z = seed[32..]), as noble's
+/// ml_kem768.keygen(seed). The decapsulation key is wiped when it is dropped.
 pub fn pq_key_pair(seed: &[u8; PQ_SEED_BYTES]) -> PqKeyPair {
-    let d = B32::try_from(&seed[..32]).expect("32 bytes");
-    let z = B32::try_from(&seed[32..]).expect("32 bytes");
-    let (dk, ek) = MlKem768::generate_deterministic(&d, &z);
-    let public = ek.as_bytes().to_vec();
-    PqKeyPair { dk, public_b64: b64(&public), public }
+    PqKeyPair::from_seed(seed)
 }
 
-/// e2ee.js pqModulusOk(): the FIPS 203 section 7.2 encapsulation-key check (every 12-bit number below q = 3329),
-/// done here because the ML-KEM library does not.
+/// e2ee.js pqModulusOk(): the FIPS 203 section 7.2 encapsulation-key check (mlkem::modulus_ok).
 pub fn pq_modulus_ok(bytes: &[u8]) -> bool {
-    bytes.len() == PQ_PUBLIC_BYTES
-        && bytes[..1152].chunks_exact(3).all(|c| {
-            let a = u16::from(c[0]) | (u16::from(c[1] & 0x0f) << 8);
-            let b = u16::from(c[1] >> 4) | (u16::from(c[2]) << 4);
-            a < 3329 && b < 3329
-        })
+    crate::mlkem::modulus_ok(bytes)
 }
 
 /// e2ee.js pqPublicBytes(): a published ML-KEM-768 public key (1580 base64 characters) that passes the check.
 pub fn pq_public_bytes(pq_pub_b64: &str) -> Option<Vec<u8>> {
-    if pq_pub_b64.len() != 1580 {
-        return None;
-    }
-    unb64(pq_pub_b64).ok().filter(|b| pq_modulus_ok(b))
+    PqPublicKey::from_b64(pq_pub_b64).ok().map(|k| k.as_bytes().to_vec())
 }
 
 /// e2ee.js isPqPublicKey().
 pub fn is_pq_public_key(pq_pub_b64: &str) -> bool {
-    pq_public_bytes(pq_pub_b64).is_some()
+    PqPublicKey::from_b64(pq_pub_b64).is_ok()
 }
 
 /// e2ee.js pqFingerprint(): base64 of the first 16 bytes of SHA-256 of the key (what the server lists as `user.pq`).
 pub fn pq_fingerprint(pq_pub_b64: &str) -> Option<String> {
-    pq_public_bytes(pq_pub_b64).map(|b| b64(&Sha256::digest(&b)[..16]))
-}
-
-fn encapsulate(pk: &[u8], m: &[u8; 32]) -> (Vec<u8>, Zeroizing<[u8; 32]>) {
-    let enc = ml_kem::Encoded::<MlEk>::try_from(pk).expect("checked: 1184 bytes");
-    let ek = MlEk::from_bytes(&enc);
-    let (ct, mut ss) = ek.encapsulate_deterministic(&B32::from(*m)).expect("ML-KEM encapsulation is infallible");
-    let mut out = Zeroizing::new([0u8; 32]);
-    out.copy_from_slice(&ss);
-    ss.as_mut_slice().zeroize();
-    (ct.to_vec(), out)
-}
-
-fn decapsulate(pair: &PqKeyPair, ct: &[u8]) -> Result<Zeroizing<[u8; 32]>, Error> {
-    let ct = ml_kem::Ciphertext::<MlKem768>::try_from(ct).map_err(|_| Error::Format("ML-KEM ciphertext length"))?;
-    let mut ss = pair.dk.decapsulate(&ct).map_err(|_| Error::Auth)?;
-    let mut out = Zeroizing::new([0u8; 32]);
-    out.copy_from_slice(&ss);
-    ss.as_mut_slice().zeroize();
-    Ok(out)
+    PqPublicKey::from_b64(pq_pub_b64).ok().map(|k| k.fingerprint())
 }
 
 // ------------------------------------------------------------------------------------------------------- helpers
@@ -119,65 +76,16 @@ pub fn padded(json: &str) -> Zeroizing<Vec<u8>> {
 /// What e2ee.js does with a decrypted payload: TextDecoder (invalid UTF-8 becomes U+FFFD, a leading BOM is dropped),
 /// then JSON.parse, which must succeed. The JSON is returned as text with the padding taken off. Lone surrogates in
 /// \u escapes (JSON.stringify writes them for a cut emoji) are accepted, as JSON.parse accepts them.
+/// The check is jscompat::json_parse, the parser channel messages, tags and vault items use too.
 fn payload_text(plain: &[u8]) -> Result<String, Error> {
-    let text = String::from_utf8_lossy(plain);
-    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-    let mut de = serde_json::Deserializer::from_str(text);
-    <serde::de::IgnoredAny as serde::Deserialize>::deserialize(&mut de)
-        .map_err(|_| Error::Invalid("payload is not JSON"))?;
-    de.end().map_err(|_| Error::Invalid("payload is not JSON"))?;
+    let text = crate::jscompat::decode_text(plain);
+    crate::jscompat::json_parse(&text).map_err(|_| Error::Invalid("payload is not JSON"))?;
     Ok(text.trim_end_matches([' ', '\t', '\n', '\r']).to_string())
-}
-
-fn gcm_seal(key: &[u8; 32], iv: &[u8; 12], plain: &[u8], aad: &str) -> Vec<u8> {
-    Aes256Gcm::new(key.into())
-        .encrypt(Nonce::from_slice(iv), Payload { msg: plain, aad: aad.as_bytes() })
-        .expect("AES-GCM seals any length")
-}
-
-fn gcm_open(key: &[u8; 32], iv: &[u8], ct: &[u8], aad: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
-    if iv.len() != 12 {
-        return Err(Error::Format("iv length"));
-    }
-    Aes256Gcm::new(key.into())
-        .decrypt(Nonce::from_slice(iv), Payload { msg: ct, aad: aad.as_bytes() })
-        .map(Zeroizing::new)
-        .map_err(|_| Error::Auth)
-}
-
-/// e2ee.js framed(): each part with its length (u32 big-endian) in front.
-fn framed(parts: &[&[u8]]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for p in parts {
-        out.extend_from_slice(&(p.len() as u32).to_be_bytes());
-        out.extend_from_slice(p);
-    }
-    out
-}
-
-/// e2ee.js hybridKey(): HKDF-SHA256 over the ML-KEM secret and every ECDH output, salted with SHA-256 of
-/// `label|ctx|` and the framed transcript, info `label|ctx`.
-pub(crate) fn hybrid_key(
-    label: &str,
-    ctx: &str,
-    kem_ss: &[u8],
-    dhs: &[&[u8]],
-    transcript: &[&[u8]],
-) -> Zeroizing<[u8; 32]> {
-    let mut h = Sha256::new();
-    h.update(format!("{label}|{ctx}|").as_bytes());
-    h.update(framed(transcript));
-    let salt = h.finalize();
-    let mut ikm = Zeroizing::new(kem_ss.to_vec());
-    for d in dhs {
-        ikm.extend_from_slice(d);
-    }
-    hkdf32(&ikm, &salt, format!("{label}|{ctx}").as_bytes())
 }
 
 /// e2ee.js isB64(x, bytes): standard base64 that decodes to exactly `bytes` bytes.
 fn b64_exact(x: &str, bytes: usize) -> Result<Vec<u8>, Error> {
-    if x.len() != 4 * bytes.div_ceil(3) {
+    if x.len() != 4 * bytes.div_ceil(3) || !crate::is_b64_text(x) {
         return Err(Error::Format("unknown format"));
     }
     unb64(x).ok().filter(|b| b.len() == bytes).ok_or(Error::Format("unknown format"))
@@ -235,7 +143,9 @@ pub fn decrypt_dm(
         return Ok(DmOpened { json: payload_text(&plain)?, legacy: true });
     }
     let info = format!("hearth-dm-v2|{dm_id}");
-    let plain = satellite_open(mine, their_pub_b64, "d2", &info, &format!("hearth-d2|{dm_id}|{author_id}"), text)?;
+    // e2ee.js decryptDm reads `const [v, salt, iv, ct] = text.split(':')`: parts after the fourth are ignored.
+    let first4 = text.splitn(5, ':').take(4).collect::<Vec<_>>().join(":");
+    let plain = satellite_open(mine, their_pub_b64, "d2", &info, &format!("hearth-d2|{dm_id}|{author_id}"), &first4)?;
     Ok(DmOpened { json: payload_text(&plain)?, legacy: false })
 }
 
@@ -291,8 +201,8 @@ pub fn encrypt_d3(w: &D3Write<'_>) -> Result<String, Error> {
 /// The same with the ephemeral key given and the random bytes drawn in e2ee.js's order: the message key (32), its IV
 /// (12), then for the peer and then the author: the ML-KEM message (32) and the wrap's IV (12).
 fn encrypt_d3_rng(w: &D3Write<'_>, eph: &SecretKey, rng: &mut dyn FnMut(&mut [u8])) -> Result<String, Error> {
-    let peer_pq = pq_public_bytes(w.peer_pq_b64).ok_or(Error::Invalid("bad post-quantum key"))?;
-    let my_pq = pq_public_bytes(w.my_pq_b64).ok_or(Error::Invalid("bad post-quantum key"))?;
+    let peer_pq = PqPublicKey::from_b64(w.peer_pq_b64).map_err(|_| Error::Invalid("bad post-quantum key"))?;
+    let my_pq = PqPublicKey::from_b64(w.my_pq_b64).map_err(|_| Error::Invalid("bad post-quantum key"))?;
     let peer_pub = parse_public_key(w.peer_pub_b64)?;
     let my_pub = parse_public_key(w.my_pub_b64)?;
     let mut raw = Zeroizing::new([0u8; 32]);
@@ -307,27 +217,29 @@ fn encrypt_d3_rng(w: &D3Write<'_>, eph: &SecretKey, rng: &mut dyn FnMut(&mut [u8
     let eph_pub = public_key_b64(&eph.public_key());
     let eph_spki = unb64(&eph_pub)?;
     let author_spki = unb64(w.my_pub_b64)?;
-    let mut wrap = |recipient_id: &str, recipient: &PublicKey, recipient_b64: &str, pk: &[u8]| -> Result<_, Error> {
-        let ctx = d3_ctx(w.dm_id, w.author_id, recipient_id, &h);
-        let mut m = Zeroizing::new([0u8; 32]);
-        rng(m.as_mut());
-        let (kem_ct, ss) = encapsulate(pk, &m);
-        let dh_eph = ecdh(eph, recipient);
-        let dh_author = ecdh(w.my_secret, recipient);
-        let recipient_spki = unb64(recipient_b64)?;
-        let key = hybrid_key(
-            "hearth-d3",
-            &ctx,
-            ss.as_ref(),
-            &[dh_eph.as_ref(), dh_author.as_ref()],
-            &[&eph_spki, &kem_ct, &recipient_spki, &author_spki, pk],
-        );
-        let mut wiv = [0u8; 12];
-        rng(&mut wiv);
-        let mut wrapped = wiv.to_vec();
-        wrapped.extend_from_slice(&gcm_seal(&key, &wiv, raw.as_ref(), &ctx));
-        Ok(format!("{}:{}", b64(&kem_ct), b64(&wrapped)))
-    };
+    let mut wrap =
+        |recipient_id: &str, recipient: &PublicKey, recipient_b64: &str, pq: &PqPublicKey| -> Result<_, Error> {
+            let ctx = d3_ctx(w.dm_id, w.author_id, recipient_id, &h);
+            let mut m = Zeroizing::new([0u8; 32]);
+            rng(m.as_mut());
+            let (kem_ct, ss) = pq.encapsulate_m(*m);
+            let pk = &pq.as_bytes()[..];
+            let dh_eph = ecdh(eph, recipient);
+            let dh_author = ecdh(w.my_secret, recipient);
+            let recipient_spki = unb64(recipient_b64)?;
+            let key = hybrid_key(
+                "hearth-d3",
+                &ctx,
+                ss.as_ref(),
+                &[dh_eph.as_ref(), dh_author.as_ref()],
+                &[&eph_spki, &kem_ct[..], &recipient_spki, &author_spki, pk],
+            );
+            let mut wiv = [0u8; 12];
+            rng(&mut wiv);
+            let mut wrapped = wiv.to_vec();
+            wrapped.extend_from_slice(&gcm_seal(&key, &wiv, raw.as_ref(), &ctx));
+            Ok(format!("{}:{}", b64(&kem_ct[..]), b64(&wrapped)))
+        };
     let to_peer = wrap(w.peer_id, &peer_pub, w.peer_pub_b64, &peer_pq)?;
     let to_me = wrap(w.author_id, &my_pub, w.my_pub_b64, &my_pq)?;
     Ok(format!("d3:{eph_pub}:{to_peer}:{to_me}:{}:{}", b64(&iv), b64(&ct)))
@@ -365,7 +277,7 @@ pub fn decrypt_d3(r: &D3Read<'_>) -> Result<D3Opened, Error> {
     let kem_author = b64_exact(p[4], PQ_CT_BYTES)?;
     let wrap_author = b64_exact(p[5], D3_WRAP_BYTES)?;
     let iv = b64_exact(p[6], 12)?;
-    if p[7].is_empty() {
+    if !crate::is_b64_text(p[7]) {
         return Err(Error::Format("unknown format"));
     }
     let ct = unb64(p[7])?;
@@ -374,7 +286,7 @@ pub fn decrypt_d3(r: &D3Read<'_>) -> Result<D3Opened, Error> {
     let mut hash_in = iv.clone();
     hash_in.extend_from_slice(&ct);
     let ctx = d3_ctx(r.dm_id, r.author_id, r.my_id, &b64(&Sha256::digest(&hash_in)));
-    let ss = decapsulate(r.my_pq, &kct)?;
+    let ss = r.my_pq.decapsulate(&kct)?;
     let eph_spki = unb64(p[1])?;
     let dh_eph = ecdh(r.my_secret, &parse_public_key(p[1])?);
     let my_spki = unb64(r.my_pub_b64)?;
@@ -387,7 +299,7 @@ pub fn decrypt_d3(r: &D3Read<'_>) -> Result<D3Opened, Error> {
             &ctx,
             ss.as_ref(),
             &[dh_eph.as_ref(), dh_author.as_ref()],
-            &[&eph_spki, &kct, &my_spki, &author_spki, &r.my_pq.public],
+            &[&eph_spki, &kct, &my_spki, &author_spki, &r.my_pq.public_key().as_bytes()[..]],
         );
         let Ok(raw) = gcm_open(&key, &w[..12], &w[12..], &ctx) else { continue };
         let plain = gcm_open(
@@ -779,6 +691,24 @@ mod tests {
             n += 1;
         }
         assert!(n >= 40);
+    }
+
+    #[test]
+    fn opens_every_spelling_e2ee_js_opens() {
+        let v = vectors("dm.json");
+        let list = v["respelled"].as_array().unwrap();
+        assert!(list.len() >= 6);
+        for c in list {
+            let name = s(c, "name");
+            let me = person(&v, s(c, "me"));
+            let them = person(&v, s(c, "them"));
+            let got =
+                decrypt_dm(&secret(s(me, "pkcs8")), s(them, "publicKey"), s(c, "dmId"), s(c, "authorId"), s(c, "text"))
+                    .unwrap_or_else(|e| panic!("{name}: e2ee.js opens it, Rust: {e}"));
+            let want: Value = serde_json::from_str(s(c, "payloadJson")).unwrap();
+            assert_eq!(serde_json::from_str::<Value>(&got.json).unwrap(), want, "{name}");
+            assert_eq!(got.legacy, c["legacy"].as_bool().unwrap(), "{name}");
+        }
     }
 
     #[test]

@@ -29,7 +29,8 @@ rand_core = { version = "0.6", features = ["getrandom"] }
 serde_json = "1.0.157"
 flutter_rust_bridge = "=2.13.0"
 cindrly-crypto = { path = "crates/cindrly-crypto" }
-# ML-KEM-768: libcrux (formally verified) is what the core uses; RustCrypto ml-kem above is the cross-check in tests.
+# ML-KEM-768: libcrux (formally verified) is the only implementation the core runs (cindrly_crypto::mlkem, used by d3
+# DMs and w2 group-key wraps); RustCrypto ml-kem above is a dev-dependency, the cross-check in tests and cindrly-vec.
 libcrux-ml-kem = { version = "0.0.13", default-features = false, features = ["mlkem768"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 hmac = "0.12.1"

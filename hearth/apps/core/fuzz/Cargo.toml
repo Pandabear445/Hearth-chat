@@ -1,4 +1,5 @@
-# cargo-fuzz targets for every parser and decryptor in cindrly-crypto (plan section 4.8). Not part of the core
+# cargo-fuzz targets for every parser and decryptor in cindrly-crypto that reads what a server or another client sent,
+# and for the iOS extension's C interface (plan section 4.8). Not part of the core
 # workspace (it needs a nightly compiler): run ./smoke.sh [seconds] here, or `cargo +nightly fuzz run <target>`.
 # One target per parser: fuzz_targets/<area>_<what>.rs plus one [[bin]] below (apps/vectors/README.md).
 [package]
@@ -15,6 +16,9 @@ libfuzzer-sys = "=0.4.13"
 cindrly-crypto = { path = "../crates/cindrly-crypto" }
 aes-gcm = "=0.10.3"
 libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["mlkem768"] }
+cindrly_ffi = { path = "../crates/cindrly-ffi" }
+p256 = "=0.13.2"
+serde_json = "=1.0.157"
 
 # Its own workspace: the core's workspace (stable Rust) never builds this.
 [workspace]
@@ -54,6 +58,69 @@ bench = false
 [[bin]]
 name = "mlkem_decapsulate"
 path = "fuzz_targets/mlkem_decapsulate.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "push_decrypt"
+path = "fuzz_targets/push_decrypt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "push_payload"
+path = "fuzz_targets/push_payload.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "nse_open_push"
+path = "fuzz_targets/nse_open_push.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dm_decrypt"
+path = "fuzz_targets/dm_decrypt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "group_unwrap"
+path = "fuzz_targets/group_unwrap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "channel_c2"
+path = "fuzz_targets/channel_c2.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "blobs_open"
+path = "fuzz_targets/blobs_open.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "files_decrypt"
+path = "fuzz_targets/files_decrypt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "jscompat_json"
+path = "fuzz_targets/jscompat_json.rs"
 test = false
 doc = false
 bench = false

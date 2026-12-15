@@ -51,9 +51,21 @@ pub fn b64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
 }
 
-/// e2ee.js unb64(). Refuses anything that is not standard base64.
+/// e2ee.js unb64(): `atob`, which is forgiving (white space, missing padding and bits left over in the last character
+/// are all accepted; jscompat::atob). It must be: much of what is decoded (signatures, and for unsigned formats the
+/// spelling of every part) is not authenticated as text, so a server could respell it and a stricter reader would
+/// refuse what the web client opens. Where e2ee.js insists on one spelling it checks that itself (canonicalKey,
+/// isB64; here group::canonical_key and is_b64_text).
 pub fn unb64(s: &str) -> Result<Vec<u8>, Error> {
-    STANDARD.decode(s).map_err(|_| Error::Format("base64"))
+    jscompat::atob(s)
+}
+
+/// The text test of e2ee.js isB64(): `/^[A-Za-z0-9+/]+={0,2}$/` (no white space, padding only at the end).
+pub(crate) fn is_b64_text(x: &str) -> bool {
+    let body = x.trim_end_matches('=');
+    x.len() - body.len() <= 2
+        && !body.is_empty()
+        && body.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'+' || c == b'/')
 }
 
 #[cfg(test)]

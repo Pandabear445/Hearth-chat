@@ -315,6 +315,14 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 | **MVP total** | | **~90–120** | Public 1.0 on all 4 | Roughly 20–30 owner-days spread over the MVP |
 | P1–P4 | Parity waves (§3) | +120–160 | Feature parity, except admin and payments | Ongoing testing and store updates |
 
+**M1 status (2026-12-15):** in review on `claude/exciting-mendel-5c0wen`. Review fixes landed:
+- One JSON.parse-compatible payload parser for every format (`jscompat::parse_text`): lone surrogates, out-of-range numbers, deep nesting and a leading BOM open as on the web. Base64 is read as `atob` reads it, and unsigned formats ignore extra parts as e2ee.js does.
+- Channel photo tags (tc1) and the voice SDP signing text are implemented, with vectors and a reverse harness.
+- libcrux is the only ML-KEM the app runs. RustCrypto ml-kem is a test cross-check only.
+- 14 fuzz targets cover every hostile-input parser and the iOS extension's C ABI, which now has a guaranteed output size (`CINDRLY_PUSH_OUT_MAX`).
+- The drift alarm also hashes the server's `pushBody`/`apnsBody`, its Web Push libraries and HearthKit's push reader.
+- Open: the fuzzers run for 1 minute per target in CI (14 minutes in total), not 10 minutes each.
+
 ## 7. Calls
 
 - **Library:** flutter_webrtc (libwebrtc), with exact versions pinned. **webrtc-rs is rejected**: it has no echo cancellation, gain control or noise suppression, and risks browser incompatibility.

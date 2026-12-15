@@ -3,18 +3,13 @@
 // (npm run check also reruns every generator and compares the outputs byte for byte.)
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { sourceSha256 } from './lib/snippets.mjs';
 
 const VECTORS = fileURLToPath(new URL('./', import.meta.url));
 const HEARTH = path.join(VECTORS, '../../');
-const sha = (rel) => {
-  try {
-    return createHash('sha256').update(fs.readFileSync(path.join(HEARTH, rel))).digest('hex');
-  } catch {
-    return 'missing';
-  }
-};
+// A source is a file, or "file#piece": the SHA-256 of one piece of it (lib/snippets.mjs).
+const sha = (rel) => sourceSha256(HEARTH, rel);
 
 const files = fs.readdirSync(path.join(VECTORS, 'out')).filter((f) => f.endsWith('.json')).sort();
 let failed = 0;

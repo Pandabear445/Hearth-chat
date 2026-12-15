@@ -768,6 +768,68 @@
    "jsError": "Unknown format"
   }
  ],
+ "respelled": [
+  {
+   "name": "d2 with a part after the ciphertext",
+   "text": "d2:XUOZ87+rW2z+8PAlz6etbPNchGdjGOLrca6WTAQAyYE=:VSuupALfR2DyIJsM:oQ6iiO/BEk0woatXte3GUA+asl3UypSuNjI9ciu6SP+I2sM2PiENyy0TLwpAJCBw4uKyKOpPBCIosif3KAPku/GMejSvZSQ8c2FcKRhxBylTuwh8dNCfkacDSIEzLk8cyWZUJnwVkuceMvzk0wnc10NxHJvg8Hb4purzYN1vrzUk7GKAoY2t9JsIwlAHuFMgEI2ZrGxLFDmtX5PbRoETOTZzbkN1hqf7ayDl29A8GWgsjZjB9dWpd3YU0ufPBZ/4g4el8+yAwmImOfDtivJyTcA7REI6rPClg7cpBkoDN1dvtQCToZQoIq2WiadMK/BQTij88StCl8TEnTceFNE3l9DsHOs9mk8ATENawIaoaA8=:x",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": false
+  },
+  {
+   "name": "d2 ciphertext respelled (bits atob drops)",
+   "text": "d2:XUOZ87+rW2z+8PAlz6etbPNchGdjGOLrca6WTAQAyYE=:VSuupALfR2DyIJsM:oQ6iiO/BEk0woatXte3GUA+asl3UypSuNjI9ciu6SP+I2sM2PiENyy0TLwpAJCBw4uKyKOpPBCIosif3KAPku/GMejSvZSQ8c2FcKRhxBylTuwh8dNCfkacDSIEzLk8cyWZUJnwVkuceMvzk0wnc10NxHJvg8Hb4purzYN1vrzUk7GKAoY2t9JsIwlAHuFMgEI2ZrGxLFDmtX5PbRoETOTZzbkN1hqf7ayDl29A8GWgsjZjB9dWpd3YU0ufPBZ/4g4el8+yAwmImOfDtivJyTcA7REI6rPClg7cpBkoDN1dvtQCToZQoIq2WiadMK/BQTij88StCl8TEnTceFNE3l9DsHOs9mk8ATENawIaoaA9=",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": false
+  },
+  {
+   "name": "d2 salt without its padding",
+   "text": "d2:XUOZ87+rW2z+8PAlz6etbPNchGdjGOLrca6WTAQAyYE:VSuupALfR2DyIJsM:oQ6iiO/BEk0woatXte3GUA+asl3UypSuNjI9ciu6SP+I2sM2PiENyy0TLwpAJCBw4uKyKOpPBCIosif3KAPku/GMejSvZSQ8c2FcKRhxBylTuwh8dNCfkacDSIEzLk8cyWZUJnwVkuceMvzk0wnc10NxHJvg8Hb4purzYN1vrzUk7GKAoY2t9JsIwlAHuFMgEI2ZrGxLFDmtX5PbRoETOTZzbkN1hqf7ayDl29A8GWgsjZjB9dWpd3YU0ufPBZ/4g4el8+yAwmImOfDtivJyTcA7REI6rPClg7cpBkoDN1dvtQCToZQoIq2WiadMK/BQTij88StCl8TEnTceFNE3l9DsHOs9mk8ATENawIaoaA8=",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": false
+  },
+  {
+   "name": "d2 iv with a space in it",
+   "text": "d2:XUOZ87+rW2z+8PAlz6etbPNchGdjGOLrca6WTAQAyYE=:VSuu pALfR2DyIJsM:oQ6iiO/BEk0woatXte3GUA+asl3UypSuNjI9ciu6SP+I2sM2PiENyy0TLwpAJCBw4uKyKOpPBCIosif3KAPku/GMejSvZSQ8c2FcKRhxBylTuwh8dNCfkacDSIEzLk8cyWZUJnwVkuceMvzk0wnc10NxHJvg8Hb4purzYN1vrzUk7GKAoY2t9JsIwlAHuFMgEI2ZrGxLFDmtX5PbRoETOTZzbkN1hqf7ayDl29A8GWgsjZjB9dWpd3YU0ufPBZ/4g4el8+yAwmImOfDtivJyTcA7REI6rPClg7cpBkoDN1dvtQCToZQoIq2WiadMK/BQTij88StCl8TEnTceFNE3l9DsHOs9mk8ATENawIaoaA8=",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": false
+  },
+  {
+   "name": "v1 with a part after the ciphertext",
+   "text": "v1:8I8Lg+ixZhqmBRuv:q8Ujzf9VsSVDKTN46tRAjclfbBp8S0ly/kw=:x",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": true
+  },
+  {
+   "name": "v1 ciphertext respelled (bits atob drops)",
+   "text": "v1:8I8Lg+ixZhqmBRuv:q8Ujzf9VsSVDKTN46tRAjclfbBp8S0ly/kx=",
+   "me": "bob",
+   "them": "alice",
+   "dmId": "dm_alice_bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"hi\"}",
+   "legacy": true
+  }
+ ],
  "badPqKey": [
   {
    "name": "peer key: a number equal to q",

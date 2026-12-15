@@ -1,5 +1,5 @@
-//! Reverse harness for group keys and channel messages: Rust makes w1 and w2 group-key wraps, key checks and c2
-//! messages with fresh random keys, IVs and signatures, and apps/vectors/group-verify.mjs has the real e2ee.js open
+//! Reverse harness for group keys, channel messages and channel photo tags: Rust makes w1 and w2 group-key wraps, key
+//! checks, c2 messages and tc1 tags with fresh random keys, IVs and signatures, and apps/vectors/group-verify.mjs has the real e2ee.js open
 //! and check every one of them (and refuse each under another epoch, recipient or channel).
 //! Usage: group-reverse <vectors/out/group.json> <out.json> [cases per format, default 200]
 
@@ -112,7 +112,30 @@ fn main() {
             json!({ "raw": B64.encode(&raw[..]), "channelId": channel_id, "epoch": epoch, "payload": p, "text": text }),
         );
     }
-    let out = json!({ "wraps": wraps, "c2": c2 });
+    let mut tc1 = vec![];
+    for _ in 0..n {
+        let raw = group::new_group_key();
+        let (channel_id, message_id, tag_id) = (id("c_"), id("m_"), id("t_"));
+        let place = channel::GroupTagPlace {
+            channel_id: &channel_id,
+            message_id: &message_id,
+            file_index: below(1000) as u32,
+            tag_id: &tag_id,
+            author_id: "alice",
+        };
+        let epoch = 1 + if below(4) == 0 { 999_999_998 - below(3) } else { below(100_000) };
+        let p = json!({ "n": text(20), "fu": format!("/u/{}.jpg", below(1_000_000)) });
+        let json = serde_json::to_string(&p).unwrap();
+        let text = channel::encrypt_group_tag(&raw, epoch, &place, &sign_key, &json).expect("tc1");
+        let back = channel::decrypt_group_tag(&raw, &place, &[s(alice, "signPublicKey")], &text).unwrap();
+        assert_eq!(back.payload, p);
+        assert_eq!(back.signed_by, Some(0));
+        tc1.push(json!({
+            "raw": B64.encode(&raw[..]), "channelId": channel_id, "messageId": message_id, "fileIndex": place.file_index,
+            "tagId": tag_id, "epoch": epoch, "payload": p, "text": text,
+        }));
+    }
+    let out = json!({ "wraps": wraps, "c2": c2, "tc1": tc1 });
     std::fs::write(&args[2], serde_json::to_string(&out).unwrap()).unwrap();
-    println!("RUST: made {} wraps (w1 and w2) and {} c2 messages", wraps.len(), c2.len());
+    println!("RUST: made {} wraps (w1 and w2), {} c2 messages and {} tc1 tags", wraps.len(), c2.len(), tc1.len());
 }

@@ -62,7 +62,9 @@ pub fn open_sealed(key: &[u8; 32], sealed: &str) -> Result<Zeroizing<Vec<u8>>, E
 
 /// e2ee.js openBytes(key, sealed, aad).
 pub fn open_sealed_aad(key: &[u8; 32], sealed: &str, aad: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
-    let (iv, ct) = sealed.split_once(':').ok_or(Error::Format("sealed: no ':'"))?;
+    // `const [iv, ct] = sealed.split(':')`: parts after the second are ignored, as e2ee.js ignores them.
+    let mut parts = sealed.split(':');
+    let (Some(iv), Some(ct)) = (parts.next(), parts.next()) else { return Err(Error::Format("sealed: no ':'")) };
     let iv = unb64(iv)?;
     if iv.len() != 12 {
         return Err(Error::Format("sealed: iv length"));

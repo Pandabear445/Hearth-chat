@@ -150,9 +150,13 @@ pub fn open_vault(key: &VaultKey, kind: &str, id: &str, text: &str) -> Result<Va
 }
 
 /// Sets `pad` in a list's body so its JSON is a multiple of `step` bytes (my-reels.js, personal-names.js,
-/// wordfilter-app.js save()): `pad` counts in the size as "" first, then gets that many spaces more.
+/// wordfilter-app.js save()): `pad` counts in the size as "" first, then gets that many spaces more. A `step` of 0
+/// means no padding (`pad` is ""), never a panic.
 pub fn pad_vault_body(body: &mut Map<String, Value>, step: usize) {
     body.insert("pad".into(), Value::String(String::new()));
+    if step == 0 {
+        return;
+    }
     let size = jscompat::stringify(&Value::Object(body.clone())).len();
     body.insert("pad".into(), Value::String(" ".repeat((step - size % step) % step)));
 }
@@ -426,10 +430,27 @@ mod tests {
         body.insert("names".into(), json!({"u_1": "Mum 💛"}));
         pad_vault_body(&mut body, NICKNAMES_PAD);
         assert_eq!(jscompat::stringify(&Value::Object(body)).len() % NICKNAMES_PAD, 0);
+        let mut zero = Map::new();
+        zero.insert("v".into(), json!(1));
+        pad_vault_body(&mut zero, 0);
+        assert_eq!(zero["pad"], json!(""), "step 0 pads nothing instead of dividing by zero");
         for c in v["vaultBodies"].as_array().unwrap() {
             let mut b = c["in"].as_object().unwrap().clone();
             pad_vault_body(&mut b, c["step"].as_u64().unwrap() as usize);
             assert_eq!(Value::Object(b), c["out"]);
+        }
+    }
+
+    #[test]
+    fn vault_items_json_parse_reads_open_here_too() {
+        let v = vectors("blobs.json");
+        let key = vault_key(&secret(&v["keys"]["alice"]));
+        let list = v["vaultOdd"].as_array().unwrap();
+        assert!(list.len() >= 6);
+        for c in list {
+            let got = open_vault(&key, s(&c["kind"]), s(&c["id"]), s(&c["text"]))
+                .unwrap_or_else(|e| panic!("{}: e2ee.js opens it, Rust: {e}", s(&c["text"])));
+            assert_eq!(jscompat::stringify(&got), s(&c["expect"]));
         }
     }
 

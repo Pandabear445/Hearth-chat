@@ -1,4 +1,4 @@
-// Reverse harness, e2ee.js side: the real e2ee.js opens every group-key wrap (w1, w2), key check and c2 message the
+// Reverse harness, e2ee.js side: the real e2ee.js opens every group-key wrap (w1, w2), key check, c2 message and tc1 tag the
 // Rust core made (group-reverse), checks Rust's ECDSA signatures and padding, and must refuse each wrap under another
 // epoch or for another recipient, and each message in another channel or by another author.
 // Usage: node group-verify.mjs <out/group.json> <from-rust.json>
@@ -38,4 +38,17 @@ for (const c of r.c2) {
   n.c2++;
   for (const p of [() => open({ channelId: c.channelId + 'x' }), () => open({ authorId: 'bob' })]) { assert.ok(await refused(p)); n.refused++; }
 }
-console.log(`JS: opened ${n.w1} w1, ${n.w2} w2 and ${n.c2} c2 made by Rust (signatures, key checks, padding all match); refused ${n.refused} moved copies`);
+n.tc1 = 0;
+for (const c of r.tc1) {
+  const raw = new Uint8Array(Buffer.from(c.raw, 'base64'));
+  const place = { channelId: c.channelId, messageId: c.messageId, fileIndex: c.fileIndex, tagId: c.tagId, authorId: 'alice' };
+  const open = (over = {}) => E.decryptGroupTag({ raw, serverId: 's', ...place, authorSignPub: alice.signPublicKey, text: c.text, ...over });
+  const got = await open();
+  assert.deepEqual(got.payload, c.payload);
+  assert.equal(got.verified, true, 'Rust tag signature verified by WebCrypto');
+  assert.equal(E.tagEpoch(c.text), c.epoch);
+  assert.equal(Buffer.from(c.text.split(':')[4], 'base64').length, 256 + 16, 'padded to exactly 256 bytes');
+  n.tc1++;
+  for (const p of [() => open({ messageId: c.messageId + 'x' }), () => open({ fileIndex: c.fileIndex + 1 }), () => open({ tagId: c.tagId + 'x' }), () => open({ authorId: 'bob' }), () => open({ channelId: c.channelId + 'x' })]) { assert.ok(await refused(p)); n.refused++; }
+}
+console.log(`JS: opened ${n.w1} w1, ${n.w2} w2, ${n.c2} c2 and ${n.tc1} tc1 made by Rust (signatures, key checks, padding all match); refused ${n.refused} moved copies`);

@@ -472,7 +472,7 @@ for (let i = 0; i < 3; i++) {
 }
 
 // ================================================================== dm.json
-const dm = { people: Object.fromEntries(PEOPLE.map((n) => [n, pub(people[n])])), d2: [], v1: [], v1Files: [], d3: [], negative: [], badPqKey: [], td1: [], lkd1: [], satelliteNegative: [] };
+const dm = { people: Object.fromEntries(PEOPLE.map((n) => [n, pub(people[n])])), d2: [], v1: [], v1Files: [], d3: [], negative: [], respelled: [], badPqKey: [], td1: [], lkd1: [], satelliteNegative: [] };
 // Payloads: the JSON text e2ee.js pads is JSON.stringify(payload); sizes chosen at the padding steps.
 const withLen = (n) => { const p = { t: 'x'.repeat(n - 8) }; if (JSON.stringify(p).length !== n) throw new Error('len'); return p; };
 const PAYLOADS = [
@@ -547,6 +547,24 @@ for (const [name, payload] of PAYLOADS.filter(([n]) => ['short', 'unicode and bi
   ];
   for (const [name, text, me, them, dmId, authorId] of d2neg) {
     dm.negative.push(await negative(name, { kind: 'd2', text, me, them, dmId, authorId }, () => E.decryptDm({ myPriv: people[me]._priv, theirPub: people[them].publicKey, dmId, authorId, text })));
+  }
+  // Spellings e2ee.js opens: d2 and v1 are not signed, so only AES-GCM guards them, and it guards the decoded bytes,
+  // not their base64 spelling (atob forgives padding left out and the bits it drops); parts after the ones decryptDm
+  // and openBytes read are ignored. A stricter reader would let a server make chosen messages unreadable on one client.
+  const B64ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const respell = (x) => { const body = x.replace(/=+$/, ''); const i = body.length - 1; return body.slice(0, i) + B64ABC[B64ABC.indexOf(body[i]) ^ 1] + x.slice(body.length); };
+  const v1 = dm.v1[0].text;
+  const [, v1iv, v1ct] = v1.split(':');
+  for (const [name, text] of [
+    ['d2 with a part after the ciphertext', d2 + ':x'],
+    ['d2 ciphertext respelled (bits atob drops)', ['d2', salt, iv, respell(ct)].join(':')],
+    ['d2 salt without its padding', ['d2', salt.replace(/=+$/, ''), iv, ct].join(':')],
+    ['d2 iv with a space in it', ['d2', salt, iv.slice(0, 4) + ' ' + iv.slice(4), ct].join(':')],
+    ['v1 with a part after the ciphertext', v1 + ':x'],
+    ['v1 ciphertext respelled (bits atob drops)', ['v1', v1iv, respell(v1ct)].join(':')],
+  ]) {
+    const got = await E.decryptDm({ myPriv: people.bob._priv, theirPub: alice.publicKey, dmId: DM, authorId: alice.id, text });
+    dm.respelled.push({ name, text, me: 'bob', them: 'alice', dmId: DM, authorId: alice.id, payloadJson: JSON.stringify(got.payload), legacy: !!got.legacy });
   }
   const d3 = dm.d3[0].text;
   const p = d3.split(':');

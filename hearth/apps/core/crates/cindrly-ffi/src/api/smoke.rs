@@ -25,10 +25,13 @@ pub struct DerivedKeys {
 /// Derives the account keys from a password and kdf salt (Argon2id, as e2ee.js deriveKeys()). It takes a moment, so
 /// flutter_rust_bridge runs it on a worker thread and Dart gets a Future. The wrapKey stays in Rust and is wiped.
 pub fn derive_account_keys(password: String, salt_b64: String) -> Result<DerivedKeys, String> {
+    // The password as it came over the bridge is wiped when this returns, not only the NFKC copy kdf makes.
+    let password = zeroize::Zeroizing::new(password);
     let start = std::time::Instant::now();
-    let keys = kdf::derive_argon2id(&password, &salt_b64).map_err(|e| e.to_string())?;
+    let mut keys = kdf::derive_argon2id(&password, &salt_b64).map_err(|e| e.to_string())?;
     Ok(DerivedKeys {
-        auth_key_hex: keys.auth_key_hex.clone(),
+        // Moved, not copied: the only other copy is the one Dart receives.
+        auth_key_hex: std::mem::take(&mut *keys.auth_key_hex),
         millis: start.elapsed().as_millis().min(u32::MAX as u128) as u32,
     })
 }

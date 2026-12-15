@@ -19,13 +19,11 @@ pbkdf2.workspace = true
 sha2.workspace = true
 unicode-normalization.workspace = true
 zeroize.workspace = true
-ml-kem = { workspace = true, features = ["zeroize"] }
 hmac.workspace = true
 subtle.workspace = true
 # JSON in JavaScript's key order, so padded payloads are byte for byte the same (M1-C files, blobs, push).
 serde_json = { workspace = true, features = ["preserve_order"] }
 serde.workspace = true
-kem.workspace = true
 
 [features]
 # Functions that take caller-chosen randomness (ML-KEM m, IVs, ephemeral keys), for the known-answer tests and
@@ -36,6 +34,7 @@ test-vectors = []
 serde_json.workspace = true
 # The crate's own integration tests (tests/*.rs) need the test-vectors functions.
 cindrly-crypto = { path = ".", features = ["test-vectors"] }
+# RustCrypto ml-kem: only a cross-check of libcrux in the tests (tests/mlkem.rs); the app runs libcrux alone.
 ml-kem.workspace = true
 kem.workspace = true
 proptest.workspace = true
