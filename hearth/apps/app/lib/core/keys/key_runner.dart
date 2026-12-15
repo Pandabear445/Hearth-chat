@@ -400,46 +400,68 @@ class KeyRunner extends ChangeNotifier implements GroupKeys {
   }
 }
 
-/// Starts the KeyRunner for an account whose trust policy is the Rust key manager (KeysTrustPolicy), after its
-/// /bootstrap (or the stored rows when offline) was applied, and makes it the account's [GroupKeys]. Returns null
-/// for any other policy (the tests' TofuTrustPolicy), which keeps LegacyGroupKeys.
-Future<KeyRunner?> startKeyRunner(Account a, {Schedule? schedule}) async {
+/// The KeyRunner for an account whose trust policy is the Rust key manager (KeysTrustPolicy), or null for any other
+/// policy (the tests' TofuTrustPolicy keeps LegacyGroupKeys). Made at once (the screens can ask it); [KeyRunner.start]
+/// then takes over the account's keys.
+KeyRunner? keyRunnerFor(Account a, {Schedule? schedule}) {
   final policy = a.trust;
-  final uid = a.userId;
-  if (policy is! KeysTrustPolicy || uid == null) return null;
-  final engine = RustKeyEngine(policy.store);
-  final runner = KeyRunner(engine: engine, api: a.api, db: a.db, feed: policy.feed, schedule: schedule);
-  engine.holdPqSeed(await a.secure.read(SecureKeys.pqSeed));
-  final boot = a.sync.lastBootstrap;
-  var me = boot == null ? null : asMap(boot['me']);
-  final rows = await a.db.select(a.db.users).get();
-  if (me == null || me['id'] != uid) {
-    final row = rows.where((r) => r.id == uid).firstOrNull;
-    me = {..._json(row?.json), 'id': uid, 'publicKey': row?.publicKey, 'signPublicKey': row?.signPublicKey};
-  }
-  final sign = await a.secure.read(SecureKeys.signing);
-  if (sign != null) {
-    try {
-      await runner._handleAll(engine.adoptSigningKey(jsonEncode(me), sign));
-    } catch (e) {
-      // Not proven: the safety screens say so (trustSummary.ownProven); server keys still load.
-      runner.log.add('own keys: not proven');
-    }
-  }
+  if (policy is! KeysTrustPolicy || a.userId == null) return null;
+  final runner = KeyRunner(engine: RustKeyEngine(policy.store), api: a.api, db: a.db, feed: policy.feed, schedule: schedule);
   policy.onWarning = runner.warn;
-  final users = <String, Object?>{
-    for (final r in rows)
-      if (r.id != uid)
-        r.id: {..._json(r.json), 'id': r.id, 'publicKey': ?r.publicKey, 'signPublicKey': ?r.signPublicKey},
-    ...?(boot == null ? null : asMap(boot['users'])),
-  };
-  await runner.takeBootstrap({'me': me, 'users': users});
-  for (final k in asMap(boot?['keyStates']).values) {
-    await runner.onKeyState(asMap(k));
-  }
-  runner.attach(a.sync);
-  a.keys = runner;
   return runner;
+}
+
+extension KeyRunnerStart on KeyRunner {
+  /// After the account's /bootstrap (or the stored rows when offline) was applied: proves and takes this account's
+  /// signing key, gives the key manager the lists and records, applies the bootstrap's key states and becomes the
+  /// account's [GroupKeys]. Key states that arrive meanwhile still reach LegacyGroupKeys and are replayed here.
+  Future<void> start(Account a) async {
+    final uid = a.userId;
+    if (uid == null) return;
+    final early = <Map<String, dynamic>>[];
+    Future<void> catcher(String name, Object? data) async {
+      if (name == 'keys:state') early.add(asMap(data));
+    }
+
+    a.sync.eventObservers.add(catcher);
+    try {
+      engine.holdPqSeed(await a.secure.read(SecureKeys.pqSeed));
+      final boot = a.sync.lastBootstrap;
+      var me = boot == null ? null : asMap(boot['me']);
+      final rows = await a.db.select(a.db.users).get();
+      if (me == null || me['id'] != uid) {
+        final row = rows.where((r) => r.id == uid).firstOrNull;
+        me = {..._json(row?.json), 'id': uid, 'publicKey': row?.publicKey, 'signPublicKey': row?.signPublicKey};
+      }
+      final sign = await a.secure.read(SecureKeys.signing);
+      if (sign != null) {
+        try {
+          await _handleAll(engine.adoptSigningKey(jsonEncode(me), sign));
+        } catch (e) {
+          // Not proven: the safety screens say so (trustSummary.ownProven); server keys still load.
+          this.log.add('own keys: not proven');
+        }
+      }
+      final users = <String, Object?>{
+        for (final r in rows)
+          if (r.id != uid)
+            r.id: {..._json(r.json), 'id': r.id, 'publicKey': ?r.publicKey, 'signPublicKey': ?r.signPublicKey},
+        ...?(boot == null ? null : asMap(boot['users'])),
+      };
+      await takeBootstrap({'me': me, 'users': users});
+      for (final k in asMap(boot?['keyStates']).values) {
+        await onKeyState(asMap(k));
+      }
+      attach(a.sync);
+      a.keys = this;
+    } finally {
+      a.sync.eventObservers.remove(catcher);
+    }
+    for (final k in early) {
+      await onKeyState(k);
+    }
+    changed();
+  }
 }
 
 Map<String, dynamic> _json(String? s) {

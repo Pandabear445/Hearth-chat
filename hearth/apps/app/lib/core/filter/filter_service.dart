@@ -128,7 +128,7 @@ class FilterService implements ContentFilterPort {
     required this.api,
     required this.db,
     required this.myId,
-    required this.identity,
+    this.identity,
     this.core = const RustFilterCore(),
   });
 
@@ -137,7 +137,7 @@ class FilterService implements ContentFilterPort {
   final String myId;
 
   /// The identity key the vault key is derived from (in Rust), or null when this device has none.
-  final Uint8List? identity;
+  Uint8List? identity;
   final FilterCore core;
 
   final _changed = _Notifier();
