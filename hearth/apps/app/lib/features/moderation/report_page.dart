@@ -125,9 +125,12 @@ class _ReportPageState extends State<ReportPage> {
       if (!mounted) return;
       toast(context, 'Thanks — the admins have your report.');
       final offer = !widget.service.blockedNow(s.userId);
+      // The page goes away; the block question is asked over what stays (the navigator's own context).
+      final host = Navigator.of(context).context;
+      setState(() => _busy = false);
       widget.onClose();
       // Offers to block them too, as the web does.
-      if (offer && mounted) await confirmBlock(context, widget.service, s.userId, s.name);
+      if (offer && host.mounted) await confirmBlock(host, widget.service, s.userId, s.name);
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -179,7 +182,15 @@ class _ReportPageState extends State<ReportPage> {
               runSpacing: 6,
               children: [
                 for (final e in reportCategories.entries)
-                  _CategoryCard(value: e.key, label: e.value, selected: _category == e.key),
+                  _CategoryCard(
+                    value: e.key,
+                    label: e.value,
+                    selected: _category == e.key,
+                    onTap: () => setState(() {
+                      _category = e.key;
+                      _error = null;
+                    }),
+                  ),
               ],
             ),
           ),
@@ -233,26 +244,31 @@ class _ReportPageState extends State<ReportPage> {
 }
 
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({required this.value, required this.label, required this.selected});
+  const _CategoryCard({required this.value, required this.label, required this.selected, required this.onTap});
   final String value;
   final String label;
   final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(Sizes.rMd),
-        border: Border.all(color: selected ? t.accent : t.line),
-      ),
-      padding: const EdgeInsets.only(right: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Radio<String>(value: value),
-          Text(label, style: CindrlyText(t).small.copyWith(color: t.text)),
-        ],
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(Sizes.rMd),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(Sizes.rMd),
+          border: Border.all(color: selected ? t.accent : t.line),
+        ),
+        padding: const EdgeInsets.only(right: 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Radio<String>(value: value),
+            Text(label, style: CindrlyText(t).small.copyWith(color: t.text)),
+          ],
+        ),
       ),
     );
   }

@@ -254,7 +254,13 @@ HttpReply Function(Req r) routes(Map<String, Object> m) => (r) {
 
 /// TestFrame with the toaster inside the Navigator (its Dismiss button has a tooltip, which needs an Overlay).
 class TrustFrame extends StatelessWidget {
-  const TrustFrame({super.key, required this.world, required this.child, this.session, this.brightness = Brightness.dark});
+  const TrustFrame({
+    super.key,
+    required this.world,
+    required this.child,
+    this.session,
+    this.brightness = Brightness.dark,
+  });
   final TestWorld world;
   final Widget child;
   final Session? session;
@@ -266,8 +272,10 @@ class TrustFrame extends StatelessWidget {
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: buildTheme(brightness),
-      builder: (context, child) =>
-          Theme(data: buildTheme(brightness, phone: MediaQuery.sizeOf(context).width <= 760), child: child!),
+      builder: (context, child) => Theme(
+        data: buildTheme(brightness, phone: MediaQuery.sizeOf(context).width <= 760),
+        child: child!,
+      ),
       home: Toaster(
         controller: world.services.toaster,
         child: session == null ? child : SessionScope(session: session!, child: child),

@@ -47,24 +47,39 @@ Future<({AppSession s, FakeKeyEngine engine, FakeTransport http, TestWorld world
   final world = TestWorld.create();
   late ({AppSession s, FakeKeyEngine engine, FakeFilterCore core, FakeTransport http}) a;
   await tester.runAsync(() async {
-    a = await trustAccount(world, engine: engine, route: routes({'GET /users/u_sam': {'id': 'u_sam'}, ...answers}));
+    a = await trustAccount(
+      world,
+      engine: engine,
+      route: routes({
+        'GET /users/u_sam': {'id': 'u_sam'},
+        ...answers,
+      }),
+    );
     await a.s.db.into(a.s.db.users).insert(UsersCompanion.insert(id: 'u_sam', username: const Value('sam')));
   });
   addTearDown(() => tester.runAsync(world.dispose));
   return (s: a.s, engine: a.engine, http: a.http, world: world);
 }
 
-Future<void> _pump(WidgetTester tester, TestWorld world, Session s, Widget child, {Brightness b = Brightness.dark}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  TestWorld world,
+  Session s,
+  Widget child, {
+  Brightness b = Brightness.dark,
+}) async {
   await tester.pumpWidget(TrustFrame(world: world, session: s, brightness: b, child: child));
   await settle(tester);
   await settle(tester);
 }
 
-FakeKeyEngine _engine({bool changed = false, bool vouch = false}) => FakeKeyEngine()
-  ..view = SafetyView(groups: sampleGroups, changed: changed, vouch: vouch, madeTheLink: false, meAwaiting: false);
+FakeKeyEngine _engine({bool changed = false, bool vouch = false}) =>
+    FakeKeyEngine()
+      ..view = SafetyView(groups: sampleGroups, changed: changed, vouch: vouch, madeTheLink: false, meAwaiting: false);
 
-Widget _page(Session s, String uid, {VoidCallback? onClose}) =>
-    OverlayHost(child: SafetyNumberPage(userId: uid, service: s.service<TrustService>(), onClose: onClose ?? () {}));
+Widget _page(Session s, String uid, {VoidCallback? onClose}) => OverlayHost(
+  child: SafetyNumberPage(userId: uid, service: s.service<TrustService>(), onClose: onClose ?? () {}),
+);
 
 void main() {
   goldenMatrix('safety_number', (tester, c) async {
@@ -159,7 +174,9 @@ void main() {
       await tester.pumpWidget(
         TrustFrame(
           world: world,
-          child: Scaffold(body: GetVerifiedBody(verifiers: v, onCompare: opened.add)),
+          child: Scaffold(
+            body: GetVerifiedBody(verifiers: v, onCompare: opened.add),
+          ),
         ),
       );
     }
@@ -168,7 +185,14 @@ void main() {
     expect(find.text('You’re verified everywhere already.'), findsOneWidget);
     await show(const Verifiers(waiting: true, people: []));
     expect(find.textContaining('Ask an admin of this Cindrly server to verify you'), findsOneWidget);
-    await show(const Verifiers(waiting: true, people: [Verifier('u1', 'Alex', ['Ember Hall'])]));
+    await show(
+      const Verifiers(
+        waiting: true,
+        people: [
+          Verifier('u1', 'Alex', ['Ember Hall']),
+        ],
+      ),
+    );
     await tester.tap(find.text('Compare safety numbers'));
     expect(opened, ['u1']);
   });
