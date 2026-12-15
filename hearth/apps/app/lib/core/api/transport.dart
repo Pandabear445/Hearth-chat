@@ -18,8 +18,8 @@ class HttpReply {
 /// this machine (loopback: the test servers) or with [allowInsecure] (a debug build pointed at a LAN server).
 /// Throws ArgumentError otherwise.
 ///
-/// TODO(M4): certificate pinning (proposal-kmp.md). Until then IoTransport and ioConnector trust the platform's
-/// store; the app must hand them the pinned HttpClient once it exists.
+/// Certificate pinning (M4) is lib/core/net/pinning.dart: the app hands IoTransport and ioConnector the same pinned
+/// HttpClient for an origin.
 void requireSecureBase(Uri base, {bool allowInsecure = false}) {
   if (allowInsecure) return;
   final scheme = base.scheme.toLowerCase();

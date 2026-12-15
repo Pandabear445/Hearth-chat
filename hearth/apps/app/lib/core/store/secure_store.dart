@@ -1,6 +1,7 @@
 // Where secrets live: the session token, this device's private keys (identity, signing, post-quantum seed) and the
-// local database's SQLCipher key. On a device this is the platform keystore (Keychain, Android Keystore, DPAPI /
-// libsecret), wired up with the UI in a later milestone; tests and the headless client use the in-memory one.
+// local database's SQLCipher key. On a device this is the platform keystore (device_secure_store.dart: Keychain,
+// Android Keystore, DPAPI, libsecret); tests and the headless client use the in-memory one. Each signed-in account
+// sees only its own part of it (PrefixedSecureStore), so signing one account out never touches another.
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -12,6 +13,32 @@ abstract class SecureStore {
 
   /// Removes everything (signing out of the account on this device).
   Future<void> clear();
+}
+
+/// A store that can list its names (what PrefixedSecureStore needs to clear only its own part).
+abstract class ListableSecureStore implements SecureStore {
+  Future<List<String>> names();
+}
+
+/// One account's part of a shared store: every name gets [prefix] (`acct/<accountKey>/`), and [clear] removes only
+/// names with that prefix.
+class PrefixedSecureStore implements SecureStore {
+  PrefixedSecureStore(this.inner, this.prefix) : assert(prefix.isNotEmpty);
+  final ListableSecureStore inner;
+  final String prefix;
+
+  @override
+  Future<Uint8List?> read(String key) => inner.read('$prefix$key');
+  @override
+  Future<void> write(String key, Uint8List value) => inner.write('$prefix$key', value);
+  @override
+  Future<void> delete(String key) => inner.delete('$prefix$key');
+  @override
+  Future<void> clear() async {
+    for (final n in await inner.names()) {
+      if (n.startsWith(prefix)) await inner.delete(n);
+    }
+  }
 }
 
 extension SecureStoreText on SecureStore {
@@ -43,7 +70,7 @@ class SecureKeys {
   static String deviceNote(String username) => 'device.${username.toLowerCase()}';
 }
 
-class InMemorySecureStore implements SecureStore {
+class InMemorySecureStore implements ListableSecureStore {
   final _m = <String, Uint8List>{};
 
   @override
@@ -62,4 +89,7 @@ class InMemorySecureStore implements SecureStore {
   Future<void> clear() async => _m.clear();
 
   Iterable<String> get keys => _m.keys;
+
+  @override
+  Future<List<String>> names() async => _m.keys.toList();
 }

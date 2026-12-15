@@ -1,0 +1,142 @@
+// The custom title bar on Windows and Linux (M4 spec §3.2), consistent with the Electron app's (desktop/main.js,
+// titlebar.html): 32 px, a "Cindrly" button on the left that opens the app menu, the rest of the strip drags the
+// window (double-click maximises), and minimise / maximise-restore / close at 46 px each on the right (close turns
+// red on hover). The runner does the window work through `cindrly/window` (lib/app/platform/window.dart).
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/platform/window.dart';
+import '../icons/icons.dart';
+import '../theme/text.dart';
+import '../theme/tokens.dart';
+
+class TitleBar extends StatelessWidget {
+  const TitleBar({super.key, required this.window, this.menu = const []});
+  final WindowControls window;
+
+  /// The app menu's entries (the same as the macOS menu bar's).
+  final List<PopupMenuEntry<VoidCallback>> menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return ValueListenableBuilder<WindowState>(
+      valueListenable: window.state,
+      builder: (context, s, _) {
+        final fg = s.focused ? t.titleBarText : t.titleBarTextInactive;
+        return Semantics(
+          container: true,
+          label: 'Title bar',
+          child: Container(
+            height: Sizes.titleBarH,
+            color: t.titleBar,
+            child: Row(
+              children: [
+                const SizedBox(width: 6),
+                _AppButton(fg: fg, menu: menu),
+                Expanded(
+                  child: GestureDetector(
+                    key: const ValueKey('titlebar-drag'),
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (_) => window.startDrag(),
+                    onDoubleTap: window.toggleMaximize,
+                  ),
+                ),
+                _CaptionButton(
+                  label: 'Minimize',
+                  icon: CindrlyIcons.minimize,
+                  fg: fg,
+                  onTap: window.minimize,
+                ),
+                _CaptionButton(
+                  label: s.maximized ? 'Restore' : 'Maximize',
+                  icon: s.maximized ? CindrlyIcons.restore : CindrlyIcons.maximize,
+                  fg: fg,
+                  onTap: window.toggleMaximize,
+                ),
+                _CaptionButton(label: 'Close', icon: CindrlyIcons.close, fg: fg, onTap: window.close, close: true),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AppButton extends StatelessWidget {
+  const _AppButton({required this.fg, required this.menu});
+  final Color fg;
+  final List<PopupMenuEntry<VoidCallback>> menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Menu',
+      position: PopupMenuPosition.under,
+      enabled: menu.isNotEmpty,
+      itemBuilder: (_) => menu,
+      onSelected: (f) => f(),
+      child: Container(
+        height: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(4)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FlameMark(size: 16, color: t.accent),
+            const SizedBox(width: 6),
+            Text('Cindrly', style: cindrlyStyle(size: 12, weight: 600, color: fg)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CaptionButton extends StatefulWidget {
+  const _CaptionButton({required this.label, required this.icon, required this.fg, required this.onTap, this.close = false});
+  final String label;
+  final IconData icon;
+  final Color fg;
+  final Future<void> Function() onTap;
+  final bool close;
+
+  @override
+  State<_CaptionButton> createState() => _CaptionButtonState();
+}
+
+class _CaptionButtonState extends State<_CaptionButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final bg = !_hover
+        ? Colors.transparent
+        : widget.close
+        ? const Color(0xFFC42B1C)
+        : (t.isDark ? const Color(0x0FFFFFFF) : const Color(0x0F000000));
+    final fg = _hover && widget.close ? Colors.white : widget.fg;
+    return Semantics(
+      button: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: Container(
+            width: 46,
+            height: Sizes.titleBarH,
+            color: bg,
+            alignment: Alignment.center,
+            child: Icon(widget.icon, size: defaultTargetPlatform == TargetPlatform.windows ? 14 : 15, color: fg),
+          ),
+        ),
+      ),
+    );
+  }
+}
