@@ -363,7 +363,7 @@ class _MessageRowState extends State<MessageRow> {
     final files = m.files;
     if (files.isNotEmpty) out.add(MessageFiles(files: files, pending: m.state != MessageState.ok));
     for (final l in m.links) {
-      out.add(_LinkCardView(card: l, onTap: () => tapLink(context, s, l.url)));
+      out.add(_LinkCardView(card: l, host: cardHost(s, l.url), onTap: () => tapLink(context, s, l.url)));
     }
     final flags = _flags(context, s, text);
     if (flags.isNotEmpty) {
@@ -942,8 +942,12 @@ class _PollCard extends StatelessWidget {
 }
 
 class _LinkCardView extends StatelessWidget {
-  const _LinkCardView({required this.card, required this.onTap});
+  const _LinkCardView({required this.card, required this.host, required this.onTap});
   final LinkCard card;
+
+  /// Where the link really goes, read from its URL by cindrly-render (never the sender's `site`), so a preview can't
+  /// hide it (app.js linkCardEl's news-meta line).
+  final String host;
   final VoidCallback onTap;
 
   @override
@@ -981,7 +985,12 @@ class _LinkCardView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (card.site.isNotEmpty) Text(card.site, style: text.meta),
+                Text(
+                  card.site.isNotEmpty ? card.site : host,
+                  style: text.meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 if (card.title.isNotEmpty)
                   Text.rich(
                     TextSpan(
@@ -992,6 +1001,16 @@ class _LinkCardView extends StatelessWidget {
                   ),
                 if (card.desc.isNotEmpty)
                   Text(card.desc, style: text.small, maxLines: 3, overflow: TextOverflow.ellipsis),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    host,
+                    key: const Key('link-card-host'),
+                    style: text.meta.copyWith(color: t.muted),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
           ),

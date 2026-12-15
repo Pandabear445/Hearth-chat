@@ -267,6 +267,44 @@ void main() {
     expect(w.links.opened.single.toString(), 'http://plain.example/x');
   });
 
+  paneTest('a link card always shows the host read from its URL, whatever the sender’s preview says', (
+    tester,
+    h,
+  ) async {
+    h.w = await pumpPane(
+      tester,
+      history: [
+        MessagesWorld.channelRow(
+          sid(day),
+          'invoice attached https://paypa1-billing.com/x',
+          at: day,
+          extra: {
+            'l': [
+              {'v': 1, 'url': 'https://paypa1-billing.com/x', 'site': 'PayPal', 'title': 'Sign in to PayPal'},
+            ],
+          },
+        ),
+        MessagesWorld.channelRow(
+          sid(day, 1),
+          'read https://www.bbc.co.uk/news/a',
+          author: 'u_kit',
+          at: day + 1000,
+          extra: {
+            'l': [
+              {'v': 1, 'url': 'https://www.bbc.co.uk/news/a', 'title': 'No site given'},
+            ],
+          },
+        ),
+      ],
+    );
+    expect(find.text('PayPal'), findsOneWidget);
+    expect(find.text('No site given', findRichText: true), findsOneWidget);
+    final hosts = tester.widgetList<Text>(find.byKey(const Key('link-card-host'))).map((t) => t.data).toList();
+    expect(hosts, unorderedEquals(['paypa1-billing.com', 'bbc.co.uk']));
+    // With no site, the source line is the host as well.
+    expect(find.text('bbc.co.uk'), findsNWidgets(2));
+  });
+
   paneTest('a composer gate stops sending and says why', (tester, h) async {
     h.w = await pumpPane(
       tester,

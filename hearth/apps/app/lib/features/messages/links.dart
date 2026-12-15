@@ -26,6 +26,18 @@ class SystemLinkOpener implements LinkOpener {
   }
 }
 
+/// The host a link card shows under its text, computed from [url] by cindrly-render (the whole URL when it has no
+/// host to show).
+String cardHost(Session s, String url) {
+  final h = r
+      .safeLink(
+        url: url,
+        ctx: r.LinkCtx(origin: s.origin.toString()),
+      )
+      .hostLabel;
+  return h.isEmpty ? url : h;
+}
+
 Future<void> tapLink(BuildContext context, Session s, String url) async {
   final v = r.safeLink(
     url: url,
