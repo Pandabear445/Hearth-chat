@@ -178,6 +178,8 @@ class ListsService implements ListsActions {
   /// L14: leave a server or group (the events remove it; TRUST's key manager rotates).
   Future<void> leave(String serverId) async {
     await s.api.post('/servers/$serverId/leave');
+    // The server's server:remove follows; applying it now keeps the list right when the socket is slow.
+    await s.sync.apply('server:remove', {'serverId': serverId});
     final l = s.nav.location.value;
     final inIt = switch (l) {
       ServerHomeLocation(:final serverId) => serverId,
