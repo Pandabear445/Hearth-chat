@@ -4,8 +4,13 @@
 //! rest of the formats (docs/NATIVE-APPS-PLAN.md section 2). Every format is checked against vectors made by the real
 //! e2ee.js (apps/vectors).
 
+pub mod dm;
+pub mod identity;
 pub mod kdf;
 pub mod keys;
+pub mod recovery;
+pub mod safety;
+pub mod sign;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 

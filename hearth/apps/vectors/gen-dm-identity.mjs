@@ -478,6 +478,7 @@ const withLen = (n) => { const p = { t: 'x'.repeat(n - 8) }; if (JSON.stringify(
 const PAYLOADS = [
   ['short', { t: 'hi' }],
   ['unicode and binding', { t: 'héllo 🔥 — ＷＩＤＥ\n"quoted"\\', u: 'AAAAAAAAAAAAAAAAAAAAAA', r: null, th: null, ts: 1765700000000, v: 0 }],
+  ['lone surrogate (a cut emoji)', { t: 'cut \ud83d' }],
   ['255 bytes', withLen(255)],
   ['256 bytes', withLen(256)],
   ['4095 bytes', withLen(4095)],

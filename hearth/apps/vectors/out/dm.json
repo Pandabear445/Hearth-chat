@@ -89,6 +89,19 @@
    "text": "d2:WsTn77ZV3cApTfYDOI+xIpeTJU4c2FNhprhuGgJCSnc=:SsrxjU4MngJVWtZk:3e0oyJOFP3k+aV26PZxqEadDjr5ebIIumo8DNXXGxYOswXnm5b+kvi/a7PhQx5BScBUUy0mhkIlGXqW1blXq0iCSEDHxHTOKiG0DvvlQKAv5o/jaOtsLjrtjjYWbhdZZhx7BVD7mIpXYu1WNtBttNotq5q0EmMx17aq/QIKTVsHJp4e1mGZ1w5ktxi+WKLmnUw/6ke5YVh8XAMe2hETkZWVHi7H4zQZXXe51o4PCg3WrbWpzida0kHvS7/e/8nY3YlH8f/szZFAnEMoZNfX5psy+mTWewEcs9Cr0wmb2sYm73i7RuQrlm7TI0ThY7VoFUc3aD7tDejUbMZJ9D5LTKYxMCeCaAklY7f5A/uydfls="
   },
   {
+   "name": "lone surrogate (a cut emoji)",
+   "dmId": "dm_alice_bob",
+   "from": "alice",
+   "to": "bob",
+   "authorId": "u_alice",
+   "payloadJson": "{\"t\":\"cut \\ud83d\"}",
+   "rand": [
+    "JgMqCTnXgFuMIRcVURF1AK9WiimxyWxrmpYZ1F0gw04=",
+    "n3DzpP88CVIXhlF2"
+   ],
+   "text": "d2:JgMqCTnXgFuMIRcVURF1AK9WiimxyWxrmpYZ1F0gw04=:n3DzpP88CVIXhlF2:73RrZaYdQ5LUgZEFYnQZ/NK2ztMXssT/hnF6SkRh5gUiVHEuG+2gcQutZ2pKEDsWj2ovobL5YEIBjMPlMzY8+QRXzwvg4X5J4jssEkidlGzz7OdPlHxBPScj7cIeWsEXINlagDnkKESKR9tvJX/SKN53NF1hyQJmdLiEMqOOtxZTh2Gzoz+/FjOzdgQwv5fEwOYHYHqIr5SpWkN7vn7sok/ANTq7rGmiW9yMSNxdjPjD+RGpJbzmHvdG9LovolKVOBqzH72xC8d3zjkpOtpyf186euDWJVB11dBi7i0jGu74lkBurz4ksz4tIsXeACRKV4rmMEBQdn/olOLjJcBG++u/0tZX4VBVsalUL/t9x9M="
+  },
+  {
    "name": "255 bytes",
    "dmId": "dm_alice_bob",
    "from": "alice",

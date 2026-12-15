@@ -42,12 +42,6 @@ pub(crate) fn seal_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> Strin
     seal_inner(key, iv, plain, b"")
 }
 
-/// [`seal_aad`] with a chosen IV, for the same reason only in tests.
-#[cfg(test)]
-pub(crate) fn seal_aad_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8], aad: &str) -> String {
-    seal_inner(key, iv, plain, aad.as_bytes())
-}
-
 fn random_iv() -> [u8; 12] {
     use rand_core::{OsRng, RngCore};
     let mut iv = [0u8; 12];
@@ -55,7 +49,7 @@ fn random_iv() -> [u8; 12] {
     iv
 }
 
-fn seal_inner(key: &[u8; 32], iv: &[u8; 12], plain: &[u8], aad: &[u8]) -> String {
+pub(crate) fn seal_inner(key: &[u8; 32], iv: &[u8; 12], plain: &[u8], aad: &[u8]) -> String {
     let cipher = Aes256Gcm::new(key.into());
     let ct = cipher.encrypt(Nonce::from_slice(iv), Payload { msg: plain, aad }).expect("AES-GCM seals any length");
     format!("{}:{}", b64(iv), b64(&ct))
