@@ -304,6 +304,8 @@ version = "0.1.0"
 dependencies = [
  "cindrly-crypto",
  "flutter_rust_bridge",
+ "p256",
+ "serde_json",
  "zeroize",
 ]
 

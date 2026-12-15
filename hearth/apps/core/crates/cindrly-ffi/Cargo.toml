@@ -17,6 +17,9 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 cindrly-crypto.workspace = true
 flutter_rust_bridge.workspace = true
 zeroize.workspace = true
+# M3 (src/api/proto.rs): key types and payload JSON.
+p256.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
