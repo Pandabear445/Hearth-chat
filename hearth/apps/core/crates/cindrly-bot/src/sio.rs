@@ -10,7 +10,7 @@
 //!              after the type (and after "<n>-" for binary packets)
 
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::ErrorKind;
 use std::net::TcpStream;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -37,6 +37,20 @@ pub enum SioEvent {
 enum Out {
     Emit(String, Vec<Value>, Option<Sender<Vec<Value>>>),
     Close,
+}
+
+/// An emit waiting for the connection: (event name, arguments, where its acknowledgement goes).
+type Held = (String, Vec<Value>, Option<Sender<Vec<Value>>>);
+
+/// How many emits wait for the connection at most (socket.io-client's sendBuffer has no limit; a test bot that
+/// floods while down would otherwise replay all of it at once and be dropped again). The oldest go first.
+const MAX_HELD: usize = 1000;
+
+fn hold(held: &mut VecDeque<Held>, e: Held) {
+    if held.len() >= MAX_HELD {
+        held.pop_front();
+    }
+    held.push_back(e);
 }
 
 /// conn.js's decision after a close or a refusal: reconnect after a delay, or treat it as a sign-out.
@@ -225,6 +239,9 @@ pub fn decode(s: &str) -> Option<Packet> {
 
 fn run(opts: Options, out: Receiver<Out>, ev: Sender<SioEvent>) {
     let mut attempt = 0u32;
+    // Emits made while there is no connection (between sessions, or before the server's CONNECT ack): sent once
+    // the namespace is connected, never thrown away.
+    let mut held: VecDeque<Held> = VecDeque::new();
     let mut seed = 0x9e37_79b9_7f4a_7c15u64;
     let mut jitter = move || {
         seed ^= seed << 13;
@@ -234,7 +251,7 @@ fn run(opts: Options, out: Receiver<Out>, ev: Sender<SioEvent>) {
     };
     loop {
         let token_used = opts.token.lock().map(|t| t.clone()).unwrap_or_default();
-        let next = match session(&opts, &token_used, &out, &ev) {
+        let next = match session(&opts, &token_used, &out, &ev, &mut held) {
             Ended::Closed => return,
             Ended::Refused(msg) => {
                 let _ = ev.send(SioEvent::ConnectError(msg.clone()));
@@ -278,10 +295,14 @@ fn run(opts: Options, out: Receiver<Out>, ev: Sender<SioEvent>) {
         if !opts.reconnect {
             return;
         }
-        // Wait, but stop at once if the owner closes.
-        match out.recv_timeout(wait) {
-            Ok(Out::Close) | Err(RecvTimeoutError::Disconnected) => return,
-            _ => {}
+        // Wait, but stop at once if the owner closes; emits made meanwhile wait for the next connection.
+        let until = Instant::now() + wait;
+        loop {
+            match out.recv_timeout(until.saturating_duration_since(Instant::now())) {
+                Ok(Out::Close) | Err(RecvTimeoutError::Disconnected) => return,
+                Ok(Out::Emit(name, args, ack)) => hold(&mut held, (name, args, ack)),
+                Err(RecvTimeoutError::Timeout) => break,
+            }
         }
     }
 }
@@ -301,13 +322,22 @@ fn open(opts: &Options) -> Result<Ws, String> {
         req.headers_mut().insert(name, v.parse().map_err(|_| "bad header")?);
     }
     let (ws, _) = tungstenite::connect(req).map_err(|e| e.to_string())?;
+    // (tungstenite is built without TLS here: ws:// only, so the plain stream is the only one there is. With a TLS
+    // feature on, its inner TcpStream needs the same read timeout, or a read blocks until the next server frame.)
+    #[allow(irrefutable_let_patterns)]
     if let MaybeTlsStream::Plain(s) = ws.get_ref() {
         s.set_read_timeout(Some(Duration::from_millis(50))).map_err(|e| e.to_string())?;
     }
     Ok(ws)
 }
 
-fn session(opts: &Options, token: &str, out: &Receiver<Out>, ev: &Sender<SioEvent>) -> Ended {
+fn session(
+    opts: &Options,
+    token: &str,
+    out: &Receiver<Out>,
+    ev: &Sender<SioEvent>,
+    held: &mut VecDeque<Held>,
+) -> Ended {
     let mut ws = match open(opts) {
         Ok(ws) => ws,
         Err(e) => return Ended::Down(format!("transport error: {e}"), false, false),
@@ -328,22 +358,25 @@ fn session(opts: &Options, token: &str, out: &Receiver<Out>, ev: &Sender<SioEven
                     let _ = ws.close(None);
                     return Ended::Closed;
                 }
-                Out::Emit(name, args, ack) => {
-                    let mut data = vec![Value::String(name)];
-                    data.extend(args);
-                    let id = ack.map(|tx| {
-                        next_id += 1;
-                        acks.insert(next_id, tx);
-                        next_id
-                    });
-                    let (text, bins) = encode(2, id, &Value::Array(data));
-                    if ws.send(Message::text(text)).is_err() {
-                        return Ended::Down("transport error".into(), flooded, up);
-                    }
-                    for b in bins {
-                        let _ = ws.send(Message::binary(b));
-                    }
-                }
+                Out::Emit(name, args, ack) => hold(held, (name, args, ack)),
+            }
+        }
+        // Events only once the namespace is connected (socket.io closes a connection that sends one before:
+        // "invalid state").
+        while up && let Some((name, args, ack)) = held.pop_front() {
+            let mut data = vec![Value::String(name)];
+            data.extend(args);
+            let id = ack.map(|tx| {
+                next_id += 1;
+                acks.insert(next_id, tx);
+                next_id
+            });
+            let (text, bins) = encode(2, id, &Value::Array(data));
+            if ws.send(Message::text(text)).is_err() {
+                return Ended::Down("transport error".into(), flooded, up);
+            }
+            for b in bins {
+                let _ = ws.send(Message::binary(b));
             }
         }
         if Instant::now() > ping_deadline {
@@ -489,5 +522,80 @@ mod tests {
         assert_eq!(rules::backoff(0, 0.5), Duration::from_secs(1));
         assert_eq!(rules::backoff(10, 0.5), Duration::from_secs(5));
         assert!(rules::backoff(1, 0.0) >= Duration::from_secs(1) && rules::backoff(1, 1.0) <= Duration::from_secs(3));
+    }
+
+    /// A fake server: emits made before the namespace is connected (and while the connection is down) wait, and
+    /// are sent after the server's CONNECT ack, in order; nothing is lost.
+    #[test]
+    fn emits_wait_for_the_connect_ack_and_survive_a_drop() {
+        use std::net::TcpListener;
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let (seen_tx, seen_rx) = channel::<String>();
+        let server = std::thread::spawn(move || {
+            for round in 0..2 {
+                let (stream, _) = listener.accept().unwrap();
+                let mut ws = tungstenite::accept(stream).unwrap();
+                ws.send(Message::text(r#"0{"sid":"x","pingInterval":25000,"pingTimeout":20000}"#)).unwrap();
+                // The client's CONNECT; then hold the ack back a moment: no event may come before it.
+                let connect = ws.read().unwrap().to_string();
+                assert!(connect.starts_with("40"), "{connect}");
+                stream_timeout(&ws);
+                match ws.read() {
+                    Err(tungstenite::Error::Io(e))
+                        if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                    other => panic!("sent before the CONNECT ack: {other:?}"),
+                }
+                ws.send(Message::text(r#"40{"sid":"y"}"#)).unwrap();
+                let mut got = 0;
+                while got < 2 {
+                    match ws.read() {
+                        Ok(Message::Text(t)) if t.starts_with("42") => {
+                            seen_tx.send(format!("{round}:{t}")).unwrap();
+                            got += 1;
+                        }
+                        Ok(_) => {}
+                        Err(tungstenite::Error::Io(e))
+                            if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+                        Err(e) => panic!("{e}"),
+                    }
+                }
+                if round == 0 {
+                    // Drop the connection (transport close): the client comes back after its backoff.
+                    drop(ws);
+                }
+            }
+        });
+        fn stream_timeout(ws: &WebSocket<TcpStream>) {
+            ws.get_ref().set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+        }
+        let sock = Socket::connect(Options {
+            base,
+            token: Arc::new(Mutex::new("t".into())),
+            headers: vec![],
+            reconnect: true,
+        });
+        sock.emit("a", vec![json!(1)]);
+        sock.emit("b", vec![json!(2)]);
+        let first: Vec<String> = (0..2).map(|_| seen_rx.recv_timeout(Duration::from_secs(10)).unwrap()).collect();
+        assert_eq!(first, vec![r#"0:42["a",1]"#, r#"0:42["b",2]"#]);
+        // Down now: these wait for the next connection.
+        std::thread::sleep(Duration::from_millis(200));
+        sock.emit("c", vec![json!(3)]);
+        sock.emit("d", vec![json!(4)]);
+        let second: Vec<String> = (0..2).map(|_| seen_rx.recv_timeout(Duration::from_secs(20)).unwrap()).collect();
+        assert_eq!(second, vec![r#"1:42["c",3]"#, r#"1:42["d",4]"#]);
+        sock.close();
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn the_held_emits_are_capped_oldest_first() {
+        let mut held = VecDeque::new();
+        for i in 0..MAX_HELD + 5 {
+            hold(&mut held, (format!("e{i}"), vec![], None));
+        }
+        assert_eq!(held.len(), MAX_HELD);
+        assert_eq!(held.front().unwrap().0, "e5");
     }
 }

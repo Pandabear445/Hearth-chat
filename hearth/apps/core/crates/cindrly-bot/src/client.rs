@@ -67,17 +67,17 @@ struct Me {
     sign: Vec<u8>,
 }
 
-/// The password's keys, kept while signed in so step-up and two-factor set-up can send authKey (the web asks for the
-/// password each time instead).
-struct Password {
+/// What the password unlocked at sign-in, for secure.js ensurePqKey's password branch (used once, then dropped).
+struct PwCtx {
     auth_key: String,
+    wrap_key: Vec<u8>,
+    enc_private_key: String,
 }
 
 pub struct Client {
     pub rest: Rest,
     token: Arc<Mutex<String>>,
     me: Option<Me>,
-    password: Option<Password>,
     username: String,
     device_notes: HashMap<String, String>,
     /// Pinned keys per person: (identity key, signing key).
@@ -109,7 +109,6 @@ impl Client {
             rest: Rest::new(base),
             token: Arc::new(Mutex::new(String::new())),
             me: None,
-            password: None,
             username: String::new(),
             device_notes: HashMap::new(),
             pins: HashMap::new(),
@@ -196,25 +195,36 @@ impl Client {
             "encPrivateKey": id.enc_private_key, "code": "", "acceptTos": config["termsVersion"].as_u64().filter(|v| *v > 0).unwrap_or(1),
         });
         let res = self.with_captcha("register", "/auth/register", &body)?;
-        self.finish(username, &res, &id.identity_pkcs8, Some(id.pq_seed.clone()), &keys.auth_key)?;
+        let ctx = PwCtx {
+            auth_key: keys.auth_key.clone(),
+            wrap_key: keys.wrap_key.clone(),
+            enc_private_key: id.enc_private_key,
+        };
+        self.finish(username, &res, &id.identity_pkcs8, Some(id.pq_seed.clone()), ctx)?;
         Ok(json!({ "userId": self.user_id() }))
     }
 
-    /// An account as made before Argon2id (PBKDF2 keys, salted with the username), for the upgrade test: signed up
-    /// with those keys and left without its own keys set up. The test then marks it `kdf = 'pbkdf2'` in the database,
-    /// which is all an old account differs by.
-    pub fn register_legacy(&mut self, username: &str, password: &str) -> Res<Value> {
+    /// An account as made before Argon2id and before the post-quantum key (PBKDF2 keys salted with the username, an
+    /// envelope with no ML-KEM seed), for the upgrade test: signed up with those keys and left without its own keys
+    /// set up. With `two_factor`, two-factor is turned on first (so the upgrade runs with the sign-in's step-up
+    /// ticket). The test then marks it `kdf = 'pbkdf2'` in the database, which is all an old account differs by.
+    pub fn register_legacy(&mut self, username: &str, password: &str, two_factor: bool) -> Res<Value> {
         let keys = crypto(p::account_keys(username.into(), password.into(), "pbkdf2".into(), None))?;
-        let id = crypto(p::create_identity(keys.wrap_key.clone()))?;
+        let id = crypto(p::create_legacy_identity(keys.wrap_key.clone()))?;
         let body = json!({
             "username": username, "authKey": keys.auth_key, "kdfSalt": p::new_kdf_salt(), "publicKey": id.public_key,
             "encPrivateKey": id.enc_private_key, "code": "", "acceptTos": 1,
         });
         let res = self.with_captcha("register", "/auth/register", &body)?;
         self.rest.token = res["token"].as_str().map(str::to_string);
+        let mut out = json!({ "userId": res["user"]["id"] });
+        if two_factor {
+            let username = username.to_string();
+            out["secret"] = json!(self.turn_on_2fa(&username, &keys.auth_key)?);
+        }
         let _ = self.rest.post("/auth/logout", &json!({}));
         self.rest.token = None;
-        Ok(json!({ "userId": res["user"]["id"] }))
+        Ok(out)
     }
 
     /// app.js loginForm.onsubmit. `totp`: a code, or "auto" for this bot's own secret (a fresh step each time).
@@ -237,7 +247,8 @@ impl Client {
         let mut res = self.with_captcha("login", "/auth/login", &body)?;
         let enc = res["encPrivateKey"].as_str().unwrap_or_default().to_string();
         let opened = crypto(p::open_identity(keys.wrap_key.clone(), enc.clone()))?;
-        let mut auth_key = keys.auth_key.clone();
+        let mut ctx =
+            PwCtx { auth_key: keys.auth_key.clone(), wrap_key: keys.wrap_key.clone(), enc_private_key: enc.clone() };
         let mut upgraded = false;
         if kdf != "argon2id" {
             // The one-time upgrade to Argon2id: same password, same keys, re-saved (POST /me/password, keepSessions).
@@ -255,10 +266,10 @@ impl Client {
             if let Some(t) = up["token"].as_str() {
                 res["token"] = json!(t);
             }
-            auth_key = next.auth_key;
+            ctx = PwCtx { auth_key: next.auth_key, wrap_key: next.wrap_key, enc_private_key: enc2 };
             upgraded = true;
         }
-        self.finish(username, &res, &opened.identity_pkcs8, opened.pq_seed.clone(), &auth_key)?;
+        self.finish(username, &res, &opened.identity_pkcs8, opened.pq_seed.clone(), ctx)?;
         Ok(json!({ "userId": self.user_id(), "kdf": kdf, "upgraded": upgraded }))
     }
 
@@ -288,14 +299,13 @@ impl Client {
         res: &Value,
         identity: &[u8],
         pq_seed: Option<Vec<u8>>,
-        auth_key: &str,
+        ctx: PwCtx,
     ) -> Res<()> {
         self.set_token(res["token"].as_str().unwrap_or_default());
         self.username = username.to_string();
         if let Some(n) = res["device"].as_str() {
             self.device_notes.insert(username.to_lowercase(), n.to_string());
         }
-        self.password = Some(Password { auth_key: auth_key.to_string() });
         let boot = self.rest.get("/bootstrap")?;
         let me = &boot["me"];
         let uid = me["id"].as_str().unwrap_or_default().to_string();
@@ -340,14 +350,15 @@ impl Client {
             sign,
         });
         self.pins.insert(uid.clone(), (public_key.clone(), Some(sign_public_key.clone())));
-        self.ensure_pq(me, auth_key)?;
+        self.ensure_pq(me, &ctx)?;
         self.absorb_bootstrap(&boot);
         Ok(())
     }
 
-    /// secure.js ensurePqKey with the password: publish this account's ML-KEM key if the server doesn't list the one
-    /// this device holds (and put a seed into an envelope that has none).
-    fn ensure_pq(&mut self, me_row: &Value, auth_key: &str) -> Res<()> {
+    /// secure.js ensurePqKey with the password: the envelope's seed when the server lists its key (or nothing, then
+    /// it is published), else the one-time upgrade: a new seed put into the envelope and published with it (an
+    /// account from before the post-quantum key, or a listed key nobody's seed fits).
+    fn ensure_pq(&mut self, me_row: &Value, ctx: &PwCtx) -> Res<()> {
         let m = self.me.as_ref().unwrap();
         let listed = me_row["pqPublicKey"].as_str().map(str::to_string);
         let listed_mine = listed.as_ref().is_some_and(|pq| {
@@ -360,22 +371,45 @@ impl Client {
             )
             .is_some()
         });
-        if let (true, Some(seed), Some(pq)) = (listed_mine, &m.pq_seed, &listed)
-            && crypto(p::pq_public_key(seed.clone()))? == *pq
-        {
+        let env_pub = match &m.pq_seed {
+            Some(seed) => Some(crypto(p::pq_public_key(seed.clone()))?),
+            None => None,
+        };
+        if listed_mine && env_pub.is_some() && env_pub == listed {
             return Ok(());
         }
-        let Some(seed) = m.pq_seed.clone() else {
-            return fail("need_password", "no post-quantum seed in the envelope (upgrade not implemented in the bot)");
+        let (sign, id, public_key) = (m.sign.clone(), m.id.clone(), m.public_key.clone());
+        let mut body = if let (None, Some(pq)) = (&listed, &env_pub) {
+            // Nothing listed: the envelope's seed is published as it is.
+            let sig = crypto(p::sign_pq_key(sign, id, public_key, pq.clone()))?;
+            json!({ "pqPublicKey": pq, "pqSig": sig, "authKey": ctx.auth_key })
+        } else {
+            let up = crypto(p::add_pq_to_envelope(ctx.wrap_key.clone(), ctx.enc_private_key.clone()))?;
+            let pq = crypto(p::pq_public_key(up.pq_seed.clone()))?;
+            let sig = crypto(p::sign_pq_key(sign, id, public_key, pq.clone()))?;
+            self.me.as_mut().unwrap().pq_seed = Some(up.pq_seed);
+            json!({ "pqPublicKey": pq, "pqSig": sig, "authKey": ctx.auth_key, "encPrivateKey": up.enc_private_key,
+                    "fromEnvelope": p::envelope_hash(ctx.enc_private_key.clone()) })
         };
-        let pq = crypto(p::pq_public_key(seed))?;
-        let sig = crypto(p::sign_pq_key(m.sign.clone(), m.id.clone(), m.public_key.clone(), pq.clone()))?;
-        let mut body = json!({ "pqPublicKey": pq, "pqSig": sig, "authKey": auth_key });
         if listed.is_some() {
             body["replace"] = json!(true);
         }
         self.rest.post("/me/pq-key", &body)?;
         Ok(())
+    }
+
+    /// The account's authKey for a step-up, from the password typed for it (the KDF and salt from GET /auth/params),
+    /// as the web asks for the password each time: nothing of it is kept after sign-in.
+    fn auth_key_for(&mut self, password: &str) -> Res<String> {
+        let username = self.username.clone();
+        let params = self.rest.get(&format!("/auth/params?username={username}"))?;
+        let keys = crypto(p::account_keys(
+            username,
+            password.into(),
+            params["kdf"].as_str().unwrap_or("argon2id").into(),
+            params["salt"].as_str().map(str::to_string),
+        ))?;
+        Ok(keys.auth_key)
     }
 
     fn absorb_bootstrap(&mut self, boot: &Value) {
@@ -429,24 +463,33 @@ impl Client {
     // ---------------------------------------------------------------------------------- two-factor, step-up
 
     /// Settings, Two-factor: set-up with the password, then a code from the secret. The session's token is replaced.
-    pub fn enable_2fa(&mut self) -> Res<Value> {
-        let auth_key = self.password.as_ref().map(|p| p.auth_key.clone()).unwrap_or_default();
+    pub fn enable_2fa(&mut self, password: &str) -> Res<Value> {
+        let auth_key = self.auth_key_for(password)?;
+        let username = self.username.clone();
+        let (secret, backup_codes) = self.turn_on_2fa_counted(&username, &auth_key)?;
+        Ok(json!({ "secret": secret, "backupCodes": backup_codes }))
+    }
+
+    fn turn_on_2fa(&mut self, username: &str, auth_key: &str) -> Res<String> {
+        Ok(self.turn_on_2fa_counted(username, auth_key)?.0)
+    }
+
+    fn turn_on_2fa_counted(&mut self, username: &str, auth_key: &str) -> Res<(String, usize)> {
         let s = self.rest.post("/me/2fa/setup", &json!({ "authKey": auth_key }))?;
         let secret: String = s["secret"].as_str().unwrap_or_default().chars().filter(|c| !c.is_whitespace()).collect();
-        self.totp_secret.insert(self.username.to_lowercase(), secret.clone());
-        let username = self.username.clone();
-        let code = self.totp_code(&username, "auto");
+        self.totp_secret.insert(username.to_lowercase(), secret.clone());
+        let code = self.totp_code(username, "auto");
         let e = self.rest.post("/me/2fa/enable", &json!({ "code": code }))?;
         if let Some(t) = e["token"].as_str() {
             self.set_token(t);
         }
-        Ok(json!({ "secret": secret, "backupCodes": e["backupCodes"].as_array().map(|a| a.len()).unwrap_or(0) }))
+        Ok((secret, e["backupCodes"].as_array().map(|a| a.len()).unwrap_or(0)))
     }
 
     /// Step-up (server stepUp): fetching the password-locked key takes the password and, with two-factor on, a fresh
     /// code. Checks that the envelope it hands back is the account's.
     pub fn step_up(&mut self, totp_code: Option<&str>, password: &str) -> Res<Value> {
-        let auth_key = self.password.as_ref().map(|p| p.auth_key.clone()).unwrap_or_default();
+        let auth_key = self.auth_key_for(password)?;
         let mut body = json!({ "authKey": auth_key });
         if let Some(c) = totp_code {
             let username = self.username.clone();

@@ -29,6 +29,11 @@ String newKdfSalt() => RustLib.instance.api.crateApiProtoNewKdfSalt();
 NewIdentity createIdentity({required List<int> wrapKey}) =>
     RustLib.instance.api.crateApiProtoCreateIdentity(wrapKey: wrapKey);
 
+/// Test clients only (tools/interop): a new identity sealed the way accounts from before the post-quantum key were,
+/// with no ML-KEM seed in the envelope, so the one-time upgrade at sign-in (secure.js ensurePqKey) can be run.
+LegacyIdentity createLegacyIdentity({required List<int> wrapKey}) =>
+    RustLib.instance.api.crateApiProtoCreateLegacyIdentity(wrapKey: wrapKey);
+
 OpenedIdentity openIdentity({
   required List<int> wrapKey,
   required String encPrivateKey,
@@ -382,6 +387,25 @@ class AccountKeys {
           runtimeType == other.runtimeType &&
           authKey == other.authKey &&
           wrapKey == other.wrapKey;
+}
+
+/// An account's keys as made before the post-quantum key (an envelope with the identity key alone).
+class LegacyIdentity {
+  final String publicKey;
+  final String encPrivateKey;
+
+  const LegacyIdentity({required this.publicKey, required this.encPrivateKey});
+
+  @override
+  int get hashCode => publicKey.hashCode ^ encPrivateKey.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LegacyIdentity &&
+          runtimeType == other.runtimeType &&
+          publicKey == other.publicKey &&
+          encPrivateKey == other.encPrivateKey;
 }
 
 /// A new account's identity (e2ee.js createIdentity): what goes to the server (publicKey, encPrivateKey) and what the

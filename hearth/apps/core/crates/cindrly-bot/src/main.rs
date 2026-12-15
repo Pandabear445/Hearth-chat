@@ -6,7 +6,8 @@
 //!   {"id": 1, "cmd": "register", "username": "bot1", "password": "..."}  ->  {"id": 1, "ok": true, "userId": "..."}
 //!   on failure                                                          ->  {"id": 1, "ok": false, "code": "...", "error": "..."}
 //! The same command set as the Dart headless client (tools/headless), so one driver (tools/interop) runs both:
-//!   register, register_legacy, login {totp?}, logout, enable_2fa, step_up {totp?, password}, connect, join {code},
+//!   register, register_legacy {twoFactor?}, login {totp?}, logout, enable_2fa {password}, step_up {totp?, password},
+//!   connect, join {code},
 //!   wait_key {serverId}, channel_send {channelId, text}, wait_channel {channelId, text?}, dm_open {userId},
 //!   dm_send {dmId, text}, wait_dm {dmId, text?}, summary, quit. Waits take timeoutMs (default 30000).
 //! It is a test tool: plain HTTP to a local server, X-Forwarded-For only to give each test account its own network.
@@ -72,10 +73,12 @@ fn run(c: &mut Client, cmd: &Value) -> Result<Value, Failure> {
     let timeout = Duration::from_millis(cmd["timeoutMs"].as_u64().unwrap_or(30_000));
     match cmd["cmd"].as_str().unwrap_or_default() {
         "register" => c.register(&s("username"), &s("password")),
-        "register_legacy" => c.register_legacy(&s("username"), &s("password")),
+        "register_legacy" => {
+            c.register_legacy(&s("username"), &s("password"), cmd["twoFactor"].as_bool().unwrap_or(false))
+        }
         "login" => c.login(&s("username"), &s("password"), opt("totp").as_deref()),
         "logout" => c.logout(),
-        "enable_2fa" => c.enable_2fa(),
+        "enable_2fa" => c.enable_2fa(&s("password")),
         "step_up" => c.step_up(opt("totp").as_deref(), &s("password")),
         "connect" => c.connect(timeout),
         "join" => c.join(&s("code")),

@@ -93,6 +93,23 @@ pub fn create_identity(wrap_key: Vec<u8>) -> Result<NewIdentity, String> {
     })
 }
 
+/// An account's keys as made before the post-quantum key (an envelope with the identity key alone).
+pub struct LegacyIdentity {
+    pub public_key: String,
+    pub enc_private_key: String,
+}
+
+/// Test clients only (tools/interop): a new identity sealed the way accounts from before the post-quantum key were,
+/// with no ML-KEM seed in the envelope, so the one-time upgrade at sign-in (secure.js ensurePqKey) can be run.
+#[flutter_rust_bridge::frb(sync)]
+pub fn create_legacy_identity(wrap_key: Vec<u8>) -> Result<LegacyIdentity, String> {
+    let wk = key32(&wrap_key, "wrapKey")?;
+    let mut n = identity::create_identity(&wk);
+    n.identity.pq_seed = None;
+    let enc_private_key = identity::seal_identity(&wk, &n.identity).map_err(err)?;
+    Ok(LegacyIdentity { public_key: n.identity.public_key_b64.clone(), enc_private_key })
+}
+
 /// An opened envelope (e2ee.js unwrapIdentity). `pq_seed` is None for an account from before the post-quantum key.
 pub struct OpenedIdentity {
     pub public_key: String,
@@ -560,6 +577,19 @@ mod tests {
         let new_wk = vec![9u8; 32];
         let re = rewrap_private_key(wk, new_wk.clone(), n.enc_private_key).unwrap();
         assert!(open_identity(new_wk, re).is_ok());
+    }
+
+    #[test]
+    fn a_legacy_identity_has_no_seed_until_the_upgrade_puts_one_in() {
+        let wk = vec![5u8; 32];
+        let l = create_legacy_identity(wk.clone()).unwrap();
+        let o = open_identity(wk.clone(), l.enc_private_key.clone()).unwrap();
+        assert_eq!(o.public_key, l.public_key);
+        assert!(o.pq_seed.is_none(), "an envelope from before the post-quantum key");
+        let up = add_pq_to_envelope(wk.clone(), l.enc_private_key).unwrap();
+        let o2 = open_identity(wk, up.enc_private_key).unwrap();
+        assert_eq!(o2.public_key, l.public_key, "the same identity key");
+        assert_eq!(o2.pq_seed.as_deref(), Some(&up.pq_seed[..]));
     }
 
     struct Person {
