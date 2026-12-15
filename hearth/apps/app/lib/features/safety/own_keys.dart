@@ -98,10 +98,37 @@ class WelcomeGate {
   }
 }
 
+/// A15's reset notice: the pins this device stored could not be read back (an update, a damaged file), so it
+/// started again from none. Shown until "Got it", across restarts, whichever account opens next.
+class TrustResetGate {
+  TrustResetGate(this.db);
+  final CindrlyDatabase db;
+  static const meta = 'trust.resetPending';
+  final active = ValueNotifier<bool>(false);
+
+  /// [refused]: this opening dropped the stored pins (KeysTrustPolicy.storedStateRefused).
+  Future<void> load({required bool refused}) async {
+    if (refused) {
+      active.value = true;
+      await db.setMeta(meta, '1');
+      return;
+    }
+    active.value = (await db.getMeta(meta)) == '1';
+  }
+
+  Future<void> done() async {
+    active.value = false;
+    await db.setMeta(meta, '0');
+  }
+}
+
 class WelcomeCard extends StatelessWidget {
-  const WelcomeCard({super.key, required this.onDone, required this.onOwnNumber});
+  const WelcomeCard({super.key, required this.onDone, required this.onOwnNumber, this.reset = false});
   final VoidCallback onDone;
   final VoidCallback onOwnNumber;
+
+  /// The reset notice instead of the first-time welcome.
+  final bool reset;
 
   @override
   Widget build(BuildContext context) {
@@ -130,19 +157,30 @@ class WelcomeCard extends StatelessWidget {
                     const SizedBox(height: 10),
                     Semantics(
                       header: true,
-                      child: Text('Your messages are end-to-end encrypted', style: s.dialogTitle),
+                      child: Text(
+                        reset ? 'Your verified contacts were reset' : 'Your messages are end-to-end encrypted',
+                        style: s.dialogTitle,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Messages and files are encrypted on your devices with keys the server never sees. This app '
-                      'remembers the keys of each person the first time it sees them, and tells you if they change.',
+                      reset
+                          ? 'This device couldn’t read back the keys it had saved for the people you talk to, so it '
+                                'started again with none. Everyone you had verified shows as not verified, and a key '
+                                'that changed meanwhile would not be flagged.'
+                          : 'Messages and files are encrypted on your devices with keys the server never sees. This '
+                                'app remembers the keys of each person the first time it sees them, and tells you if '
+                                'they change.',
                       style: s.body.copyWith(color: t.text2),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'It starts with nobody’s keys on this install, so it trusts what it sees first. To be sure nobody '
-                      'is in between, compare safety numbers with the people you talk to: their profile → Verify '
-                      'encryption.',
+                      reset
+                          ? 'Compare safety numbers again with the people who matter most: their profile → Verify '
+                                'encryption.'
+                          : 'It starts with nobody’s keys on this install, so it trusts what it sees first. To be sure '
+                                'nobody is in between, compare safety numbers with the people you talk to: their '
+                                'profile → Verify encryption.',
                       style: s.body.copyWith(color: t.text2),
                     ),
                     const SizedBox(height: 18),

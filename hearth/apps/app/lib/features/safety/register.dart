@@ -178,6 +178,27 @@ void registerTrust(Session s, {KeyEngine? engine, FilterCore? filterCore, Schedu
     );
   }
 
+  TrustResetGate? reset;
+  if (trust != null) {
+    final g = reset = TrustResetGate(s.db);
+    unawaited(g.load(refused: policy.storedStateRefused));
+    r.appGates.register(
+      AppGate(
+        id: 'trust-reset',
+        order: 15,
+        active: g.active,
+        builder: (c) => WelcomeCard(
+          reset: true,
+          onDone: () => unawaited(g.done()),
+          onOwnNumber: () {
+            unawaited(g.done());
+            unawaited(actions.openSafetyNumber(s.userId));
+          },
+        ),
+      ),
+    );
+  }
+
   // ---------------------------------------------------------------- menus
   bool other(UserActionContext c) => !c.isSelf && c.userId != s.userId;
   if (trust != null) {
@@ -260,6 +281,7 @@ void registerTrust(Session s, {KeyEngine? engine, FilterCore? filterCore, Schedu
     termsGate.dispose();
     termsLoaded.dispose();
     welcome?.active.dispose();
+    reset?.active.dispose();
     filter.dispose();
     mod.dispose();
   });

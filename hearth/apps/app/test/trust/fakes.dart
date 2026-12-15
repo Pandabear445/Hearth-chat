@@ -16,6 +16,8 @@ import 'package:cindrly/ui/theme/theme.dart';
 import 'package:cindrly/ui/widgets/toaster.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:cindrly/core/trust/trust_policy.dart';
+
 import '../support/harness.dart';
 
 class FakeKeyEngine implements KeyEngine {
@@ -255,8 +257,10 @@ Future<({AppSession s, FakeKeyEngine engine, FakeFilterCore core, FakeTransport 
   HttpReply Function(Req r)? route,
   FakeKeyEngine? engine,
   ServerConfig config = const ServerConfig({'name': 'Ember Hall', 'version': '7.4.0'}),
+  bool storedStateRefused = false,
 }) async {
   final s = await world.addAccount(config: config);
+  if (storedStateRefused) (s.account.trust as TofuTrustPolicy).storedStateRefused = true;
   final http = s.api.transport as FakeTransport;
   http.route = route;
   final e = engine ?? FakeKeyEngine();

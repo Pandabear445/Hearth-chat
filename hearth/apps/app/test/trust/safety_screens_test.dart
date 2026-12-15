@@ -43,6 +43,7 @@ Future<({AppSession s, FakeKeyEngine engine, FakeTransport http, TestWorld world
   WidgetTester tester, {
   FakeKeyEngine? engine,
   Map<String, Object> answers = const {},
+  bool storedStateRefused = false,
 }) async {
   final world = TestWorld.create();
   late ({AppSession s, FakeKeyEngine engine, FakeFilterCore core, FakeTransport http}) a;
@@ -50,6 +51,7 @@ Future<({AppSession s, FakeKeyEngine engine, FakeTransport http, TestWorld world
     a = await trustAccount(
       world,
       engine: engine,
+      storedStateRefused: storedStateRefused,
       route: routes({
         'GET /users/u_sam': {'id': 'u_sam'},
         ...answers,
@@ -307,6 +309,42 @@ void main() {
     expect(kept, '1');
   });
 
+  testWidgets('A15 reset notice: stored pins that could not be read back are announced until Got it', (tester) async {
+    useWindow(tester, TestFF.desktop.size);
+    final quiet = await _setup(tester);
+    final none = quiet.s.registries.appGates.gates.firstWhere((g) => g.id == 'trust-reset');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(none.active.value, isFalse, reason: 'pins read back: no notice');
+
+    final x = await _setup(tester, storedStateRefused: true);
+    final gate = x.s.registries.appGates.gates.firstWhere((g) => g.id == 'trust-reset');
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    expect(gate.active.value, isTrue);
+    late String? kept;
+    await tester.runAsync(() async => kept = await x.s.db.getMeta(TrustResetGate.meta));
+    expect(kept, '1', reason: 'kept across a restart until acknowledged');
+    await _pump(tester, x.world, x.s, Builder(builder: gate.builder));
+    expect(find.text('Your verified contacts were reset'), findsOneWidget);
+    expect(find.textContaining('Compare safety numbers again'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await settle(tester);
+    expect(gate.active.value, isFalse);
+    await tester.runAsync(() async => kept = await x.s.db.getMeta(TrustResetGate.meta));
+    expect(kept, '0');
+  });
+
+  goldenMatrix('trust_reset', textScaleVariant: false, (tester, c) async {
+    final world = TestWorld.create();
+    await tester.pumpWidget(
+      TrustFrame(
+        world: world,
+        brightness: c.brightness,
+        child: WelcomeCard(reset: true, onDone: () {}, onOwnNumber: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('registerTrust fills the registries and replaces the stub ports', (tester) async {
     final x = await _setup(tester);
     final r = x.s.registries;
@@ -316,7 +354,7 @@ void main() {
     expect(r.routes.handles(const ReportLocation(userId: 'u')), isTrue);
     expect(r.settings.entry(SettingsSection.privacy)!.title, 'Privacy & safety');
     expect(r.settings.slots(SettingsSection.about), isNotEmpty);
-    expect(r.appGates.gates.map((g) => g.id), ['terms', 'welcome']);
+    expect(r.appGates.gates.map((g) => g.id), ['terms', 'trust-reset', 'welcome']);
     final other = r.userActions.forUser(const UserActionContext(userId: 'u_sam')).map((a) => a.label);
     expect(other, ['Verify encryption', 'Report', 'Block']);
     expect(r.userActions.forUser(const UserActionContext(userId: 'u_robin', isSelf: true)), isEmpty);

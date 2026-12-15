@@ -41,6 +41,11 @@ abstract class TrustPolicy {
   /// The account signed in on this device, with its identity key (PKCS#8 DER); called before [pinSelf] and before
   /// any [see].
   void openAccount(String userId, Uint8List identityPkcs8);
+
+  /// The pins this device stored could not be read back when the account opened, so it started from none: everyone
+  /// is trusted on first sight again and earlier "verified" marks are gone. TRUST tells the person (A15's reset
+  /// notice) until they acknowledge it.
+  bool get storedStateRefused;
 }
 
 class TofuTrustPolicy implements TrustPolicy {
@@ -49,6 +54,9 @@ class TofuTrustPolicy implements TrustPolicy {
 
   /// Key changes refused so far (userId -> the key offered).
   final changes = <String, String>{};
+
+  @override
+  bool storedStateRefused = false;
 
   @override
   TrustVerdict see(String userId, String publicKey, String? signPublicKey) {
@@ -101,6 +109,7 @@ class KeysTrustPolicy implements TrustPolicy {
   final records = <String, Map<String, dynamic>>{};
 
   /// The stored state was refused when the account opened (pins start empty).
+  @override
   bool storedStateRefused = false;
 
   /// The key manager of the open account (for key states, rotations, call checks and exportState).
