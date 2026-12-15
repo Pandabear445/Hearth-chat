@@ -25,9 +25,21 @@ pub struct Identity {
     pub pq_seed: Option<Zeroizing<[u8; 64]>>,
 }
 
-/// Seals bytes as base64(iv):base64(ct) (e2ee.js sealBytes() with no associated data). The caller picks the IV: a
-/// fresh random one every time, except in tests.
-pub fn seal_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> String {
+/// Seals bytes as base64(iv):base64(ct) with a fresh random IV (e2ee.js sealBytes() with no associated data).
+pub fn seal(key: &[u8; 32], plain: &[u8]) -> String {
+    use aes_gcm::aead::{rand_core::RngCore, OsRng};
+    let mut iv = [0u8; 12];
+    OsRng.fill_bytes(&mut iv);
+    seal_iv(key, &iv, plain)
+}
+
+/// seal() with an IV the test picks. Never outside tests: an IV used twice with one key breaks AES-GCM.
+#[cfg(test)]
+pub(crate) fn seal_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> String {
+    seal_iv(key, iv, plain)
+}
+
+fn seal_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> String {
     let cipher = Aes256Gcm::new_from_slice(key).expect("32-byte key");
     let ct = cipher.encrypt(Nonce::from_slice(iv), Payload { msg: plain, aad: b"" }).expect("AES-GCM seals any length");
     format!("{}:{}", b64(iv), b64(&ct))
@@ -86,6 +98,17 @@ mod tests {
         assert_eq!(id.public_key_b64, e["publicKey"].as_str().unwrap());
         assert_eq!(id.public_key_b64.len(), 124, "91-byte SPKI");
         assert!(id.pq_seed.is_some());
+    }
+
+    #[test]
+    fn seal_makes_a_new_iv_each_time_and_opens() {
+        let key = [7u8; 32];
+        let (a, b) = (seal(&key, b"hi"), seal(&key, b"hi"));
+        assert_ne!(a, b);
+        assert_eq!(&open_sealed(&key, &a).unwrap()[..], b"hi");
+        let fixed = seal_with_iv(&key, &[1u8; 12], b"hi");
+        assert!(fixed.starts_with("AQEBAQEBAQEBAQEB:"));
+        assert_eq!(&open_sealed(&key, &fixed).unwrap()[..], b"hi");
     }
 
     #[test]
