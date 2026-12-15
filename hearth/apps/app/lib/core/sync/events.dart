@@ -31,6 +31,12 @@ const serverEvents = <ServerEventInfo>[
   ServerEventInfo('message:update', _h, 'channel message edited: ciphertext replaced, reopened'),
   ServerEventInfo('message:delete', _h, 'channel message deleted'),
   ServerEventInfo('message:delete-bulk', _h, 'many channel messages deleted (purge, disappearing)'),
+  ServerEventInfo('reaction:update', _h, 'reactions on a message: stored with it (M4 MESSAGES)'),
+  ServerEventInfo(
+    'disappear:update',
+    _h,
+    'a conversation\'s disappearing timer: stored, drawn as a timer line (M4 MESSAGES)',
+  ),
   ServerEventInfo('dm:message', _h, 'DM message (+ the DM and the other person): stored, opened (d3/d2)'),
   ServerEventInfo('dm:update', _h, 'DM message edited'),
   ServerEventInfo('dm:delete', _h, 'DM message deleted'),
@@ -57,7 +63,6 @@ const serverEvents = <ServerEventInfo>[
   ServerEventInfo('server:maintenance', _c, 'maintenance mode on/off: show it, poll /config'),
   ServerEventInfo('server:restarting', _c, 'the server is restarting: expect a reconnect'),
   // Later milestones.
-  ServerEventInfo('reaction:update', _d, 'reactions', 'M4 MESSAGES'),
   ServerEventInfo('pin:update', _d, 'pinned messages', 'P1'),
   ServerEventInfo('thread:update', _d, 'thread counts', 'M4 MESSAGES'),
   ServerEventInfo('poll:update', _d, 'polls', 'M4 MESSAGES'),
@@ -67,7 +72,6 @@ const serverEvents = <ServerEventInfo>[
   ServerEventInfo('dm:file-replies', _d, 'DM replies to a file', 'P4'),
   ServerEventInfo('dm:look', _d, 'DM theme', 'P2'),
   ServerEventInfo('group:look', _d, 'group chat theme', 'P2'),
-  ServerEventInfo('disappear:update', _d, 'disappearing-message timer', 'M4 MESSAGES'),
   ServerEventInfo('saved:update', _d, 'saved messages', 'P1'),
   ServerEventInfo('scheduled:update', _d, 'scheduled messages', 'M4 MESSAGES'),
   ServerEventInfo('scheduled:remove', _d, 'scheduled message sent or removed', 'M4 MESSAGES'),

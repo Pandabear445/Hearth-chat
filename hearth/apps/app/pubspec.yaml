@@ -50,6 +50,8 @@ dependencies:
   url_launcher: 6.3.3
   crypto: 3.0.8
   clock: 1.1.3
+  # M4 (MESSAGES): picking files to attach (desktop and phones).
+  file_selector: 1.0.3
 
 dev_dependencies:
   flutter_test:

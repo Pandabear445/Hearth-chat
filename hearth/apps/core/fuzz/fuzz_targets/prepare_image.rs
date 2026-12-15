@@ -1,4 +1,4 @@
-//! prepare_image (package MESSAGES; SHELL phase A stub): never panics on any bytes, whatever type they claim.
+//! prepare_image: never panics on any bytes, whatever type they claim.
 #![no_main]
 use libfuzzer_sys::fuzz_target;
 

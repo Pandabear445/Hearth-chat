@@ -1,4 +1,4 @@
-//! safe_link (package MESSAGES; SHELL phase A stub): never panics, and never opens anything but http(s).
+//! safe_link: never panics, and never opens anything but http(s).
 #![no_main]
 use cindrly_ffi::api::render::{safe_link, LinkAction, LinkCtx};
 use libfuzzer_sys::fuzz_target;

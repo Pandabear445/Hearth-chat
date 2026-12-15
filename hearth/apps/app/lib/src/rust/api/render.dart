@@ -7,14 +7,14 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `text`
+// These functions are ignored because they are not marked as `pub`: `atom`, `nodes`, `of`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// Markdown -> nodes, as public/js/markdown.js render().
 List<Node> renderMarkdown({required String text, required RenderOpts opts}) =>
     RustLib.instance.api.crateApiRenderRenderMarkdown(text: text, opts: opts);
 
-/// Longer documents (Terms of Service), as renderDoc().
+/// Longer documents (Terms of Service), as renderDoc(). A list item with `level` 1 starts a new list.
 List<Block> renderDoc({required String text}) =>
     RustLib.instance.api.crateApiRenderRenderDoc(text: text);
 
