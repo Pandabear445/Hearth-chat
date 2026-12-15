@@ -6,6 +6,11 @@
 
 pub mod kdf;
 pub mod keys;
+// M1-C: attachments, vault and background blobs, push.
+pub mod blobs;
+pub mod files;
+pub mod jscompat;
+pub mod push;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 
