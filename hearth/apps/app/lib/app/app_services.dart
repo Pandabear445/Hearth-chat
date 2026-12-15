@@ -104,6 +104,8 @@ class AppScope extends InheritedWidget {
     return s!.services;
   }
 
+  static AppServices? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>()?.services;
+
   @override
   bool updateShouldNotify(AppScope oldWidget) => oldWidget.services != services;
 }

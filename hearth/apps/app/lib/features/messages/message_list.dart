@@ -5,9 +5,12 @@
 // what the reader is looking at.
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_services.dart';
 import '../../app/contracts/contracts.dart';
+import '../../app/platform/window.dart';
 import '../../core/messages/history.dart';
 import '../../core/messages/models.dart';
 import '../../core/messages/queries.dart';
@@ -163,12 +166,40 @@ class _MessageListState extends State<MessageList> {
   String? _markedRead;
   final _keys = <String, GlobalKey>{};
 
+  // Read only while the person can see it (spec L12, as the web's document.hidden / hasFocus): the app in the
+  // foreground and, on Windows and Linux, the window focused. Coming back marks what arrived meanwhile.
+  late final AppLifecycleListener _life;
+  ValueListenable<WindowState>? _win;
+  List<MessageView>? _shown;
+
+  bool get _seen {
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life != null && life != AppLifecycleState.resumed) return false;
+    return _win?.value.focused ?? true;
+  }
+
+  void _focusChanged() {
+    final m = _shown;
+    if (mounted && m != null && _seen) _markRead(m);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final w = AppScope.maybeOf(context)?.window.state;
+    if (w != _win) {
+      _win?.removeListener(_focusChanged);
+      _win = w?..addListener(_focusChanged);
+    }
+  }
+
   ConversationController get c => widget.controller;
   Session get s => c.s;
 
   @override
   void initState() {
     super.initState();
+    _life = AppLifecycleListener(onStateChange: (_) => _focusChanged());
     _subscribe();
     _timerSub = c.svc.queries.timerChanges(c.ref.id).listen((t) => setState(() => _timers = t));
     _scroll.addListener(_onScroll);
@@ -252,7 +283,8 @@ class _MessageListState extends State<MessageList> {
 
   /// At the bottom with the newest message on screen: it is read (LISTS keeps read state).
   void _markRead(List<MessageView> msgs) {
-    if (_away || msgs.isEmpty) return;
+    _shown = msgs;
+    if (_away || msgs.isEmpty || !_seen) return;
     final last = msgs.lastWhere((m) => !m.row.pending, orElse: () => msgs.last);
     if (last.row.pending || last.id == _markedRead) return;
     _markedRead = last.id;
@@ -263,6 +295,8 @@ class _MessageListState extends State<MessageList> {
 
   @override
   void dispose() {
+    _life.dispose();
+    _win?.removeListener(_focusChanged);
     _scroll.dispose();
     unawaited(_timerSub?.cancel());
     super.dispose();

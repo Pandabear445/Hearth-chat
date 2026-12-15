@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cindrly/app/contracts/contracts.dart';
+import 'package:cindrly/app/platform/window.dart';
 import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
 import 'package:cindrly/features/messages/conversation.dart';
 import 'package:cindrly/features/messages/message_list.dart' show dayLabel, timerWords;
@@ -305,6 +306,25 @@ void main() {
     expect(find.text('bbc.co.uk'), findsNWidgets(2));
   });
 
+  paneTest('messages are marked read only while the window is focused; focus coming back marks them', (
+    tester,
+    h,
+  ) async {
+    final read = _ReadLog();
+    h.w = await pumpPane(
+      tester,
+      history: sampleHistory(),
+      setup: (w) {
+        w.s.provide<ListsActions>(read);
+        w.world.window.setState(const WindowState(focused: false));
+      },
+    );
+    expect(read.ids, isEmpty, reason: 'the window is behind another one');
+    h.w!.world.window.setState(const WindowState());
+    await drain(tester);
+    expect(read.ids, [sid(day, 3)]);
+  });
+
   paneTest('a composer gate stops sending and says why', (tester, h) async {
     h.w = await pumpPane(
       tester,
@@ -485,4 +505,12 @@ void main() {
     formFactors: const [TestFF.desktop, TestFF.phone],
     textScaleVariant: false,
   );
+}
+
+class _ReadLog implements ListsActions {
+  final ids = <String>[];
+  @override
+  Future<void> openDm(String userId) async {}
+  @override
+  Future<void> markRead(ConversationRef c, String messageId) async => ids.add(messageId);
 }
