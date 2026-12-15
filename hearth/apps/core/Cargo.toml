@@ -29,6 +29,8 @@ rand_core = { version = "0.6", features = ["getrandom"] }
 serde_json = "1.0.157"
 flutter_rust_bridge = "=2.13.0"
 cindrly-crypto = { path = "crates/cindrly-crypto" }
+hmac = "0.12.1"
+subtle = "2.6.1"
 
 # Argon2id with 64 MiB is far too slow unoptimised (seconds per login in a debug build), so dependencies are always
 # built with optimisations, even in debug builds of the app.
