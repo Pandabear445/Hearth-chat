@@ -84,6 +84,7 @@ class _AppButton extends StatelessWidget {
         container: true,
         button: true,
         label: 'Cindrly menu',
+        onTap: menu.isEmpty ? null : () => c.isOpen ? c.close() : c.open(),
         excludeSemantics: true,
         child: InkWell(
           key: const ValueKey('titlebar-menu'),
@@ -143,6 +144,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
       container: true,
       button: true,
       label: widget.label,
+      onTap: widget.onTap,
       excludeSemantics: true,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),

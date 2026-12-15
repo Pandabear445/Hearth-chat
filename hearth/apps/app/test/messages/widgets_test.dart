@@ -395,6 +395,10 @@ void main() {
     final handle = tester.ensureSemantics();
     h.w = await pumpPane(tester, history: sampleHistory());
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    // Send, Attach files, Emoji…: each labelled button can be activated (the guideline skips nodes with no tap).
+    final (:buttons, :missing) = semanticButtons(tester);
+    expect(buttons, containsAll(['Attach files', 'Emoji']));
+    expect(missing, isEmpty);
     handle.dispose();
   });
 

@@ -191,6 +191,8 @@ class RailTile extends StatelessWidget {
           button: true,
           selected: active,
           label: sem,
+          onTap: onTap,
+          onLongPress: onMenu == null ? null : () => onMenu!(null),
           excludeSemantics: true,
           child: Tooltip(
             message: label,

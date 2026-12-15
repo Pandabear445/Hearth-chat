@@ -51,6 +51,7 @@ class _FriendsPageState extends State<FriendsPage> {
           selected: on,
           button: true,
           label: badge > 0 ? '$label, $badge' : label,
+          onTap: () => setState(() => _tab = k),
           excludeSemantics: true,
           child: Material(
             color: primary && !on ? t.ok.withValues(alpha: .18) : (on ? t.active : Colors.transparent),

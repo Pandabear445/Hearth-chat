@@ -121,8 +121,13 @@ class _Frame extends StatelessWidget {
               type: MaterialType.transparency,
               child: TitleBar(window: services.window, menu: _menu(services)),
             ),
+            // Its own semantics container: the routes' modal barriers block the nodes painted before them, and
+            // without it the title bar's buttons would be among them (gone for screen readers and UIA).
             Expanded(
-              child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
+              child: Semantics(
+                container: true,
+                child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
+              ),
             ),
           ],
         ),

@@ -73,6 +73,7 @@ class _ChannelListState extends State<ChannelList> {
           builder: (context, info) => Semantics(
             button: true,
             label: '${info?.name ?? 'Server'}, server menu',
+            onTap: () => showServerMenu(context, widget.serverId),
             excludeSemantics: true,
             child: InkWell(
               key: const Key('server-header'),

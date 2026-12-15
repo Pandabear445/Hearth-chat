@@ -167,9 +167,12 @@ class IconBtn extends StatelessWidget {
     final target = isTouchPlatform ? (phone ? Sizes.phoneTouchTarget : Sizes.touchTarget) : 32.0;
     return Tooltip(
       message: label,
+      // excludeSemantics drops the InkWell's own tap action, so the node carries it (TalkBack, UIA Invoke).
       child: Semantics(
         button: true,
+        enabled: onPressed != null,
         label: label,
+        onTap: onPressed,
         excludeSemantics: true,
         child: InkWell(
           onTap: onPressed,

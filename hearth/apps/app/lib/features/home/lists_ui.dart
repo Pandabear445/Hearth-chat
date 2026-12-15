@@ -109,6 +109,7 @@ class GroupLabel extends StatelessWidget {
               button: true,
               expanded: expanded,
               label: text,
+              onTap: onTap,
               excludeSemantics: true,
               child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(Sizes.rXs), child: label),
             ),

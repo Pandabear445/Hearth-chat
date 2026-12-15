@@ -3,6 +3,7 @@
 // test pumps screens into. Nothing here needs the Rust library.
 import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' show Tristate;
 
 import 'package:cindrly/app/accounts/account_registry.dart';
 import 'package:cindrly/app/accounts/app_session.dart';
@@ -21,6 +22,7 @@ import 'package:cindrly/core/store/secure_store.dart';
 import 'package:cindrly/core/trust/trust_policy.dart';
 import 'package:cindrly/ui/theme/theme.dart';
 import 'package:cindrly/ui/widgets/toaster.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -205,4 +207,28 @@ Future<void> settle(WidgetTester tester) async {
     EnginePhase.sendSemanticsUpdate,
     const Duration(seconds: 5),
   );
+}
+
+/// The labelled, enabled buttons in the semantics tree, and those of them with no tap action (which TalkBack's
+/// ACTION_CLICK or UIA's Invoke could not activate; the tap-target guidelines skip such nodes).
+({List<String> buttons, List<String> missing}) semanticButtons(WidgetTester tester) {
+  final buttons = <String>[], missing = <String>[];
+  void visit(SemanticsNode n) {
+    final d = n.getSemanticsData();
+    final f = d.flagsCollection;
+    if (f.isButton && d.label.isNotEmpty && f.isEnabled != Tristate.isFalse) {
+      buttons.add(d.label);
+      if (!d.hasAction(SemanticsAction.tap)) missing.add(d.label);
+    }
+    n.visitChildren((c) {
+      visit(c);
+      return true;
+    });
+  }
+
+  for (final v in tester.binding.renderViews) {
+    final root = v.owner?.semanticsOwner?.rootSemanticsNode;
+    if (root != null) visit(root);
+  }
+  return (buttons: buttons, missing: missing);
 }

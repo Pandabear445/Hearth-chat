@@ -41,6 +41,7 @@ class StatusLine extends StatelessWidget {
         return Semantics(
           button: true,
           label: 'Status: ${statusLabel(status)}${custom.isEmpty ? '' : ', $custom'}. Change status',
+          onTap: () => showStatusMenu(context),
           excludeSemantics: true,
           child: Material(
             color: t.s2.withValues(alpha: .6),

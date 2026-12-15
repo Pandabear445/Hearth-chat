@@ -10,6 +10,7 @@ import 'package:cindrly/app/shell/connection_banner.dart';
 import 'package:cindrly/app/shell/shells.dart';
 import 'package:cindrly/ui/layout/form_factor.dart';
 import 'package:cindrly/ui/widgets/title_bar.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -415,6 +416,21 @@ void main() {
   });
 
   group('title bar (Windows, Linux)', () {
+    testWidgets('every labelled button can be activated by assistive technology (a tap action)', (tester) async {
+      final handle = tester.ensureSemantics();
+      useWindow(tester, TestFF.desktop.size);
+      final (world, s) = await pumpShell(tester, titleBar: true);
+      s.nav.go(const ChannelLocation('s1', 'c1'));
+      await tester.pumpAndSettle();
+      final (:buttons, :missing) = semanticButtons(tester);
+      expect(buttons, containsAll(['Cindrly menu', 'Minimize', 'Maximize', 'Close', 'Home', 'Settings']));
+      expect(missing, isEmpty);
+      // TalkBack / UIA Invoke on a caption button reaches the runner.
+      tester.semantics.tap(find.semantics.byLabel('Minimize'));
+      expect(world.window.calls, ['minimize']);
+      handle.dispose();
+    });
+
     testWidgets('caption buttons call the runner; the menu opens Settings', (tester) async {
       useWindow(tester, TestFF.desktop.size);
       final (world, s) = await pumpShell(tester, titleBar: true);
