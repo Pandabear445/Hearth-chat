@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/platform/window.dart';
 import 'package:cindrly/core/messages/files.dart' show PickedFile;
-import 'package:cindrly/core/store/database.dart' show UsersCompanion;
+import 'package:cindrly/core/store/database.dart' show ChannelsCompanion, UsersCompanion;
 import 'package:cindrly/features/composer/composer.dart' show composerRest;
 import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
 import 'package:cindrly/features/messages/conversation.dart';
@@ -372,6 +372,25 @@ void main() {
     await drain(tester);
     expect(find.text('the clip', findRichText: true), findsNothing);
     w.svc.outbox.progress.value = const {};
+  });
+
+  paneTest('a read-only channel says so in place of the composer; a writable one does not', (tester, h) async {
+    final w = h.w = await pumpPane(
+      tester,
+      setup: (w) => (w.s.db.update(w.s.db.channels)..where((c) => c.id.equals(MessagesWorld.channelId))).write(
+        ChannelsCompanion(json: Value(jsonEncode({'perms': 1}))), // view only, no Send messages
+      ),
+    );
+    expect(find.byKey(const Key('composer-gate')), findsOneWidget);
+    expect(find.textContaining('You can read #general but you don’t have permission'), findsWidgets);
+    expect(tester.widget<IconBtn>(find.byKey(const Key('composer-send'))).onPressed, isNull);
+    await tester.runAsync(
+      () => (w.s.db.update(w.s.db.channels)..where((c) => c.id.equals(MessagesWorld.channelId))).write(
+        ChannelsCompanion(json: Value(jsonEncode({'perms': 3}))),
+      ),
+    );
+    await drain(tester);
+    expect(find.byKey(const Key('composer-gate')), findsNothing);
   });
 
   paneTest('a composer gate stops sending and says why', (tester, h) async {
