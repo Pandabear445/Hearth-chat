@@ -11,6 +11,7 @@
 use cindrly_keys::own::DeviceAccounts;
 use cindrly_keys::pins::PqKeyRecord;
 use cindrly_keys::records::{Json, UserRecord};
+use cindrly_keys::run::{ReadyRun, ReadyStep};
 use cindrly_keys::state::ServerKeyState;
 use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Persisted, Server};
 use flutter_rust_bridge::frb;
@@ -22,6 +23,8 @@ use std::collections::BTreeMap;
 pub struct KeyStore {
     km: KeyManager,
     dir: MapDirectory,
+    /// ready() runs in progress, per server (secure.js ready, J-1..J-4).
+    readies: BTreeMap<String, ReadyRun>,
 }
 
 fn object(json: &str) -> Result<Json, String> {
@@ -50,7 +53,11 @@ impl KeyStore {
             Some(text) => Some(Persisted::from_json(&text, &my_id).map_err(|e| format!("{e:?}"))?),
             None => None,
         };
-        Ok(KeyStore { km: KeyManager::new(&my_id, identity, stored), dir: MapDirectory::default() })
+        Ok(KeyStore {
+            km: KeyManager::new(&my_id, identity, stored),
+            dir: MapDirectory::default(),
+            readies: BTreeMap::new(),
+        })
     }
 
     /// secure.js proveOwnKeys(): proves the start-up's record of you (`me_json`) with its encSignPrivateKey, for the
@@ -83,10 +90,19 @@ impl KeyStore {
         })
     }
 
-    /// Your record as the server pushed it since (user:update for yourself).
+    /// Your record at start-up, with keys this device proved are yours (never a record the server pushed later:
+    /// that is [`Self::own_update`]).
     #[frb(sync)]
     pub fn set_me(&mut self, me_json: String) -> Result<(), String> {
         self.km.set_me(object(&me_json)?);
+        Ok(())
+    }
+
+    /// A record of you the server pushed (user:update for yourself, your entry in a member list), as app.js
+    /// setUser takes it: your keys in it are ignored and the rest is merged into your record.
+    #[frb(sync)]
+    pub fn own_update(&mut self, me_json: String) -> Result<(), String> {
+        self.km.own_update(&object(&me_json)?);
         Ok(())
     }
 
@@ -232,6 +248,50 @@ impl KeyStore {
         }
     }
 
+    /// secure.js ready(server_id), the next step: `{"actions": [...], "step": {...}}` (see `cindrly_keys::run`). Run
+    /// the actions first, then do the step: `done` (write with `epoch`), `failed` (`code`), `rotate` (post the plan,
+    /// then [`Self::ready_rotated`]), `refresh` (GET the key state, [`Self::apply_state`] it, wait up to 1.5 s for a
+    /// keys:state when [`Self::ready_wait_for_state`] says so) or `continue`; then call this again. The first call
+    /// starts a run; a run ends at `done` or `failed`.
+    #[frb(sync)]
+    pub fn ready_next(&mut self, server_id: String, now_ms: f64) -> String {
+        let run = self.readies.entry(server_id.clone()).or_insert_with(|| ReadyRun::new(&server_id));
+        let (out, step) = run.next(&mut self.km, now_ms, &mut self.dir);
+        if matches!(step, ReadyStep::Done { .. } | ReadyStep::Failed { .. }) {
+            self.readies.remove(&server_id);
+        }
+        serde_json::json!({ "actions": out, "step": step }).to_string()
+    }
+
+    /// The answer to ready()'s rotation: `state_json` when the server took it, else its error `code` (None: no
+    /// code, e.g. the network). Returns the actions; then call [`Self::ready_next`].
+    #[frb(sync)]
+    pub fn ready_rotated(
+        &mut self,
+        server_id: String,
+        ok: bool,
+        state_json: Option<String>,
+        code: Option<String>,
+        now_ms: f64,
+    ) -> Result<String, String> {
+        let answer = if ok {
+            Ok(match state_json {
+                Some(t) => Some(ServerKeyState::from_json(&value(&t)?)),
+                None => None,
+            })
+        } else {
+            Err(code)
+        };
+        let run = self.readies.get_mut(&server_id).ok_or("no ready() run for this server")?;
+        Ok(actions(&run.rotated(&mut self.km, answer, now_ms, &mut self.dir)))
+    }
+
+    /// After ready()'s refresh: whether to wait for a keys:state before the next try.
+    #[frb(sync)]
+    pub fn ready_wait_for_state(&self, server_id: String) -> bool {
+        self.readies.get(&server_id).is_some_and(|r| r.wait_for_state(&self.km))
+    }
+
     /// The epoch to write with now, if this device holds a key it may write with.
     #[frb(sync)]
     pub fn current_epoch(&self, server_id: String) -> Option<u64> {
@@ -335,5 +395,39 @@ mod tests {
         assert_eq!(again.export_state(), saved);
         assert!(KeyStore::new("ub".into(), der.to_vec(), Some(saved)).is_err(), "another account's state is refused");
         assert!(ks.hold_pq_seed(Some(vec![0; 3])).is_err());
+        // ready(): driven to its end (no signing key here: the rotation can't be made, so it gives up).
+        let mut kinds = vec![];
+        for _ in 0..30 {
+            let v: Value = serde_json::from_str(&ks.ready_next("s1".into(), 2.0)).unwrap();
+            let k = v["step"]["kind"].as_str().unwrap().to_owned();
+            if k == "rotate" {
+                ks.ready_rotated("s1".into(), false, None, Some("rate_limited".into()), 2.0).unwrap();
+            }
+            kinds.push(k.clone());
+            if k == "failed" || k == "done" {
+                break;
+            }
+        }
+        assert_eq!(kinds.last().map(String::as_str), Some("failed"), "{kinds:?}");
+        assert!(ks.ready_rotated("s1".into(), true, None, None, 2.0).is_err(), "the run is over");
+    }
+
+    #[test]
+    fn a_push_about_yourself_never_sets_your_keys() {
+        let secret = SecretKey::random(&mut OsRng);
+        let der = cindrly_crypto::identity::pkcs8_der(&secret);
+        let mut ks = KeyStore::new("ua".into(), der.to_vec(), None).unwrap();
+        let sign = p256::ecdsa::SigningKey::random(&mut OsRng);
+        let pk = public_key_b64(&secret.public_key());
+        let me = serde_json::json!({ "id": "ua", "publicKey": pk, "signPublicKey": sign_public_key_b64(&sign),
+                                     "hasRecovery": true });
+        ks.set_me(me.to_string()).unwrap();
+        let other = SecretKey::random(&mut OsRng);
+        let push =
+            serde_json::json!({ "id": "ua", "username": "new", "publicKey": public_key_b64(&other.public_key()) });
+        ks.own_update(push.to_string()).unwrap();
+        assert_eq!(ks.km.me()["publicKey"], serde_json::json!(pk));
+        assert_eq!(ks.km.me()["hasRecovery"], serde_json::json!(true));
+        assert_eq!(ks.km.me()["username"], serde_json::json!("new"));
     }
 }

@@ -76,6 +76,10 @@ abstract class KeyStore implements RustOpaqueInterface {
     storedState: storedState,
   );
 
+  /// A record of you the server pushed (user:update for yourself, your entry in a member list), as app.js
+  /// setUser takes it: your keys in it are ignored and the rest is merged into your record.
+  void ownUpdate({required String meJson});
+
   /// The keys pinned for `user_id` (what this device believes their identity and signing keys are), if any.
   PinnedPair? pinnedKeys({required String userId});
 
@@ -89,6 +93,26 @@ abstract class KeyStore implements RustOpaqueInterface {
     String? account,
     required String accountsJson,
   });
+
+  /// secure.js ready(server_id), the next step: `{"actions": [...], "step": {...}}` (see `cindrly_keys::run`). Run
+  /// the actions first, then do the step: `done` (write with `epoch`), `failed` (`code`), `rotate` (post the plan,
+  /// then [`Self::ready_rotated`]), `refresh` (GET the key state, [`Self::apply_state`] it, wait up to 1.5 s for a
+  /// keys:state when [`Self::ready_wait_for_state`] says so) or `continue`; then call this again. The first call
+  /// starts a run; a run ends at `done` or `failed`.
+  String readyNext({required String serverId, required double nowMs});
+
+  /// The answer to ready()'s rotation: `state_json` when the server took it, else its error `code` (None: no
+  /// code, e.g. the network). Returns the actions; then call [`Self::ready_next`].
+  String readyRotated({
+    required String serverId,
+    required bool ok,
+    String? stateJson,
+    String? code,
+    required double nowMs,
+  });
+
+  /// After ready()'s refresh: whether to wait for a keys:state before the next try.
+  bool readyWaitForState({required String serverId});
 
   /// A rotation was stored; `state_json` is the state the server answered with.
   String rotateDone({
@@ -113,7 +137,8 @@ abstract class KeyStore implements RustOpaqueInterface {
   /// This account's DMs: `[{id, userId}]`.
   void setDms({required String dmsJson});
 
-  /// Your record as the server pushed it since (user:update for yourself).
+  /// Your record at start-up, with keys this device proved are yours (never a record the server pushed later:
+  /// that is [`Self::own_update`]).
   void setMe({required String meJson});
 
   /// The servers and group chats this account is in: `[{id, memberIds, channels: [{id, type}]}]`.
