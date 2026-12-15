@@ -193,6 +193,25 @@ mod tests {
     }
 
     #[test]
+    fn mutated_messages_never_panic() {
+        let v = vectors("group.json");
+        let alice = person(&v["people"]["alice"]);
+        let mut rng = crate::group::tests::Lcg(11);
+        for c in v["c2"].as_array().unwrap() {
+            let raw: [u8; 32] = unb64(s(c, "raw")).unwrap().try_into().unwrap();
+            for _ in 0..300 {
+                let m = rng.mutate(s(c, "text"));
+                let _ = group_epoch(&m);
+                if let Ok(got) = decrypt_group(&raw, s(c, "channelId"), &alice.id, &[&alice.sign_public_key], &m) {
+                    // Only the signature can change and still open (then unverified), or nothing at all changed.
+                    assert!(got.signed_by.is_none() || m == s(c, "text"), "{m}");
+                }
+                let _ = crate::binding::binding_of(&serde_json::from_str(&m).unwrap_or_default());
+            }
+        }
+    }
+
+    #[test]
     fn hostile_input_is_an_error_never_a_panic() {
         let raw = [1u8; 32];
         for t in ["", "c2", "c2:1:a:b:c:d", "c2:x:::::", "c2::::::", ":::::", "c2:99999999999999999999:a:b:c:d"] {

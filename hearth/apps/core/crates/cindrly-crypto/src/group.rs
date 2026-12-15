@@ -690,6 +690,57 @@ pub(crate) mod tests {
         assert!(!verify(&pubk, "hello", &b64(&[0u8; 64])), "r = s = 0");
     }
 
+    /// A small deterministic generator for the mutation tests (no extra dependency).
+    pub struct Lcg(pub u64);
+    const ODD: [char; 8] = [':', '=', 'A', '/', '\u{0}', 'é', '-', '9'];
+    impl Lcg {
+        pub fn next(&mut self, n: usize) -> usize {
+            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((self.0 >> 33) as usize) % n.max(1)
+        }
+        /// The text with one random change: a character replaced, a part cut, a ':' or odd bytes put in.
+        pub fn mutate(&mut self, t: &str) -> String {
+            let mut b: Vec<char> = t.chars().collect();
+            let at = self.next(b.len() + 1);
+            let odd = ODD[self.next(ODD.len())];
+
+            match self.next(5) {
+                0 if !b.is_empty() => {
+                    let i = at.min(b.len() - 1);
+                    b[i] = odd;
+                }
+                1 => b.truncate(at),
+                2 => b.insert(at, ':'),
+                3 if !b.is_empty() => {
+                    let end = (at + self.next(200)).min(b.len());
+                    b.drain(at.min(end)..end);
+                }
+                _ => b.insert(at, odd),
+            }
+            b.into_iter().collect()
+        }
+    }
+
+    #[test]
+    fn mutated_wraps_never_panic_and_never_open() {
+        let v = vectors("group.json");
+        let ppl = people(&v);
+        let mut rng = Lcg(7);
+        for c in v["wraps"].as_array().unwrap() {
+            let (to, by) = (&ppl[s(c, "to")], &ppl[s(c, "by")]);
+            let epoch = c["epoch"].as_u64().unwrap();
+            for _ in 0..300 {
+                let m = rng.mutate(s(c, "wrapped"));
+                if m == s(c, "wrapped") {
+                    continue;
+                }
+                let r = unwrap_group_key(&m, s(c, "serverId"), epoch, &to.me(), &by.id, &[&by.sign_public_key]);
+                // Only a change the format cannot see (none here: every byte is signed) could still open.
+                assert!(r.is_err(), "{m}");
+            }
+        }
+    }
+
     #[test]
     fn hostile_input_is_an_error_never_a_panic() {
         let alice = Person {
