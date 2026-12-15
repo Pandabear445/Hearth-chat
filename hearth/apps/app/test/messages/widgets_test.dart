@@ -7,7 +7,10 @@ import 'dart:io';
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/platform/window.dart';
 import 'package:cindrly/core/messages/files.dart' show PickedFile;
-import 'package:cindrly/core/store/database.dart' show ChannelsCompanion, ReadStatesCompanion, UsersCompanion;
+import 'package:cindrly/core/messages/models.dart' show FileRef;
+import 'package:cindrly/features/attachments/attachments.dart' show openViewer;
+import 'package:cindrly/core/store/database.dart'
+    show ChannelsCompanion, MessagesCompanion, ReadStatesCompanion, UsersCompanion;
 import 'package:cindrly/features/composer/composer.dart' show composerRest;
 import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
 import 'package:cindrly/features/messages/conversation.dart';
@@ -15,7 +18,7 @@ import 'package:cindrly/features/messages/message_list.dart' show dayLabel, time
 import 'package:cindrly/ui/theme/tokens.dart';
 import 'package:cindrly/ui/widgets/basics.dart' show IconBtn;
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -606,6 +609,115 @@ void main() {
         MessagesWorld.channelRow(sid(day, 2), '||the ending|| was great', author: 'u_robin', at: day + 2000),
       ],
     ),
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+
+  // The sizes between the main three: an iPad upright and a phone sideways (§3.1).
+  goldenMatrix(
+    'messages-channel',
+    (tester, c) => golden(tester, c, history: sampleHistory()),
+    formFactors: TestFF.between,
+    textScaleVariant: false,
+  );
+
+  // The list's own states: a new conversation (empty), history that could not load, and a message waiting for the
+  // connection (offline).
+  goldenMatrix(
+    'messages-empty',
+    (tester, c) => golden(tester, c, history: const []),
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+  goldenMatrix(
+    'messages-error',
+    (tester, c) async {
+      final w = await pumpPane(
+        tester,
+        ff: c.ff,
+        brightness: c.brightness,
+        resize: false,
+        setup: (w) => w.http.route = (r) => json(500, {'error': 'Something went wrong.'}),
+      );
+      addTearDown(() => finish(tester, w));
+      await drain(tester);
+    },
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+  goldenMatrix(
+    'messages-offline',
+    (tester, c) async {
+      final w = await pumpPane(tester, ff: c.ff, brightness: c.brightness, resize: false, history: sampleHistory());
+      addTearDown(() => finish(tester, w));
+      w.blobs.route = (r) => throw const SocketException('offline');
+      await tester.runAsync(
+        () => w.svc.outbox.send(
+          channel,
+          'Here is the recording',
+          files: [PickedFile(name: 'standup.m4a', type: 'audio/mp4', bytes: Uint8List(10))],
+        ),
+      );
+      // A fixed time for the pending copy, so the picture does not depend on today's clock.
+      await tester.runAsync(
+        () => (w.s.db.update(
+          w.s.db.messages,
+        )..where((m) => m.pending.equals(true))).write(MessagesCompanion(createdAt: Value(day + 240000))),
+      );
+      await drain(tester);
+    },
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+
+  // M7: the message's actions, as a menu (desktop, right click) and a sheet (phone, long press).
+  goldenMatrix(
+    'M7_actions',
+    (tester, c) async {
+      await golden(tester, c, history: sampleHistory());
+      final row = find.byKey(Key('msg-${sid(day, 2)}'));
+      final phone = c.ff == TestFF.phone;
+      final at = tester.getTopLeft(row) + Offset(phone ? 320 : 400, phone ? 38 : 20);
+      if (phone) {
+        await tester.longPressAt(at);
+      } else {
+        await tester.tapAt(at, buttons: kSecondaryButton);
+      }
+      await tester.pumpAndSettle();
+    },
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+
+  // M13: the picture viewer's frame (the picture itself still on its way).
+  goldenMatrix(
+    'M13_viewer',
+    (tester, c) async {
+      await golden(tester, c, history: sampleHistory());
+      final ctx = tester.element(find.byKey(const Key('message-list')));
+      unawaited(
+        openViewer(ctx, [
+          FileRef.fromJson({
+            'url': '/uploads/0a1b2c3d.bin',
+            'name': 'garden.jpg',
+            'type': 'image/jpeg',
+            'size': 120000,
+            'k': 'AAAA',
+            'w': 1200,
+            'h': 800,
+            'alt': 'Tomatoes ripening on the vine',
+          }),
+          FileRef.fromJson({
+            'url': '/uploads/4e5f6a7b.bin',
+            'name': 'shed.jpg',
+            'type': 'image/jpeg',
+            'size': 90000,
+            'k': 'AAAA',
+          }),
+        ], 0),
+      );
+      await drain(tester);
+    },
     formFactors: const [TestFF.desktop, TestFF.phone],
     textScaleVariant: false,
   );

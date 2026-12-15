@@ -341,6 +341,48 @@ void main() {
     expect(find.text('Accepted version 3'), findsOneWidget);
   });
 
+  // S7: the block confirmation, in the web's words.
+  goldenMatrix('S7_block', (tester, c) async {
+    final x = await _setup(tester);
+    final m = x.s.service<ModerationService>();
+    await _pump(
+      tester,
+      x.world,
+      x.s,
+      Scaffold(
+        body: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              key: const Key('open-block'),
+              onPressed: () => confirmBlock(context, m, 'u_sam', 'Sam'),
+              child: const Text('Block'),
+            ),
+          ),
+        ),
+      ),
+      b: c.brightness,
+    );
+    await tester.tap(find.byKey(const Key('open-block')));
+    await settle(tester);
+  });
+
+  // A13: Delete account, at the typed-username step.
+  goldenMatrix('A13_delete_account', (tester, c) async {
+    final x = await _setup(tester);
+    final m = x.s.service<ModerationService>();
+    await _pump(
+      tester,
+      x.world,
+      x.s,
+      Scaffold(
+        body: DeleteAccountGroup(service: m, stepUp: _StepUp(), username: 'robin'),
+      ),
+      b: c.brightness,
+    );
+    await tester.tap(find.text('Delete my account'));
+    await settle(tester);
+  });
+
   testWidgets('A13: step-up, the typed username, then DELETE /me', (tester) async {
     useWindow(tester, TestFF.desktop.size);
     final x = await _setup(

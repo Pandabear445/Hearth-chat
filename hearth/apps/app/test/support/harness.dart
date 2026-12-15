@@ -147,11 +147,21 @@ class TestWorld {
 enum TestFF {
   desktop(Size(1400, 900), TargetPlatform.macOS),
   tablet(Size(1000, 760), TargetPlatform.macOS),
-  phone(Size(390, 844), TargetPlatform.iOS);
+  phone(Size(390, 844), TargetPlatform.iOS),
+
+  /// An iPad held upright and a phone turned sideways (§3.1, §7.1): the in-between sizes the main three miss.
+  tabletPortrait(Size(820, 1180), TargetPlatform.iOS),
+  phoneSideways(Size(844, 390), TargetPlatform.iOS);
 
   const TestFF(this.size, this.platform);
   final Size size;
   final TargetPlatform platform;
+
+  /// The three every golden is taken at by default.
+  static const main = [desktop, tablet, phone];
+
+  /// The two extra sizes, for the screens whose layout changes with them.
+  static const between = [tabletPortrait, phoneSideways];
 }
 
 /// Sizes the test window like [ff] (device pixel ratio 1).

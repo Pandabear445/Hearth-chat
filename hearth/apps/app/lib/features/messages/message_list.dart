@@ -446,9 +446,13 @@ class _DayDivider extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Divider(color: t.line, height: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(label, style: CindrlyText(t).metaStrong),
+          Flexible(
+            flex: 0,
+            fit: FlexFit.loose,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: CindrlyText(t).metaStrong),
+            ),
           ),
           Expanded(child: Divider(color: t.line, height: 1)),
         ],

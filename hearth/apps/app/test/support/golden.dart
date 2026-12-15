@@ -21,7 +21,7 @@ class GoldenCase {
 void goldenMatrix(
   String id,
   Future<void> Function(WidgetTester tester, GoldenCase c) pump, {
-  List<TestFF> formFactors = TestFF.values,
+  List<TestFF> formFactors = TestFF.main,
   List<Brightness> themes = const [Brightness.dark, Brightness.light],
   bool textScaleVariant = true,
   String? variant,

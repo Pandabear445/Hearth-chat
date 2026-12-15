@@ -1,6 +1,7 @@
 // LISTS's goldens (M4 spec §7.1): every list screen in the real shells, on desktop, tablet and phone, dark and light,
 // plus 1.5× text, from the fixture in support.dart at a fixed clock.
 import 'package:cindrly/app/contracts/contracts.dart';
+import 'package:cindrly/app/shell/shells.dart' show TabletShell;
 import 'package:cindrly/core/api/transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,33 @@ void main() {
       c,
       c.ff == TestFF.phone ? const ServerHomeLocation('s_ember') : const ChannelLocation('s_ember', 'c_general'),
     ),
+  );
+
+  // L8 on its own: the member list opened from a channel's header where it is not shown beside the conversation
+  // (a tablet, an iPad upright). Desktop shows it in L3_channels; a phone opens it as its own page.
+  goldenMatrix(
+    'L8_members',
+    (t, c) async {
+      await _at(t, c, const ChannelLocation('s_ember', 'c_general'));
+      ShellScope.of(t.element(find.byType(TabletShell))).toggleMembers();
+      await settleLists(t);
+    },
+    formFactors: const [TestFF.tablet, TestFF.tabletPortrait],
+    textScaleVariant: false,
+  );
+
+  // The shells at the in-between sizes (a phone sideways is still a phone: the server's channels on the Home tab).
+  goldenMatrix(
+    'L3_channels',
+    (t, c) => _at(
+      t,
+      c,
+      c.ff == TestFF.phoneSideways
+          ? const ServerHomeLocation('s_ember')
+          : const ChannelLocation('s_ember', 'c_general'),
+    ),
+    formFactors: TestFF.between,
+    textScaleVariant: false,
   );
 
   // L2 Home with L4's DM list beside it (phone: the Home tab, rail and lists).
