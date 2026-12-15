@@ -25,3 +25,10 @@ regexes = [
 [[allowlists]]
 description = "Rust lock files: crate names and checksums"
 paths = ['''(^|/)Cargo\.lock$''']
+
+# RFC 6238 appendix B's published TOTP test secret ("12345678901234567890" in base32), used by the native test clients'
+# TOTP tests (cindrly-bot's totp.rs). A public test vector, not anyone's secret.
+[[allowlists]]
+description = "RFC 6238 TOTP test vector"
+regexTarget = "line"
+regexes = ['''GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ''']
