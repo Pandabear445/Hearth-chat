@@ -1,5 +1,6 @@
 // /bootstrap and the event reducers against an in-memory SQLCipher database, the trust policy they feed, the secure
 // store, and the event checklist (events.dart) against the reducers and the doc.
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -16,6 +17,15 @@ class FakeOpener implements MessageOpener {
       Opened('plain ${m['id']}', 'c2', verified: m['authorId'] != 'mallory');
   @override
   Future<Opened?> openDm(Map<String, dynamic> m) async => Opened('dm ${m['id']}', 'd3', verified: true);
+}
+
+/// Opens slowly (as a real open that has to fetch the author's keys first).
+class SlowOpener extends FakeOpener {
+  @override
+  Future<Opened?> openChannel(Map<String, dynamic> m) async {
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    return super.openChannel(m);
+  }
 }
 
 Map<String, dynamic> user(String id, {String pk = 'PK', String? sk = 'SK'}) => {
@@ -195,6 +205,90 @@ void main() {
     await sync.apply('member:remove', {'serverId': 's2', 'userId': 'frank'});
     await sync.apply('server:remove', {'serverId': 's2'});
     expect((await db.select(db.servers).get()).map((s) => s.id), ['s1']);
+  });
+
+  test('server:update keeps the key epoch and replaces the member list (memberIds)', () async {
+    await boot();
+    await sync.apply('server:update', {
+      'id': 's1',
+      'name': 'Renamed',
+      'memberIds': ['bob', 'carol', 'me'],
+    });
+    var s1 = await (db.select(db.servers)..where((t) => t.id.equals('s1'))).getSingle();
+    expect((s1.name, s1.keyEpoch), ('Renamed', 1));
+    Future<List<String>> members() async =>
+        (await (db.select(db.members)..where((t) => t.serverId.equals('s1'))).get()).map((m) => m.userId).toList()
+          ..sort();
+    expect(await members(), ['bob', 'carol', 'me']);
+    await sync.apply('member:nick', {'serverId': 's1', 'userId': 'bob', 'nickname': 'B'});
+    await sync.apply('server:update', {
+      'id': 's1',
+      'name': 'Renamed',
+      'memberIds': ['bob', 'me'],
+    });
+    expect(await members(), ['bob', 'me']);
+    // The ones still there keep what else is known about them.
+    final bob = await (db.select(db.members)..where((t) => t.userId.equals('bob'))).getSingle();
+    expect(bob.nick, 'B');
+    // A record without a member list leaves the members alone.
+    await sync.apply('server:update', {'id': 's1', 'name': 'Again'});
+    expect(await members(), ['bob', 'me']);
+    s1 = await (db.select(db.servers)..where((t) => t.id.equals('s1'))).getSingle();
+    expect(s1.keyEpoch, 1);
+  });
+
+  test('events apply in order even when opening is slow: a delete is never undone by its own late new', () async {
+    final slow = Sync(db, trust, opener: SlowOpener());
+    await slow.applyBootstrap({
+      'me': user('me'),
+      'servers': [
+        {'id': 's1', 'name': 'S', 'keyEpoch': 1},
+      ],
+    });
+    Map<String, dynamic> msg(String id, {int? editedAt, String ct = 'c2.x'}) => {
+      'id': id,
+      'channelId': 'c1',
+      'serverId': 's1',
+      'authorId': 'bob',
+      'ciphertext': ct,
+      'createdAt': 1,
+      'editedAt': ?editedAt,
+    };
+    // Not awaited, as the socket's listener does: the delete must still land after the slow new.
+    unawaited(slow.apply('message:new', msg('m1')));
+    unawaited(slow.apply('message:delete', {'id': 'm1', 'channelId': 'c1'}));
+    await slow.idle;
+    expect(await db.select(db.messages).get(), isEmpty);
+    // A copy of a deleted message coming late (history, a retried event) stays deleted.
+    await slow.apply('message:new', msg('m1'));
+    await slow.apply('message:update', msg('m1', editedAt: 5));
+    expect(await db.select(db.messages).get(), isEmpty);
+    // Edits: an older one never replaces a newer one; the plain new arriving after its edit is ignored.
+    await slow.apply('message:update', msg('m2', editedAt: 9, ct: 'c2.v2'));
+    await slow.apply('message:update', msg('m2', editedAt: 7, ct: 'c2.v1'));
+    await slow.apply('message:new', msg('m2', ct: 'c2.v0'));
+    final m2 = await db.select(db.messages).getSingle();
+    expect((m2.ciphertext, m2.editedAt), ('c2.v2', 9));
+    await slow.apply('message:update', msg('m2', editedAt: 10, ct: 'c2.v3'));
+    expect((await db.select(db.messages).getSingle()).ciphertext, 'c2.v3');
+  });
+
+  test('resync: the bootstrap fetched after a reconnect is applied before the events that arrive meanwhile', () async {
+    await boot();
+    final fetched = Completer<Map<String, dynamic>>();
+    unawaited(sync.resync(() => fetched.future));
+    unawaited(sync.apply('user:update', {'id': 'bob', 'displayName': 'Bob (live)'}));
+    // /bootstrap answers after the event came in.
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    fetched.complete({
+      'me': user('me'),
+      'users': {
+        'bob': {...user('bob'), 'displayName': 'Bob (bootstrap)'},
+      },
+    });
+    await sync.idle;
+    final bob = await (db.select(db.users)..where((t) => t.id.equals('bob'))).getSingle();
+    expect(bob.displayName, 'Bob (live)');
   });
 
   test('a changed identity key is not believed (TOFU), the pinned one stays', () async {

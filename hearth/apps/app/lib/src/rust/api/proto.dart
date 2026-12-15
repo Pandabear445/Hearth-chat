@@ -16,12 +16,7 @@ Future<AccountKeys> accountKeys({
   required String password,
   required String kdf,
   String? salt,
-}) => RustLib.instance.api.crateApiProtoAccountKeys(
-  username: username,
-  password: password,
-  kdf: kdf,
-  salt: salt,
-);
+}) => RustLib.instance.api.crateApiProtoAccountKeys(username: username, password: password, kdf: kdf, salt: salt);
 
 /// e2ee.js newKdfSalt().
 String newKdfSalt() => RustLib.instance.api.crateApiProtoNewKdfSalt();
@@ -34,13 +29,8 @@ NewIdentity createIdentity({required List<int> wrapKey}) =>
 LegacyIdentity createLegacyIdentity({required List<int> wrapKey}) =>
     RustLib.instance.api.crateApiProtoCreateLegacyIdentity(wrapKey: wrapKey);
 
-OpenedIdentity openIdentity({
-  required List<int> wrapKey,
-  required String encPrivateKey,
-}) => RustLib.instance.api.crateApiProtoOpenIdentity(
-  wrapKey: wrapKey,
-  encPrivateKey: encPrivateKey,
-);
+OpenedIdentity openIdentity({required List<int> wrapKey, required String encPrivateKey}) =>
+    RustLib.instance.api.crateApiProtoOpenIdentity(wrapKey: wrapKey, encPrivateKey: encPrivateKey);
 
 /// e2ee.js rewrapPrivateKey(old, new, encPrivateKey): the PBKDF2 upgrade and password changes.
 String rewrapPrivateKey({
@@ -54,37 +44,21 @@ String rewrapPrivateKey({
 );
 
 /// e2ee.js envelopeHash(), sent as `fromEnvelope`.
-String envelopeHash({required String encPrivateKey}) => RustLib.instance.api
-    .crateApiProtoEnvelopeHash(encPrivateKey: encPrivateKey);
+String envelopeHash({required String encPrivateKey}) =>
+    RustLib.instance.api.crateApiProtoEnvelopeHash(encPrivateKey: encPrivateKey);
 
-PqEnvelope addPqToEnvelope({
-  required List<int> wrapKey,
-  required String encPrivateKey,
-}) => RustLib.instance.api.crateApiProtoAddPqToEnvelope(
-  wrapKey: wrapKey,
-  encPrivateKey: encPrivateKey,
-);
+PqEnvelope addPqToEnvelope({required List<int> wrapKey, required String encPrivateKey}) =>
+    RustLib.instance.api.crateApiProtoAddPqToEnvelope(wrapKey: wrapKey, encPrivateKey: encPrivateKey);
 
 /// e2ee.js canonicalKey(): the one spelling a P-256 public key has.
-bool canonicalKey({required String publicKey}) =>
-    RustLib.instance.api.crateApiProtoCanonicalKey(publicKey: publicKey);
+bool canonicalKey({required String publicKey}) => RustLib.instance.api.crateApiProtoCanonicalKey(publicKey: publicKey);
 
 /// secure.js proveOwnKeys' first check: the listed identity key is this device's.
-bool ownsPublicKey({
-  required List<int> identityPkcs8,
-  required String publicKey,
-}) => RustLib.instance.api.crateApiProtoOwnsPublicKey(
-  identityPkcs8: identityPkcs8,
-  publicKey: publicKey,
-);
+bool ownsPublicKey({required List<int> identityPkcs8, required String publicKey}) =>
+    RustLib.instance.api.crateApiProtoOwnsPublicKey(identityPkcs8: identityPkcs8, publicKey: publicKey);
 
-NewSigningKey createSigningKey({
-  required List<int> identityPkcs8,
-  required String publicKey,
-}) => RustLib.instance.api.crateApiProtoCreateSigningKey(
-  identityPkcs8: identityPkcs8,
-  publicKey: publicKey,
-);
+NewSigningKey createSigningKey({required List<int> identityPkcs8, required String publicKey}) =>
+    RustLib.instance.api.crateApiProtoCreateSigningKey(identityPkcs8: identityPkcs8, publicKey: publicKey);
 
 /// e2ee.js unwrapSigningKey(): the signing key's PKCS#8 from the server's sealed copy.
 Uint8List unwrapSigningKey({
@@ -116,36 +90,19 @@ SignKeyUpload signKeyUpload({
 );
 
 /// secure.js signsFor(): this signing key is the one the server lists for this account.
-bool signsFor({
-  required String signPublicKey,
-  required List<int> signPkcs8,
-  required String userId,
-}) => RustLib.instance.api.crateApiProtoSignsFor(
-  signPublicKey: signPublicKey,
-  signPkcs8: signPkcs8,
-  userId: userId,
-);
+bool signsFor({required String signPublicKey, required List<int> signPkcs8, required String userId}) =>
+    RustLib.instance.api.crateApiProtoSignsFor(signPublicKey: signPublicKey, signPkcs8: signPkcs8, userId: userId);
 
 /// e2ee.js sign(): base64 of r || s.
-String signText({required List<int> signPkcs8, required String text}) => RustLib
-    .instance
-    .api
-    .crateApiProtoSignText(signPkcs8: signPkcs8, text: text);
+String signText({required List<int> signPkcs8, required String text}) =>
+    RustLib.instance.api.crateApiProtoSignText(signPkcs8: signPkcs8, text: text);
 
 /// e2ee.js verifyAny(): the index of the first key that verifies, or None.
-int? verifyText({
-  required List<String> signPublicKeys,
-  required String text,
-  required String signature,
-}) => RustLib.instance.api.crateApiProtoVerifyText(
-  signPublicKeys: signPublicKeys,
-  text: text,
-  signature: signature,
-);
+int? verifyText({required List<String> signPublicKeys, required String text, required String signature}) =>
+    RustLib.instance.api.crateApiProtoVerifyText(signPublicKeys: signPublicKeys, text: text, signature: signature);
 
 /// The ML-KEM-768 public key of a seed (e2ee.js pqKeyPair(seed).publicKey), base64.
-String pqPublicKey({required List<int> pqSeed}) =>
-    RustLib.instance.api.crateApiProtoPqPublicKey(pqSeed: pqSeed);
+String pqPublicKey({required List<int> pqSeed}) => RustLib.instance.api.crateApiProtoPqPublicKey(pqSeed: pqSeed);
 
 /// The fingerprint the server lists as `user.pq` (e2ee.js pqFingerprint), or None for a key that is not one.
 String? pqFingerprint({required String pqPublicKey}) =>
@@ -180,15 +137,10 @@ int? verifyPqKey({
 );
 
 /// secure.js encryptDm's choice of format: "d3" or "d2", or an error ("need_password", "peer_pq_missing").
-String dmWriteFormat({
-  required bool peerPqVerified,
-  required bool ownPqSeed,
-  required bool dmSeenPq,
-}) => RustLib.instance.api.crateApiProtoDmWriteFormat(
-  peerPqVerified: peerPqVerified,
-  ownPqSeed: ownPqSeed,
-  dmSeenPq: dmSeenPq,
-);
+String dmWriteFormat({required bool peerPqVerified, required bool ownPqSeed, required bool dmSeenPq}) => RustLib
+    .instance
+    .api
+    .crateApiProtoDmWriteFormat(peerPqVerified: peerPqVerified, ownPqSeed: ownPqSeed, dmSeenPq: dmSeenPq);
 
 /// e2ee.js encryptDm3(): a d3 from me to the peer. The peer's keys must already be the trusted ones (their
 /// post-quantum key verified with their signing key).
@@ -257,15 +209,8 @@ OpenedDm decryptDm({
 Uint8List newGroupKey() => RustLib.instance.api.crateApiProtoNewGroupKey();
 
 /// e2ee.js keyCheck(raw, serverId, epoch).
-String keyCheck({
-  required List<int> raw,
-  required String serverId,
-  required BigInt epoch,
-}) => RustLib.instance.api.crateApiProtoKeyCheck(
-  raw: raw,
-  serverId: serverId,
-  epoch: epoch,
-);
+String keyCheck({required List<int> raw, required String serverId, required BigInt epoch}) =>
+    RustLib.instance.api.crateApiProtoKeyCheck(raw: raw, serverId: serverId, epoch: epoch);
 
 /// e2ee.js wrapGroupKey(): w2 when the recipient's verified ML-KEM key is given, else w1 (whether w1 is allowed is the
 /// trust policy's decision).
@@ -331,8 +276,7 @@ String encryptC2({
 );
 
 /// The epoch a c2 says it was written in (e2ee.js groupEpoch), to pick its key.
-BigInt? c2Epoch({required String text}) =>
-    RustLib.instance.api.crateApiProtoC2Epoch(text: text);
+BigInt? c2Epoch({required String text}) => RustLib.instance.api.crateApiProtoC2Epoch(text: text);
 
 /// e2ee.js decryptGroup().
 OpenedGroupMessage decryptC2({
@@ -351,24 +295,12 @@ OpenedGroupMessage decryptC2({
 
 /// A new message's payload as JSON text: `{"t": text, ...binding.js bindNew}` (u, r, th, ts, v), in the web client's
 /// key order. `at_ms` is the server's clock as the app knows it.
-String messagePayload({
-  required String text,
-  String? replyTo,
-  String? threadId,
-  required double atMs,
-}) => RustLib.instance.api.crateApiProtoMessagePayload(
-  text: text,
-  replyTo: replyTo,
-  threadId: threadId,
-  atMs: atMs,
-);
+String messagePayload({required String text, String? replyTo, String? threadId, required double atMs}) =>
+    RustLib.instance.api.crateApiProtoMessagePayload(text: text, replyTo: replyTo, threadId: threadId, atMs: atMs);
 
 /// Solves the server's proof of work (GET /api/captcha) on every core: the smallest nonce, as the web worker finds.
 Future<BigInt> solveCaptcha({required String salt, required int difficulty}) =>
-    RustLib.instance.api.crateApiProtoSolveCaptcha(
-      salt: salt,
-      difficulty: difficulty,
-    );
+    RustLib.instance.api.crateApiProtoSolveCaptcha(salt: salt, difficulty: difficulty);
 
 /// What a password gives: authKey (hex, sent to sign in) and wrapKey (32 bytes, never leaves the device).
 class AccountKeys {
@@ -383,10 +315,7 @@ class AccountKeys {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AccountKeys &&
-          runtimeType == other.runtimeType &&
-          authKey == other.authKey &&
-          wrapKey == other.wrapKey;
+      other is AccountKeys && runtimeType == other.runtimeType && authKey == other.authKey && wrapKey == other.wrapKey;
 }
 
 /// An account's keys as made before the post-quantum key (an envelope with the identity key alone).
@@ -424,11 +353,7 @@ class NewIdentity {
   });
 
   @override
-  int get hashCode =>
-      publicKey.hashCode ^
-      encPrivateKey.hashCode ^
-      identityPkcs8.hashCode ^
-      pqSeed.hashCode;
+  int get hashCode => publicKey.hashCode ^ encPrivateKey.hashCode ^ identityPkcs8.hashCode ^ pqSeed.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -448,15 +373,10 @@ class NewSigningKey {
   final String encSignPrivateKey;
   final Uint8List signPkcs8;
 
-  const NewSigningKey({
-    required this.signPublicKey,
-    required this.encSignPrivateKey,
-    required this.signPkcs8,
-  });
+  const NewSigningKey({required this.signPublicKey, required this.encSignPrivateKey, required this.signPkcs8});
 
   @override
-  int get hashCode =>
-      signPublicKey.hashCode ^ encSignPrivateKey.hashCode ^ signPkcs8.hashCode;
+  int get hashCode => signPublicKey.hashCode ^ encSignPrivateKey.hashCode ^ signPkcs8.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -475,11 +395,7 @@ class OpenedDm {
   final String format;
   final int keyIndex;
 
-  const OpenedDm({
-    required this.json,
-    required this.format,
-    required this.keyIndex,
-  });
+  const OpenedDm({required this.json, required this.format, required this.keyIndex});
 
   @override
   int get hashCode => json.hashCode ^ format.hashCode ^ keyIndex.hashCode;
@@ -520,15 +436,10 @@ class OpenedIdentity {
   final Uint8List identityPkcs8;
   final Uint8List? pqSeed;
 
-  const OpenedIdentity({
-    required this.publicKey,
-    required this.identityPkcs8,
-    this.pqSeed,
-  });
+  const OpenedIdentity({required this.publicKey, required this.identityPkcs8, this.pqSeed});
 
   @override
-  int get hashCode =>
-      publicKey.hashCode ^ identityPkcs8.hashCode ^ pqSeed.hashCode;
+  int get hashCode => publicKey.hashCode ^ identityPkcs8.hashCode ^ pqSeed.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -586,11 +497,7 @@ class UnwrappedKey {
   final String format;
   final int signedBy;
 
-  const UnwrappedKey({
-    required this.raw,
-    required this.format,
-    required this.signedBy,
-  });
+  const UnwrappedKey({required this.raw, required this.format, required this.signedBy});
 
   @override
   int get hashCode => raw.hashCode ^ format.hashCode ^ signedBy.hashCode;

@@ -37,6 +37,15 @@ class _Me {
   final Uint8List sign;
 }
 
+/// What the password unlocked at sign-in or sign-up, for secure.js ensurePqKey's password branch. Used during the
+/// sign-in only: nothing of the password is kept afterwards (a step-up asks for it again, as the web does).
+class _PwCtx {
+  _PwCtx(this.authKey, this.wrapKey, this.encPrivateKey);
+  final String authKey;
+  final Uint8List wrapKey;
+  final String encPrivateKey;
+}
+
 class SignInResult {
   SignInResult(this.userId, this.kdf, this.upgraded);
   final String userId;
@@ -52,8 +61,11 @@ class Account implements MessageOpener {
     TrustPolicy? trust,
     this.socketHeaders = const {},
     this.connector,
+    this.onSignedOut,
   }) : trust = trust ?? KeysTrustPolicy() {
     sync = Sync(db, this.trust, opener: this, onKeyState: takeKeyState);
+    // A request answered "signed out" (401 / signed_out): the session is over on this device.
+    _apiSignedOut = api.signedOut.listen((e) => unawaited(_signedOutHere(e.code ?? 'unauthorized')));
   }
 
   final ApiClient api;
@@ -64,9 +76,16 @@ class Account implements MessageOpener {
   final WsConnector? connector;
   late final Sync sync;
 
+  /// After a sign-out (here, from another device, or a revoked session) the account's secrets and local data are
+  /// wiped (the SecureStore, every database row); this then closes the database and deletes its file (the app's
+  /// opener knows the file). Called with the reason.
+  final Future<void> Function(String reason)? onSignedOut;
+
   _Me? _me;
   String _username = '';
-  String? _authKey;
+  StreamSubscription<ApiError>? _apiSignedOut;
+  StreamSubscription<RealtimeEvent>? _events;
+  bool _wiping = false;
   final _peerPq = <String, String>{};
   final log = <String>[];
   RealtimeSocket? socket;
@@ -105,7 +124,10 @@ class Account implements MessageOpener {
       'code': '',
       'acceptTos': terms is num && terms > 0 ? terms : 1,
     });
-    await _finish(username, res, id.identityPkcs8, id.pqSeed, keys.authKey);
+    api.takeToken(res);
+    await _signedIn(
+      () => _finish(username, id.identityPkcs8, id.pqSeed, _PwCtx(keys.authKey, keys.wrapKey, id.encPrivateKey)),
+    );
     return _self.id;
   }
 
@@ -117,44 +139,54 @@ class Account implements MessageOpener {
     final kdf = params['kdf'] as String? ?? 'argon2id';
     final keys = await p.accountKeys(username: username, password: password, kdf: kdf, salt: params['salt'] as String?);
     final res = await api.login(username, keys.authKey, totp: totp, backupCode: backupCode);
-    final enc = res['encPrivateKey'] as String? ?? '';
-    final opened = _crypto(() => p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: enc));
-    var authKey = keys.authKey;
     var upgraded = false;
-    if (kdf != 'argon2id') {
-      final salt = p.newKdfSalt();
-      final next = await p.accountKeys(username: username, password: password, kdf: 'argon2id', salt: salt);
-      final enc2 = _crypto(
-        () => p.rewrapPrivateKey(oldWrapKey: keys.wrapKey, newWrapKey: next.wrapKey, encPrivateKey: enc),
-      );
-      final up = await api.post('/me/password', {
-        'oldAuthKey': keys.authKey,
-        'newAuthKey': next.authKey,
-        'encPrivateKey': enc2,
-        'salt': salt,
-        'keepSessions': true,
-        'fromEnvelope': p.envelopeHash(encPrivateKey: enc),
-        if (res['stepUpTicket'] is String) 'stepUpTicket': res['stepUpTicket'],
-      });
-      api.takeToken(up);
-      authKey = next.authKey;
-      upgraded = true;
-    }
-    await _finish(username, null, opened.identityPkcs8, opened.pqSeed, authKey);
+    await _signedIn(() async {
+      final enc = res['encPrivateKey'] as String? ?? '';
+      final opened = _crypto(() => p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: enc));
+      var ctx = _PwCtx(keys.authKey, keys.wrapKey, enc);
+      if (kdf != 'argon2id') {
+        final salt = p.newKdfSalt();
+        final next = await p.accountKeys(username: username, password: password, kdf: 'argon2id', salt: salt);
+        final enc2 = _crypto(
+          () => p.rewrapPrivateKey(oldWrapKey: keys.wrapKey, newWrapKey: next.wrapKey, encPrivateKey: enc),
+        );
+        final up = await api.post('/me/password', {
+          'oldAuthKey': keys.authKey,
+          'newAuthKey': next.authKey,
+          'encPrivateKey': enc2,
+          'salt': salt,
+          'keepSessions': true,
+          'fromEnvelope': p.envelopeHash(encPrivateKey: enc),
+          if (res['stepUpTicket'] is String) 'stepUpTicket': res['stepUpTicket'],
+        });
+        api.takeToken(up);
+        ctx = _PwCtx(next.authKey, next.wrapKey, enc2);
+        upgraded = true;
+      }
+      await _finish(username, opened.identityPkcs8, opened.pqSeed, ctx);
+    });
     return SignInResult(_self.id, kdf, upgraded);
   }
 
+  /// The steps after the server handed out a session token: if one fails, that session is signed out again (never
+  /// left live in ApiClient with nothing on this device to show for it) and nothing is kept.
+  Future<void> _signedIn(Future<void> Function() steps) async {
+    try {
+      await steps();
+    } catch (_) {
+      _me = null;
+      try {
+        await api.logout();
+      } catch (_) {
+        api.token = null;
+      }
+      rethrow;
+    }
+  }
+
   /// app.js finishLogin + secure.js proveOwnKeys + ensurePqKey (with the password, as right after signing in).
-  Future<void> _finish(
-    String username,
-    Map<String, dynamic>? res,
-    Uint8List identity,
-    Uint8List? pqSeed,
-    String authKey,
-  ) async {
-    if (res != null) api.takeToken(res);
+  Future<void> _finish(String username, Uint8List identity, Uint8List? pqSeed, _PwCtx ctx) async {
     _username = username;
-    _authKey = authKey;
     final boot = await api.get('/bootstrap');
     final me = Map<String, dynamic>.from(boot['me'] as Map);
     final uid = me['id'] as String;
@@ -199,23 +231,30 @@ class Account implements MessageOpener {
     if (!p.signsFor(signPublicKey: signPublicKey, signPkcs8: sign, userId: uid)) {
       throw AccountError('own_keys', 'the signing key does not match the one listed');
     }
-    _me = _Me(uid, publicKey, identity, pqSeed, signPublicKey, sign);
+    // The post-quantum key before anything is kept here: a failure leaves nothing half-applied on this device.
+    final seed = await _ensurePq(me, _Me(uid, publicKey, identity, pqSeed, signPublicKey, sign), ctx);
+    _me = _Me(uid, publicKey, identity, seed, signPublicKey, sign);
     trust.openAccount(uid, identity);
     trust.pinSelf(uid, publicKey, signPublicKey);
     await secure.write(SecureKeys.identity, identity);
     await secure.write(SecureKeys.signing, sign);
-    if (pqSeed != null) await secure.write(SecureKeys.pqSeed, pqSeed);
+    if (seed != null) await secure.write(SecureKeys.pqSeed, seed);
     if (api.token != null) await secure.writeText(SecureKeys.token, api.token!);
-    await _ensurePq(me, authKey);
     if (boot['serverNow'] is num) {
       _serverOffset = (boot['serverNow'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
     }
     await sync.applyBootstrap(boot);
   }
 
-  /// secure.js ensurePqKey: publish this account's ML-KEM key if the server doesn't list the one this device holds.
-  Future<void> _ensurePq(Map<String, dynamic> meRow, String authKey) async {
-    final m = _self;
+  /// secure.js ensurePqKey with the password (as right after signing in). Returns the seed this device holds from
+  /// now on.
+  ///  - The server lists this account's key (signed by its proven signing key) and the envelope's seed fits it: done.
+  ///  - Nothing listed and the envelope has a seed (a new account, an interrupted first start): it is published.
+  ///  - Otherwise (an envelope from before the post-quantum key, or a listed key the envelope's seed doesn't fit,
+  ///    or one this account didn't sign): the one-time upgrade. A new seed goes into the envelope (addPqToEnvelope)
+  ///    and its key is published together with the new envelope (encPrivateKey, fromEnvelope), replacing the
+  ///    listed one: the server takes a replacement only with a new envelope.
+  Future<Uint8List?> _ensurePq(Map<String, dynamic> meRow, _Me m, _PwCtx ctx) async {
     final listed = meRow['pqPublicKey'] as String?;
     final listedMine =
         listed != null &&
@@ -227,25 +266,50 @@ class Account implements MessageOpener {
               signature: meRow['pqSig'] as String? ?? '',
             ) !=
             null;
-    final seed = m.pqSeed;
-    if (listedMine && seed != null && _crypto(() => p.pqPublicKey(pqSeed: seed)) == listed) return;
-    if (seed == null) throw AccountError('need_password', 'no post-quantum seed in this account\'s envelope');
-    final pq = _crypto(() => p.pqPublicKey(pqSeed: seed));
-    final sig = _crypto(() => p.signPqKey(signPkcs8: m.sign, userId: m.id, publicKey: m.publicKey, pqPublicKey: pq));
+    final envSeed = m.pqSeed;
+    final envPub = envSeed == null ? null : _crypto(() => p.pqPublicKey(pqSeed: envSeed));
+    if (listedMine && envPub != null && envPub == listed) return envSeed;
+    String sign(String pq) =>
+        _crypto(() => p.signPqKey(signPkcs8: m.sign, userId: m.id, publicKey: m.publicKey, pqPublicKey: pq));
+    if (listed == null && envSeed != null && envPub != null) {
+      await api.post('/me/pq-key', {'pqPublicKey': envPub, 'pqSig': sign(envPub), 'authKey': ctx.authKey});
+      return envSeed;
+    }
+    final up = _crypto(() => p.addPqToEnvelope(wrapKey: ctx.wrapKey, encPrivateKey: ctx.encPrivateKey));
+    final pq = _crypto(() => p.pqPublicKey(pqSeed: up.pqSeed));
     await api.post('/me/pq-key', {
       'pqPublicKey': pq,
-      'pqSig': sig,
-      'authKey': authKey,
+      'pqSig': sign(pq),
+      'authKey': ctx.authKey,
+      'encPrivateKey': up.encPrivateKey,
+      'fromEnvelope': p.envelopeHash(encPrivateKey: ctx.encPrivateKey),
       if (listed != null) 'replace': true,
     });
+    return up.pqSeed;
+  }
+
+  /// The password's keys for a step-up, from the password typed for it (the KDF and salt from GET /auth/params).
+  Future<p.AccountKeys> _keysFor(String password) async {
+    final params = await api.get('/auth/params?username=${Uri.encodeQueryComponent(_username)}');
+    return p.accountKeys(
+      username: _username,
+      password: password,
+      kdf: params['kdf'] as String? ?? 'argon2id',
+      salt: params['salt'] as String?,
+    );
   }
 
   // ------------------------------------------------------------------------------------- two-factor, step-up
 
   /// Settings, Two-factor: set-up with the password, then a code from the secret ([codeFor] turns the secret into
   /// the current code). The session's token is replaced (and the realtime connection follows it).
-  Future<({String secret, int backupCodes})> enable2fa(Future<String> Function(String secret) codeFor) async {
-    final s = await api.post('/me/2fa/setup', {'authKey': _authKey});
+  Future<({String secret, int backupCodes})> enable2fa(
+    String password,
+    Future<String> Function(String secret) codeFor,
+  ) async {
+    _self;
+    final keys = await _keysFor(password);
+    final s = await api.post('/me/2fa/setup', {'authKey': keys.authKey});
     final secret = (s['secret'] as String).replaceAll(RegExp(r'\s'), '');
     final e = await api.post('/me/2fa/enable', {'code': await codeFor(secret)});
     api.takeToken(e);
@@ -256,27 +320,64 @@ class Account implements MessageOpener {
   /// Step-up: the password-locked key needs the password and, with two-factor on, a fresh code. Opens the envelope
   /// it hands back and checks it is this account's. Returns the step-up ticket (null without two-factor).
   Future<({bool opened, String? ticket})> stepUp(String password, {String? totp}) async {
-    final r = await api.post('/me/keys/wrapped', StepUp(_authKey ?? '', totp: totp).body());
-    final keys = await p.accountKeys(
-      username: _username,
-      password: password,
-      kdf: r['kdf'] as String? ?? 'argon2id',
-      salt: r['kdfSalt'] as String?,
-    );
+    _self;
+    // The server checks the password typed now (auth-6): a wrong one is refused there, before any code is spent.
+    final keys = await _keysFor(password);
+    final r = await api.post('/me/keys/wrapped', StepUp(keys.authKey, totp: totp).body());
     final opened = _crypto(() => p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: r['encPrivateKey'] as String));
     return (opened: opened.publicKey == _self.publicKey, ticket: r['stepUpTicket'] as String?);
   }
 
+  /// Signs out on the server, then wipes this account from the device (see [_wipe]).
   Future<void> logout() async {
-    await socket?.close();
-    socket = null;
+    await _stopSocket();
     try {
       await api.logout();
     } finally {
-      _me = null;
-      _authKey = null;
-      await secure.delete(SecureKeys.token);
+      await _wipe('signed_out');
     }
+  }
+
+  /// The session ended without this device asking (a 401 / signed_out answer, or the realtime rules said so).
+  Future<void> _signedOutHere(String reason) async {
+    if (_me == null) return;
+    await _stopSocket();
+    api.token = null;
+    await _wipe(reason);
+  }
+
+  /// As the web wipes the device's keys on sign-out: the private keys, the post-quantum seed, the token and the
+  /// database key leave the SecureStore, every database row goes, then [onSignedOut] closes and deletes the file.
+  Future<void> _wipe(String reason) async {
+    if (_wiping) return;
+    _wiping = true;
+    try {
+      _me = null;
+      _peerPq.clear();
+      // Everything but the database's own key: the (now emptied) database file stays keyed with it, and a new key
+      // would leave the next sign-in unable to open that file.
+      final dbKey = await secure.read(SecureKeys.databaseKey);
+      await secure.clear();
+      if (dbKey != null) await secure.write(SecureKeys.databaseKey, dbKey);
+      try {
+        await sync.idle;
+        await db.wipe();
+      } catch (e) {
+        log.add('wipe: $e');
+      }
+      await onSignedOut?.call(reason);
+    } finally {
+      _wiping = false;
+    }
+  }
+
+  Future<void> _stopSocket() async {
+    final sub = _events;
+    _events = null;
+    await sub?.cancel();
+    final s = socket;
+    socket = null;
+    await s?.close();
   }
 
   // ------------------------------------------------------------------------------------------------ realtime
@@ -284,6 +385,13 @@ class Account implements MessageOpener {
   /// Connects (and keeps reconnecting by conn.js's rules). Server events go through the sync reducers, then to
   /// [onEvent] listeners via [RealtimeSocket.events].
   RealtimeSocket connect() {
+    // One connection per account: an earlier one is stopped first (its events no longer reach the reducers).
+    final old = socket;
+    final oldSub = _events;
+    socket = null;
+    _events = null;
+    if (oldSub != null) unawaited(oldSub.cancel());
+    if (old != null) unawaited(old.close());
     final s = RealtimeSocket(
       base: api.base,
       token: () => api.token,
@@ -291,13 +399,27 @@ class Account implements MessageOpener {
       connector: connector,
       headers: socketHeaders,
     );
-    s.events.listen((e) async {
-      if (e is ServerEvent) {
-        try {
-          await sync.apply(e.name, e.data);
-        } catch (err) {
-          log.add('${e.name}: $err');
-        }
+    var first = true;
+    // Sync applies events one at a time, in arrival order (its own queue): nothing here awaits.
+    _events = s.events.listen((e) {
+      switch (e) {
+        case ServerEvent():
+          unawaited(sync.apply(e.name, e.data).then<void>((_) {}, onError: (Object err) => log.add('${e.name}: $err')));
+        case Connected():
+          // app.js loads /bootstrap on every connect: the server doesn't replay what happened while this device was
+          // away (new key epochs, keys wrapped for it, servers, members). The first connect follows a sign-in's.
+          if (first) {
+            first = false;
+          } else {
+            unawaited(
+              sync
+                  .resync(() => api.get('/bootstrap'))
+                  .then<void>((_) {}, onError: (Object err) => log.add('resync: $err')),
+            );
+          }
+        case SignedOut(:final reason):
+          unawaited(_signedOutHere(reason));
+        default:
       }
     });
     s.start();
@@ -537,7 +659,8 @@ class Account implements MessageOpener {
   }
 
   Future<void> close() async {
-    await socket?.close();
+    await _stopSocket();
+    await _apiSignedOut?.cancel();
     api.close();
   }
 }

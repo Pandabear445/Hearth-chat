@@ -34,10 +34,16 @@ class ApiClient {
     required this.solveCaptcha,
     DeviceNotes? deviceNotes,
     Map<String, String>? headers,
+    this.allowInsecure = false,
   }) : base = _trim(base),
        transport = transport ?? IoTransport(),
        deviceNotes = deviceNotes ?? MemoryDeviceNotes(),
-       headers = headers ?? {};
+       headers = headers ?? {} {
+    requireSecureBase(this.base, allowInsecure: allowInsecure);
+  }
+
+  /// Plain http to a host that isn't this machine (a debug build only; see [requireSecureBase]).
+  final bool allowInsecure;
 
   final Uri base;
   final HttpTransport transport;
@@ -102,10 +108,10 @@ class ApiClient {
       }
     }
     if (r.status >= 200 && r.status < 300) return data;
-    throw _error(r, data);
+    throw _error(r, data, path);
   }
 
-  ApiError _error(HttpReply r, Object? data) {
+  ApiError _error(HttpReply r, Object? data, String path) {
     final m = data is Map ? data : const {};
     final retry = int.tryParse(r.headers['retry-after'] ?? '');
     final e = ApiError(
@@ -114,6 +120,8 @@ class ApiClient {
       code: m['code'] is String ? m['code'] as String : null,
       retryAfter: retry,
       codeUsed: m['codeUsed'] == true,
+      // A 401 from sign-in itself (a wrong password) says nothing about a session.
+      authRoute: path.startsWith('/auth/') && path != '/auth/logout',
     );
     if (e.signedOut && _token != null) _signedOut.add(e);
     return e;

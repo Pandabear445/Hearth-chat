@@ -3,7 +3,7 @@
 
 /// A failed API call: the HTTP status, the server's machine-readable code (when it sent one) and its message.
 class ApiError implements Exception {
-  ApiError(this.status, this.message, {this.code, this.retryAfter, this.codeUsed = false});
+  ApiError(this.status, this.message, {this.code, this.retryAfter, this.codeUsed = false, this.authRoute = false});
 
   /// 0 when the request never got an answer (no network, TLS failure, timeout).
   final int status;
@@ -19,7 +19,10 @@ class ApiError implements Exception {
   /// The two-factor code or step-up ticket sent was used up: ask for a new one, never send it again.
   final bool codeUsed;
 
-  ApiErrorKind get kind => classify(status, code);
+  /// The request was to /auth/* (sign-in, sign-up): its 401 without a code is a wrong password, not a lost session.
+  final bool authRoute;
+
+  ApiErrorKind get kind => classify(status, code, authRoute: authRoute);
 
   /// The session is gone (expired, revoked, signed out elsewhere): drop the token and show sign-in.
   bool get signedOut => kind == ApiErrorKind.signedOut;
@@ -30,7 +33,7 @@ class ApiError implements Exception {
   @override
   String toString() => 'ApiError($status${code == null ? '' : ' $code'}: $message)';
 
-  static ApiErrorKind classify(int status, String? code) {
+  static ApiErrorKind classify(int status, String? code, {bool authRoute = false}) {
     switch (code) {
       case 'signed_out':
         return ApiErrorKind.signedOut;
@@ -51,6 +54,7 @@ class ApiError implements Exception {
         return ApiErrorKind.blocked;
     }
     if (status == 0) return ApiErrorKind.network;
+    if (status == 401 && authRoute) return ApiErrorKind.password;
     if (status == 401) return ApiErrorKind.signedOut;
     if (status == 429) return ApiErrorKind.rateLimited;
     if (status == 503) return ApiErrorKind.maintenance;

@@ -84,6 +84,46 @@ void main() {
     expect(ApiError.classify(401, 'need_2fa'), ApiErrorKind.twoFactor);
   });
 
+  test('a 401 from a sign-in route is a wrong password, not a lost session', () async {
+    api.token = 'a' * 64;
+    final out = <ApiError>[];
+    final sub = api.signedOut.listen(out.add);
+    t.reply(401, {'error': 'Wrong username or password.'});
+    final e = await api
+        .post('/auth/login', {'username': 'a'})
+        .then<ApiError?>((_) => null, onError: (Object e) => e as ApiError);
+    expect(e!.kind, ApiErrorKind.password);
+    expect(e.signedOut, isFalse);
+    t.reply(401, {'error': 'Not signed in.'});
+    final e2 = await api.get('/me').then<ApiError?>((_) => null, onError: (Object e) => e as ApiError);
+    expect(e2!.kind, ApiErrorKind.signedOut);
+    // Logging out is not a sign-in: a 401 there means the session was already gone.
+    expect(ApiError.classify(401, null), ApiErrorKind.signedOut);
+    expect(ApiError.classify(401, null, authRoute: true), ApiErrorKind.password);
+    await Future<void>.delayed(Duration.zero);
+    expect(out, hasLength(1));
+    await sub.cancel();
+  });
+
+  test('cleartext servers are refused unless loopback or explicitly allowed', () {
+    for (final ok in [
+      'https://chat.example/',
+      'wss://chat.example/',
+      'http://localhost:47001/',
+      'http://127.0.0.1:1/',
+    ]) {
+      expect(() => requireSecureBase(Uri.parse(ok)), returnsNormally, reason: ok);
+    }
+    for (final bad in ['http://chat.example/', 'ws://10.0.0.2/', 'http://127.evil.example/', 'ftp://chat.example/']) {
+      expect(() => requireSecureBase(Uri.parse(bad)), throwsArgumentError, reason: bad);
+    }
+    expect(() => requireSecureBase(Uri.parse('http://chat.example/'), allowInsecure: true), returnsNormally);
+    expect(
+      () => ApiClient(Uri.parse('http://chat.example/'), transport: t, solveCaptcha: (_, _) async => 0),
+      throwsArgumentError,
+    );
+  });
+
   test('no answer is a network error', () async {
     t.replies.add((_) => throw const SocketExceptionLike());
     await expectLater(api.get('/x'), throwsA(isA<ApiError>().having((e) => e.kind, 'kind', ApiErrorKind.network)));

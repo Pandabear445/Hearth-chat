@@ -56,9 +56,36 @@ class Sync {
   /// Events seen that nothing handles yet, by name (for the checklist and logs).
   final unhandled = <String, int>{};
 
+  /// Ids of messages deleted in this session: a late message:new / update (or a history page) never brings one back.
+  final _deleted = <String>{};
+  static const _maxDeleted = 10000;
+
+  // Everything below runs one at a time, in the order it was called: a Stream doesn't wait for an async listener,
+  // and a reducer that awaits (opening a message can fetch a user) must not let a later event (its delete, a newer
+  // edit, a bootstrap) finish first.
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> _serial<T>(Future<T> Function() f) {
+    final r = _tail.then((_) => f());
+    _tail = r.then<void>((_) {}, onError: (Object _) {});
+    return r;
+  }
+
+  /// Resolves once everything queued so far has been applied.
+  Future<void> get idle => _serial(() async {});
+
   // ---------------------------------------------------------------------------------------------- bootstrap
 
-  Future<void> applyBootstrap(Map<String, dynamic> boot) async {
+  /// /bootstrap (at sign-in, and again after every reconnect: the server doesn't replay what was missed).
+  Future<void> applyBootstrap(Map<String, dynamic> boot) => _serial(() => _applyBootstrap(boot));
+
+  /// After a reconnect (app.js runs loadBootstrap on every socket 'connect'): fetches /bootstrap and applies it in
+  /// the queue's order, so the events that arrive meanwhile are applied after it.
+  Future<void> resync(Future<Map<String, dynamic>> Function() fetch) => _serial(() async {
+    await _applyBootstrap(await fetch());
+  });
+
+  Future<void> _applyBootstrap(Map<String, dynamic> boot) async {
     final me = _m(boot['me']);
     final serverNow = _i(boot['serverNow']);
     await db.transaction(() async {
@@ -96,17 +123,27 @@ class Sync {
 
   // ------------------------------------------------------------------------------------------------- events
 
-  /// Applies one server event. Returns false for the ones not handled yet (events.dart, deferred).
-  Future<bool> apply(String name, Object? data) async {
+  /// Applies one server event (after every one queued before it). Returns false for the ones not handled yet
+  /// (events.dart, deferred).
+  Future<bool> apply(String name, Object? data) => _serial(() => _apply(name, data));
+
+  void _tombstone(Iterable<String> ids) {
+    _deleted.addAll(ids);
+    if (_deleted.length > _maxDeleted) _deleted.removeAll(_deleted.take(_deleted.length - _maxDeleted).toList());
+  }
+
+  Future<bool> _apply(String name, Object? data) async {
     final d = _m(data);
     switch (name) {
       case 'message:new':
       case 'message:update':
         await _channelMessage(d);
       case 'message:delete':
+        _tombstone([?_s(d['id'])]);
         await (db.delete(db.messages)..where((t) => t.id.equals(_s(d['id']) ?? ''))).go();
       case 'message:delete-bulk':
         final ids = _l(d['messages']).map((m) => _s(_m(m)['id'])).whereType<String>().toList();
+        _tombstone(ids);
         await (db.delete(db.messages)..where((t) => t.id.isIn(ids))).go();
       case 'dm:message':
         if (d['user'] is Map) await _user(_s(_m(d['user'])['id']) ?? '', _m(d['user']));
@@ -115,6 +152,7 @@ class Sync {
       case 'dm:update':
         await _dmMessage(d);
       case 'dm:delete':
+        _tombstone([?_s(d['id'])]);
         await (db.delete(db.messages)..where((t) => t.id.equals(_s(d['id']) ?? ''))).go();
       case 'dm:cleared':
         await _dmCleared(d);
@@ -235,7 +273,9 @@ class Sync {
             id: id,
             name: _s(s['name']) ?? '',
             ownerId: Value(_s(s['ownerId'])),
-            keyEpoch: Value(_i(s['keyEpoch']) ?? 0),
+            // The server's record of a server (serializeServer) has no keyEpoch: only key states set it
+            // (Account.takeKeyState). A server:update for a role or channel change must not reset it to 0.
+            keyEpoch: _i(s['keyEpoch']) != null ? Value(_i(s['keyEpoch'])!) : const Value.absent(),
             json: Value(jsonEncode(s)),
           ),
         );
@@ -248,11 +288,23 @@ class Sync {
       }
       await (db.delete(db.channels)..where((t) => t.serverId.equals(id) & t.id.isNotIn(ids))).go();
     }
-    for (final m in _l(s['members'])) {
-      final uid = m is String ? m : _s(_m(m)['id']) ?? _s(_m(m)['userId']);
-      if (uid != null) {
-        await db.into(db.members).insertOnConflictUpdate(MembersCompanion.insert(serverId: id, userId: uid));
+    // serializeServer sends memberIds (ids); older shapes had members (ids or records).
+    final members = s['memberIds'] is List ? _l(s['memberIds']) : _l(s['members']);
+    if (s['memberIds'] is List || s['members'] is List) {
+      final ids = <String>[];
+      for (final m in members) {
+        final uid = m is String ? m : _s(_m(m)['id']) ?? _s(_m(m)['userId']);
+        if (uid == null) continue;
+        ids.add(uid);
+        await db
+            .into(db.members)
+            .insert(
+              MembersCompanion.insert(serverId: id, userId: uid),
+              mode: InsertMode.insertOrIgnore,
+            );
       }
+      // A whole list: whoever isn't in it any more left.
+      await (db.delete(db.members)..where((t) => t.serverId.equals(id) & t.userId.isNotIn(ids))).go();
     }
   }
 
@@ -343,9 +395,21 @@ class Sync {
     }
   }
 
+  /// Whether a message (new, edited or from history) may be stored: not one deleted this session, and never an older
+  /// version over a newer one (two quick edits, or a message:new arriving after its edit).
+  Future<bool> _newer(String id, Map<String, dynamic> m) async {
+    if (_deleted.contains(id)) return false;
+    final have = await (db.select(db.messages)..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (have == null) return true;
+    final was = have.editedAt;
+    if (was == null) return true;
+    final now = _i(m['editedAt']);
+    return now != null && now >= was;
+  }
+
   Future<void> _channelMessage(Map<String, dynamic> m) async {
     final id = _s(m['id']);
-    if (id == null) return;
+    if (id == null || !await _newer(id, m)) return;
     final o = await opener?.openChannel(m);
     await db
         .into(db.messages)
@@ -371,7 +435,7 @@ class Sync {
 
   Future<void> _dmMessage(Map<String, dynamic> m) async {
     final id = _s(m['id']);
-    if (id == null) return;
+    if (id == null || !await _newer(id, m)) return;
     final o = await opener?.openDm(m);
     if (o != null && o.format == 'd3') {
       await (db.update(

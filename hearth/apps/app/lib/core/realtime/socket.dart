@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../api/transport.dart' show requireSecureBase;
 import 'packet.dart';
 import 'rules.dart';
 
@@ -88,6 +89,20 @@ class _Ended {
   final bool wasUp;
 }
 
+/// An emit waiting for the connection, with its acknowledgement id (if it asked for one).
+class _Buffered {
+  _Buffered(this.ack, this.packet);
+  final int? ack;
+  final Encoded packet;
+}
+
+/// Events that only mean something now (typing): never queued while disconnected. Presence is state (idle / back)
+/// and is queued like everything else, as socket.io-client does for the web.
+bool volatileEvent(String name) => name == 'typing';
+
+/// How many emits wait for the connection at most; the oldest go first.
+const maxSendBuffer = 200;
+
 class RealtimeSocket {
   RealtimeSocket({
     required Uri base,
@@ -99,10 +114,13 @@ class RealtimeSocket {
     Random? random,
     this.tokenWait = const Duration(seconds: 15),
     this.reconnect = true,
+    bool allowInsecure = false,
   }) : url = socketUrl(base),
        connector = connector ?? ioConnector(),
        _sleep = sleep ?? Future<void>.delayed,
-       _random = random ?? Random();
+       _random = random ?? Random() {
+    requireSecureBase(base, allowInsecure: allowInsecure);
+  }
 
   final Uri url;
 
@@ -127,7 +145,10 @@ class RealtimeSocket {
   WsChannel? _ws;
   Completer<_Ended>? _end;
   Completer<void>? _wake;
-  final _sendBuffer = <Encoded>[];
+  final _sendBuffer = <_Buffered>[];
+
+  /// Emits waiting for the connection (tests read it).
+  int get buffered => _sendBuffer.length;
   final _acks = <int, Completer<List<Object?>>>{};
   var _nextId = 0;
 
@@ -140,28 +161,39 @@ class RealtimeSocket {
     unawaited(_loop());
   }
 
-  void emit(String name, [List<Object?> args = const []]) => _send(encodePacket(SioType.event, [name, ...args]));
+  /// Sends now, or once connected. Typing is dropped while disconnected (stale by then).
+  void emit(String name, [List<Object?> args = const []]) {
+    if (!_up && volatileEvent(name)) return;
+    _send(encodePacket(SioType.event, [name, ...args]));
+  }
 
   /// Emits and waits for the server's acknowledgement (its callback's arguments).
   Future<List<Object?>> emitAck(String name, List<Object?> args, {Duration timeout = const Duration(seconds: 10)}) {
     final id = ++_nextId;
     final c = Completer<List<Object?>>();
     _acks[id] = c;
-    _send(encodePacket(SioType.event, [name, ...args], id: id));
+    _send(encodePacket(SioType.event, [name, ...args], id: id), ack: id);
     return c.future.timeout(
       timeout,
       onTimeout: () {
         _acks.remove(id);
+        // The caller saw it fail (and may try again): never sent late (socket.io-client drops it from its buffer).
+        _sendBuffer.removeWhere((b) => b.ack == id);
         throw TimeoutException('no acknowledgement for $name');
       },
     );
   }
 
-  void _send(Encoded e) {
+  void _send(Encoded e, {int? ack}) {
     if (_up && _ws != null) {
       _write(e);
     } else {
-      _sendBuffer.add(e);
+      if (_sendBuffer.length >= maxSendBuffer) {
+        final dropped = _sendBuffer.removeAt(0);
+        final c = dropped.ack == null ? null : _acks.remove(dropped.ack);
+        if (c != null && !c.isCompleted) c.completeError(StateError('dropped while disconnected'));
+      }
+      _sendBuffer.add(_Buffered(ack, e));
     }
   }
 
@@ -345,7 +377,9 @@ class RealtimeSocket {
                 _emitEvent(const Connected());
                 final queued = List.of(_sendBuffer);
                 _sendBuffer.clear();
-                queued.forEach(_write);
+                for (final b in queued) {
+                  _write(b.packet);
+                }
               case SioType.connectError:
                 final d = p.data;
                 _finish(_Ended.refused(d is Map && d['message'] is String ? d['message'] as String : 'error'));

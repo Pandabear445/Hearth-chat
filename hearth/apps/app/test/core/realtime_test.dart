@@ -248,6 +248,43 @@ void main() {
       await h.socket.close();
     });
 
+    test('offline: typing is dropped, the buffer is capped oldest first, a timed-out ack is never sent late', () async {
+      final h = Harness();
+      h.socket.emit('typing', [
+        {'channelId': 'c1'},
+      ]);
+      expect(h.socket.buffered, 0);
+      // An ack that times out while offline leaves the buffer: the caller saw it fail and may retry.
+      await expectLater(
+        h.socket.emitAck('message:send', ['late'], timeout: const Duration(milliseconds: 5)),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(h.socket.buffered, 0);
+      // The oldest goes first when full, and its ack fails rather than hanging.
+      final first = h.socket.emitAck('first', [], timeout: const Duration(seconds: 30));
+      final firstErr = expectLater(first, throwsA(isA<StateError>()));
+      for (var i = 0; i < maxSendBuffer; i++) {
+        h.socket.emit('n', [i]);
+      }
+      expect(h.socket.buffered, maxSendBuffer);
+      await firstErr;
+      final ws = await h.start();
+      await ws.handshake();
+      ws.accept();
+      await h.settle();
+      final out = ws.sent.whereType<String>().where((f) => f.startsWith('42')).toList();
+      expect(out, hasLength(maxSendBuffer));
+      expect(out.first, '42["n",0]');
+      expect(out.last, '42["n",${maxSendBuffer - 1}]');
+      expect(out.any((f) => f.contains('late') || f.contains('typing') || f.contains('first')), isFalse);
+      // Connected, typing goes out.
+      h.socket.emit('typing', [
+        {'channelId': 'c1'},
+      ]);
+      expect(ws.sent.last, '42["typing",{"channelId":"c1"}]');
+      await h.socket.close();
+    });
+
     test('session:revoked signs out (no reconnect)', () async {
       final h = Harness();
       final ws = await h.start();

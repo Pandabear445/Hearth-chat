@@ -162,6 +162,14 @@ class CindrlyDatabase extends _$CindrlyDatabase {
       (await (select(meta)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
 
   Future<void> setMeta(String key, String value) => into(meta).insertOnConflictUpdate(MetaData(key: key, value: value));
+
+  /// Signing out: every row goes (decrypted messages, group keys, pins, users). Closing the database and deleting
+  /// its file is the opener's part (Account.onSignedOut).
+  Future<void> wipe() => transaction(() async {
+    for (final t in allTables) {
+      await delete(t).go();
+    }
+  });
 }
 
 /// SQLCipher's raw-key form: no passphrase stretching (the key is already 32 random bytes), then a check that it

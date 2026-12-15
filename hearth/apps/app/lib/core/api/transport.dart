@@ -13,6 +13,33 @@ class HttpReply {
   final Map<String, String> headers;
 }
 
+/// The transport policy for every connection to a server (REST and the realtime socket): https/wss only, so the
+/// Bearer token, password keys (authKey) and two-factor codes never go in cleartext. Plain http is allowed only to
+/// this machine (loopback: the test servers) or with [allowInsecure] (a debug build pointed at a LAN server).
+/// Throws ArgumentError otherwise.
+///
+/// TODO(M4): certificate pinning (proposal-kmp.md). Until then IoTransport and ioConnector trust the platform's
+/// store; the app must hand them the pinned HttpClient once it exists.
+void requireSecureBase(Uri base, {bool allowInsecure = false}) {
+  if (allowInsecure) return;
+  final scheme = base.scheme.toLowerCase();
+  if (scheme == 'https' || scheme == 'wss') return;
+  if ((scheme == 'http' || scheme == 'ws') && isLoopbackHost(base.host)) return;
+  throw ArgumentError.value(
+    '$base',
+    'base',
+    'not https: the session token and password keys would be sent in cleartext',
+  );
+}
+
+/// 127.0.0.0/8, ::1 and localhost.
+bool isLoopbackHost(String host) {
+  final h = host.toLowerCase();
+  if (h == 'localhost' || h == '::1' || h == '[::1]') return true;
+  final parts = h.split('.');
+  return parts.length == 4 && parts.first == '127' && parts.every((x) => int.tryParse(x) != null);
+}
+
 abstract class HttpTransport {
   Future<HttpReply> send(String method, Uri url, Map<String, String> headers, String? body);
   void close();
