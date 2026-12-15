@@ -328,7 +328,7 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 - Differential tests against the real secure.js in Node (`apps/vectors/keys-diff.mjs`, replayed by `tests/diff.rs`): 21 targeted sequences and 500 seeded random ones (about 12 000 events) decide the same, event by event. CI runs `./keys-diff.sh 500` in the core job.
 - 42 tests ported from call-handshake, crypto-hardening, keys-reset-hardening, join-history, pq-keys and keys-lead. The server-side halves of those tests stay in the JS suite.
 - Exit criterion, without a browser: `reverse-keys.mjs` (the keys area of `reverse.sh`). Rust rotates after a kick (new epoch, w2 wraps for the remaining members, signed). The real secure.js, running as each remaining member, takes the key and verifies a message written with it. It also refuses the misuses tested there.
-- FFI: `cindrly-ffi/src/keys.rs` is an opaque `KeyStore` that takes and returns JSON and bytes. It is not in `api/` yet because `flutter_rust_bridge_codegen generate` needs the Flutter toolchain. Moving the file to `api/` and regenerating is the whole step, and CI's drift check then covers it.
+- FFI: `cindrly-ffi/src/api/keys.rs` is an opaque `KeyStore` that takes and returns JSON and bytes. Its Dart bindings were generated at the M2+M3 integration, so CI's drift check covers it.
 - Still open for the E2E exit criterion: the real browser client, with IndexedDB and several tabs, and the real server, with its socket pushes, key-lead choice, rate limits and `keys/self` checks. The Flutter app has to wire `KeyStore` into its event loop: timers, refetches and ready()'s retries. Photo tags and chat backgrounds (POLICY K-5/K-6) are not built yet.
 
 **M3 status (2026-12-15):** built on `claude/native-m3`; the exit criteria pass locally against the real server and the
@@ -350,7 +350,8 @@ real web client.
   - `store`: drift over SQLCipher; `SecureStore` with an in-memory implementation.
   - `sync`: /bootstrap and 21 reducers.
   - `account`: the flows.
-  - `trust`: a TOFU `TrustPolicy`, with a TODO to bind cindrly-keys at the M2 integration.
+  - `trust`: `TrustPolicy`; at the M2+M3 integration `Account` uses `KeysTrustPolicy` (cindrly-keys' `KeyStore`), and
+    the pure-Dart TOFU policy stays for tests without the Rust library.
 - Unit tests cover the reconnect and session rules: token expiry, re-auth with a rotated token, session:revoked,
   flood, rate-limit and maintenance backoff, and ping timeout.
 - Socket.IO decision: **our own client** ([socketio-decision.md](native-design/socketio-decision.md)). With
@@ -359,7 +360,10 @@ real web client.
 - Server events: 86 in total. 21 are handled, 7 are connection-level, and 58 are deferred, each with its milestone
   ([server-events.md](native-design/server-events.md), kept in step by a test).
 - Open: the platform secure-store adapters (Keychain, Keystore, DPAPI, libsecret) and TLS pinning come with the UI in
-  M4. The TOFU trust stub gives way to cindrly-keys. The bot does not upgrade a PQ-less envelope (the web does).
+  M4. The bot does not upgrade a PQ-less envelope (the web does).
+- M2+M3 integration: `KeysTrustPolicy` covers pins and key-change warnings (tested in `tools/headless/test/trust_test.dart`).
+  Still open: storing `KeyStore.exportState()` across restarts, and handing key states, rotations and call checks to
+  the `KeyStore` instead of `Account.takeKeyState`.
 
 ## 7. Calls
 

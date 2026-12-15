@@ -52,7 +52,7 @@ class Account implements MessageOpener {
     TrustPolicy? trust,
     this.socketHeaders = const {},
     this.connector,
-  }) : trust = trust ?? TofuTrustPolicy() {
+  }) : trust = trust ?? KeysTrustPolicy() {
     sync = Sync(db, this.trust, opener: this, onKeyState: takeKeyState);
   }
 
@@ -200,6 +200,7 @@ class Account implements MessageOpener {
       throw AccountError('own_keys', 'the signing key does not match the one listed');
     }
     _me = _Me(uid, publicKey, identity, pqSeed, signPublicKey, sign);
+    trust.openAccount(uid, identity);
     trust.pinSelf(uid, publicKey, signPublicKey);
     await secure.write(SecureKeys.identity, identity);
     await secure.write(SecureKeys.signing, sign);
