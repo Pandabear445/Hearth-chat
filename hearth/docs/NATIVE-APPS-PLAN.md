@@ -323,6 +323,14 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 - The drift alarm also hashes the server's `pushBody`/`apnsBody`, its Web Push libraries and HearthKit's push reader.
 - Open: the fuzzers run for 1 minute per target in CI (14 minutes in total), not 10 minutes each.
 
+**M2 status (2026-12-15):** built on `claude/native-m2`, not yet reviewed. `hearth/apps/core/crates/cindrly-keys` is secure.js's trust policy as a state machine without I/O: the app gives it events (records, key states, answers to its requests, timers) and carries out the actions it returns. Its state is serde JSON with a schema version, and it holds no secrets.
+- `POLICY.md` in the crate lists every decision branch of secure.js with its line numbers, the Rust that implements it and the tests that cover it. It ends with what isn't covered and why.
+- Differential tests against the real secure.js in Node (`apps/vectors/keys-diff.mjs`, replayed by `tests/diff.rs`): 21 targeted sequences and 500 seeded random ones (about 12 000 events) decide the same, event by event. CI runs `./keys-diff.sh 500` in the core job.
+- 42 tests ported from call-handshake, crypto-hardening, keys-reset-hardening, join-history, pq-keys and keys-lead. The server-side halves of those tests stay in the JS suite.
+- Exit criterion, without a browser: `reverse-keys.mjs` (the keys area of `reverse.sh`). Rust rotates after a kick (new epoch, w2 wraps for the remaining members, signed). The real secure.js, running as each remaining member, takes the key and verifies a message written with it. It also refuses the misuses tested there.
+- FFI: `cindrly-ffi/src/keys.rs` is an opaque `KeyStore` that takes and returns JSON and bytes. It is not in `api/` yet because `flutter_rust_bridge_codegen generate` needs the Flutter toolchain. Moving the file to `api/` and regenerating is the whole step, and CI's drift check then covers it.
+- Still open for the E2E exit criterion: the real browser client, with IndexedDB and several tabs, and the real server, with its socket pushes, key-lead choice, rate limits and `keys/self` checks. The Flutter app has to wire `KeyStore` into its event loop: timers, refetches and ready()'s retries. Photo tags and chat backgrounds (POLICY K-5/K-6) are not built yet.
+
 ## 7. Calls
 
 - **Library:** flutter_webrtc (libwebrtc), with exact versions pinned. **webrtc-rs is rejected**: it has no echo cancellation, gain control or noise suppression, and risks browser incompatibility.
