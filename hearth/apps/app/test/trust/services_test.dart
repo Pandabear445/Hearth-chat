@@ -386,6 +386,17 @@ void main() {
   });
 
   group('FilterService', () {
+    test('a load that finishes after the session closed (sign-out) is quiet', () async {
+      final db = _db();
+      final http = FakeTransport((r) => json(200, {'data': null, 'updatedAt': 0}));
+      final api = ApiClient(Uri.parse('https://ember.example'), transport: http, solveCaptcha: (s, d) async => 1);
+      final f = FilterService(api: api, db: db, myId: 'me', identity: Uint8List(4), core: FakeFilterCore());
+      final loading = f.remoteChanged(5); // the request is answered after dispose() below
+      f.dispose();
+      await loading;
+      await db.close();
+    });
+
     test('saves sealed and numbered, applies server lists unless off, and keeps a newer local copy', () async {
       final db = _db();
       await db

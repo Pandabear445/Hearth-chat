@@ -171,7 +171,8 @@ class FilterService implements ContentFilterPort {
   void _bump() {
     _matchers.clear();
     _cache.clear();
-    _changed.fire();
+    // A load still in flight when the session closed (sign-out) ends here quietly.
+    if (!_disposed) _changed.fire();
   }
 
   // ------------------------------------------------------------------------------------------------ check
@@ -343,10 +344,13 @@ class FilterService implements ContentFilterPort {
   Future<void> remoteChanged(int updatedAt) async {
     if (updatedAt == at) return;
     await load();
-    elsewhere.value = true;
+    if (!_disposed) elsewhere.value = true;
   }
 
+  bool _disposed = false;
+
   void dispose() {
+    _disposed = true;
     _changed.dispose();
     elsewhere.dispose();
   }
