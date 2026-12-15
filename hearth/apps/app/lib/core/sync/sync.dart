@@ -113,6 +113,17 @@ class Sync {
   Stream<Typing> get typingEvents => _typing.stream;
   Stream<SessionNotice> get notices => _notices.stream;
 
+  /// Called with each /bootstrap after its rows are written and before its key states go to [onKeyState] (TRUST's
+  /// KeyRunner: servers, DMs and people for the key manager first).
+  final bootstrapHooks = <Future<void> Function(Map<String, dynamic> boot)>[];
+
+  /// Called with every server event after its reducer ran, in the same order (TRUST's KeyRunner reads people's
+  /// records and membership changes as the server sent them).
+  final eventObservers = <Future<void> Function(String name, Object? data)>[];
+
+  /// The last /bootstrap applied (in memory only), for a key manager that starts after it.
+  Map<String, dynamic>? lastBootstrap;
+
   /// Events seen that nothing handles yet, by name (for the checklist and logs).
   final unhandled = <String, int>{};
 
@@ -194,6 +205,10 @@ class Sync {
         }
       }
     });
+    lastBootstrap = boot;
+    for (final h in List.of(bootstrapHooks)) {
+      await h(boot);
+    }
     final ks = asMap(boot['keyStates']);
     for (final k in ks.values) {
       await onKeyState?.call(asMap(k));
@@ -212,10 +227,18 @@ class Sync {
       await r(this, data);
     } else if (!_session(name, data)) {
       unhandled[name] = (unhandled[name] ?? 0) + 1;
+      await _observe(name, data);
       return false;
     }
+    await _observe(name, data);
     final info = eventInfo(name);
     return info != null && info.status != EventStatus.deferred;
+  }
+
+  Future<void> _observe(String name, Object? data) async {
+    for (final o in List.of(eventObservers)) {
+      await o(name, data);
+    }
   }
 
   /// The session-level events (SHELL): kept in memory or passed on as notices. False for anything else.

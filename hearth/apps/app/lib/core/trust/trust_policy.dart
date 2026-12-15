@@ -78,6 +78,9 @@ class TofuTrustPolicy implements TrustPolicy {
 
 /// The real policy: cindrly-keys' [KeyStore] (one per signed-in account). Needs the Rust library loaded
 /// (RustLib.init). [stateFor] gives the state stored for an account (KeyStore.exportState; null the first time).
+/// A stored state the crate refuses (another account's, an unknown schema, no trust record) is dropped: the account
+/// starts from empty pins and [storedStateRefused] says so (A15 tells the person). TRUST's KeyRunner drives the same
+/// store for key states, rotations and display ([store]).
 class KeysTrustPolicy implements TrustPolicy {
   KeysTrustPolicy({this.stateFor, int Function()? nowMs})
     : _now = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch);
@@ -90,17 +93,48 @@ class KeysTrustPolicy implements TrustPolicy {
   /// People whose keys changed and aren't accepted, in the order cindrly-keys warned (once per person).
   final warnings = <String>[];
 
+  /// Called for each new warning (the KeyRunner tells the screens).
+  void Function(String userId)? onWarning;
+
+  /// The last full record seen of each person (the KeyRunner keeps it): what [see] merges the listed keys into, so
+  /// fields such as keysReset are not lost when only the keys are passed.
+  final records = <String, Map<String, dynamic>>{};
+
+  /// The stored state was refused when the account opened (pins start empty).
+  bool storedStateRefused = false;
+
   /// The key manager of the open account (for key states, rotations, call checks and exportState).
   KeyStore get store => _store ?? (throw StateError('KeysTrustPolicy: no account open'));
+
+  /// The open account's id, once [openAccount] ran.
+  String? get myId => _myId;
 
   @override
   void openAccount(String userId, Uint8List identityPkcs8) {
     if (_myId == userId && _store != null) return;
     _store?.dispose();
-    _store = KeyStore(myId: userId, identityPkcs8: identityPkcs8, storedState: stateFor?.call(userId));
+    final kept = stateFor?.call(userId);
+    storedStateRefused = false;
+    try {
+      _store = KeyStore(myId: userId, identityPkcs8: identityPkcs8, storedState: kept);
+    } catch (_) {
+      if (kept == null) rethrow;
+      storedStateRefused = true;
+      _store = KeyStore(myId: userId, identityPkcs8: identityPkcs8, storedState: null);
+    }
     _myId = userId;
     _self = null;
     warnings.clear();
+  }
+
+  void _warned(List<Object?> actions) {
+    for (final a in actions) {
+      if (a is Map && a['type'] == 'keyWarning' && a['userId'] is String) {
+        final id = a['userId'] as String;
+        warnings.add(id);
+        onWarning?.call(id);
+      }
+    }
   }
 
   @override
@@ -108,13 +142,27 @@ class KeysTrustPolicy implements TrustPolicy {
     if (userId == _myId) return TrustVerdict.same;
     final s = store;
     final before = s.pinnedKeys(userId: userId);
-    final user = jsonEncode({'id': userId, 'publicKey': publicKey, 'signPublicKey': ?signPublicKey});
+    final user = jsonEncode({
+      ...?records[userId],
+      'id': userId,
+      'publicKey': publicKey,
+      'signPublicKey': ?signPublicKey,
+    });
     final now = _now().toDouble();
-    for (final a in jsonDecode(s.userUpdate(userJson: user, nowMs: now)) as List) {
-      if (a is Map && a['type'] == 'keyWarning' && a['userId'] is String) warnings.add(a['userId'] as String);
-    }
+    _warned(jsonDecode(s.userUpdate(userJson: user, nowMs: now)) as List);
     if (s.keyChanged(userJson: user, nowMs: now)) return TrustVerdict.changed;
     return before == null && s.pinnedKeys(userId: userId) != null ? TrustVerdict.pinned : TrustVerdict.same;
+  }
+
+  /// A full record of someone (bootstrap users, a stored row, GET /users/:id): kept for [see] and given to the key
+  /// manager. Returns its actions as JSON (warnings are passed on here too).
+  String feed(Map<String, dynamic> user) {
+    final id = user['id'];
+    if (id is! String || id == _myId) return '[]';
+    records[id] = Map.of(user);
+    final out = store.userUpdate(userJson: jsonEncode(user), nowMs: _now().toDouble());
+    _warned(jsonDecode(out) as List);
+    return out;
   }
 
   @override

@@ -105,8 +105,8 @@ class Account implements MessageOpener {
   final WsConnector? connector;
   late final Sync sync;
 
-  /// Server keys (LegacyGroupKeys until TRUST's KeyRunner replaces it).
-  late final GroupKeys keys;
+  /// Server keys: LegacyGroupKeys until TRUST's KeyRunner replaces it (at session start, once it holds the keys).
+  late GroupKeys keys;
 
   /// After a sign-out (here, from another device, or a revoked session) the account's secrets and local data are
   /// wiped (the SecureStore, every database row); this then closes the database and deletes its file (the app's
