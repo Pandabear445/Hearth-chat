@@ -91,7 +91,13 @@ class _AppShellState extends State<AppShell> {
           autofocus: true,
           child: Stack(
             children: [
-              Positioned.fill(child: shell),
+              Positioned.fill(
+                child: ValueListenableBuilder<List<OverlayLocation>>(
+                  valueListenable: session.nav.overlays,
+                  builder: (context, overlays, child) => ExcludeFocus(excluding: overlays.isNotEmpty, child: child!),
+                  child: shell,
+                ),
+              ),
               Positioned.fill(child: OverlayLayer(session: session)),
             ],
           ),
@@ -518,7 +524,22 @@ class OverlayLayer extends StatelessWidget {
       valueListenable: session.nav.overlays,
       builder: (context, overlays, _) {
         if (overlays.isEmpty) return const SizedBox.shrink();
-        return Stack(children: [for (final o in overlays) _layer(context, o)]);
+        return Stack(
+          children: [
+            for (final (i, o) in overlays.indexed)
+              Positioned.fill(
+                key: ValueKey(o),
+                // Only the top overlay takes focus and is read out: what is under it (the shell, a lower overlay) is
+                // out of Tab's reach and hidden from screen readers until it closes (§5.8).
+                child: ExcludeFocus(
+                  excluding: i != overlays.length - 1,
+                  child: BlockSemantics(
+                    child: FocusScope(autofocus: i == overlays.length - 1, child: _layer(context, o)),
+                  ),
+                ),
+              ),
+          ],
+        );
       },
     );
   }
@@ -531,51 +552,45 @@ class OverlayLayer extends StatelessWidget {
         ? SettingsView(initial: o.section, onClose: close)
         : (session.registries.routes.build(context, o) ?? _MissingPage(onClose: close));
     if (phone) {
-      return Positioned.fill(
-        key: ValueKey(o),
-        // System Back reaches PhoneShell's PopScope, which closes the top overlay through the Nav.
-        child: Material(
-          color: t.bg,
-          child: SafeArea(child: content),
-        ),
+      // System Back reaches PhoneShell's PopScope, which closes the top overlay through the Nav.
+      return Material(
+        color: t.bg,
+        child: SafeArea(child: content),
       );
     }
     final size = MediaQuery.sizeOf(context);
     final settings = o is SettingsLocation;
-    return Positioned.fill(
-      key: ValueKey(o),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              key: const Key('overlay-scrim'),
-              onTap: close,
-              child: ColoredBox(color: t.scrim),
-            ),
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            key: const Key('overlay-scrim'),
+            onTap: close,
+            child: ColoredBox(color: t.scrim),
           ),
-          Center(
-            child: Semantics(
-              scopesRoute: true,
-              namesRoute: true,
-              explicitChildNodes: true,
-              label: settings ? 'Settings' : null,
-              child: Container(
-                width: settings ? (size.width - 48).clamp(320.0, 1040.0) : 480,
-                height: settings ? (size.height - 48).clamp(320.0, 760.0) : null,
-                constraints: BoxConstraints(maxHeight: size.height - 48),
-                decoration: BoxDecoration(
-                  color: t.s2,
-                  borderRadius: BorderRadius.circular(Sizes.rXl),
-                  border: Border.all(color: t.line),
-                  boxShadow: t.popShadow,
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Material(type: MaterialType.transparency, child: content),
+        ),
+        Center(
+          child: Semantics(
+            scopesRoute: true,
+            namesRoute: true,
+            explicitChildNodes: true,
+            label: settings ? 'Settings' : null,
+            child: Container(
+              width: settings ? (size.width - 48).clamp(320.0, 1040.0) : 480,
+              height: settings ? (size.height - 48).clamp(320.0, 760.0) : null,
+              constraints: BoxConstraints(maxHeight: size.height - 48),
+              decoration: BoxDecoration(
+                color: t.s2,
+                borderRadius: BorderRadius.circular(Sizes.rXl),
+                border: Border.all(color: t.line),
+                boxShadow: t.popShadow,
               ),
+              clipBehavior: Clip.antiAlias,
+              child: Material(type: MaterialType.transparency, child: content),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -8,6 +8,7 @@ import 'package:cindrly/app/cindrly_app.dart';
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/shell/connection_banner.dart';
 import 'package:cindrly/app/shell/shells.dart';
+import 'package:cindrly/features/settings/settings_view.dart' show SettingsView;
 import 'package:cindrly/ui/layout/form_factor.dart';
 import 'package:cindrly/ui/widgets/title_bar.dart';
 
@@ -190,6 +191,39 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(s.nav.overlays.value, isEmpty);
+    });
+
+    testWidgets('an open overlay keeps Tab and screen readers inside it; the shell comes back when it closes', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      useWindow(tester, TestFF.desktop.size);
+      final (_, s) = await pumpShell(tester);
+      s.nav.go(const ChannelLocation('s1', 'c1'));
+      await tester.pumpAndSettle();
+      expect(semanticButtons(tester).buttons, contains('Home'));
+      s.nav.openOverlay(const SettingsLocation());
+      await tester.pumpAndSettle();
+      final shown = semanticButtons(tester).buttons;
+      expect(shown, isNot(contains('Home')), reason: 'the rail under the dialog is not read out');
+      expect(shown, isNotEmpty);
+      final dialog = find.byType(SettingsView);
+      for (var i = 0; i < 25; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final ctx = FocusManager.instance.primaryFocus?.context;
+        expect(ctx, isNotNull);
+        expect(
+          find.descendant(of: dialog, matching: find.byElementPredicate((e) => e == ctx)).evaluate().isNotEmpty ||
+              ctx!.findAncestorWidgetOfExactType<SettingsView>() != null,
+          isTrue,
+          reason: 'Tab $i stays in Settings',
+        );
+      }
+      s.nav.closeOverlay(const SettingsLocation());
+      await tester.pumpAndSettle();
+      expect(semanticButtons(tester).buttons, contains('Home'));
+      handle.dispose();
     });
 
     testWidgets('the gear in the user panel opens Settings; About shows versions and Diagnostics', (tester) async {
