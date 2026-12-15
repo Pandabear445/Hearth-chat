@@ -34,6 +34,8 @@ grep -ohE "socket\.on\(\s*'[a-zA-Z:_-]+'" public/js/*.js | sort -u
 | `message:update` | handled | channel message edited: ciphertext replaced, reopened |  |
 | `message:delete` | handled | channel message deleted |  |
 | `message:delete-bulk` | handled | many channel messages deleted (purge, disappearing) |  |
+| `reaction:update` | handled | reactions on a message: stored with it (M4 MESSAGES) |  |
+| `disappear:update` | handled | a conversation's disappearing timer: stored, drawn as a timer line (M4 MESSAGES) |  |
 | `dm:message` | handled | DM message (+ the DM and the other person): stored, opened (d3/d2) |  |
 | `dm:update` | handled | DM message edited |  |
 | `dm:delete` | handled | DM message deleted |  |
@@ -58,7 +60,6 @@ grep -ohE "socket\.on\(\s*'[a-zA-Z:_-]+'" public/js/*.js | sort -u
 | `config:update` | connection | server configuration changed: refetch /config |  |
 | `server:maintenance` | connection | maintenance mode on/off: show it, poll /config |  |
 | `server:restarting` | connection | the server is restarting: expect a reconnect |  |
-| `reaction:update` | deferred | reactions | M4 MESSAGES |
 | `pin:update` | deferred | pinned messages | P1 |
 | `thread:update` | deferred | thread counts | M4 MESSAGES |
 | `poll:update` | deferred | polls | M4 MESSAGES |
@@ -68,7 +69,6 @@ grep -ohE "socket\.on\(\s*'[a-zA-Z:_-]+'" public/js/*.js | sort -u
 | `dm:file-replies` | deferred | DM replies to a file | P4 |
 | `dm:look` | deferred | DM theme | P2 |
 | `group:look` | deferred | group chat theme | P2 |
-| `disappear:update` | deferred | disappearing-message timer | M4 MESSAGES |
 | `saved:update` | deferred | saved messages | P1 |
 | `scheduled:update` | deferred | scheduled messages | M4 MESSAGES |
 | `scheduled:remove` | deferred | scheduled message sent or removed | M4 MESSAGES |

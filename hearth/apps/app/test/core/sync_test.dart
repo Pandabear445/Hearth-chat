@@ -326,9 +326,9 @@ void main() {
   });
 
   test('deferred events are counted, not applied', () async {
-    expect(await sync.apply('reaction:update', {'messageId': 'x'}), isFalse);
+    expect(await sync.apply('pin:update', {'messageId': 'x'}), isFalse);
     expect(await sync.apply('no-such-event', {}), isFalse);
-    expect(sync.unhandled, {'reaction:update': 1, 'no-such-event': 1});
+    expect(sync.unhandled, {'pin:update': 1, 'no-such-event': 1});
   });
 
   test('the checklist: every listed handled/connection event is applied; names are unique', () async {

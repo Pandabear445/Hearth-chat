@@ -55,6 +55,9 @@ class IoTransport implements HttpTransport {
 
   final HttpClient _client;
   final bool _owned;
+
+  /// The client under this transport (MESSAGES sends and fetches attachment bytes over the same pinned client).
+  HttpClient get client => _client;
   final Duration timeout;
 
   @override
