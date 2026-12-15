@@ -113,7 +113,7 @@ hearth/
       lib/
         main.dart
         core/api/               REST: Bearer token, step-up, device note, captcha, error mapping
-        core/realtime/          Socket.IO v4 client (own or socket_io_client; decided in M3)
+        core/realtime/          Socket.IO v4 client (our own; decided in M3, docs/native-design/socketio-decision.md)
         core/sync/              /bootstrap -> DB, reducers for ~75 server events
         core/store/             drift + SQLCipher; secure key store adapters (Keychain/Keystore/DPAPI/libsecret)
         core/crypto/            thin Dart wrappers over the generated bridge
@@ -322,6 +322,36 @@ An agent-day is one agent working one day, including tests and CI fixes, plus a 
 - 14 fuzz targets cover every hostile-input parser and the iOS extension's C ABI, which now has a guaranteed output size (`CINDRLY_PUSH_OUT_MAX`).
 - The drift alarm also hashes the server's `pushBody`/`apnsBody`, its Web Push libraries and HearthKit's push reader.
 - Open: the fuzzers run for 1 minute per target in CI (14 minutes in total), not 10 minutes each.
+
+**M3 status (2026-12-15):** built on `claude/native-m3`; the exit criteria pass locally against the real server and the
+real web client.
+- `core/crates/cindrly-bot` (Rust) and `tools/headless` (Dart over the app's `lib/core`, same generated bridge, no
+  Flutter UI) speak one JSON-lines command set. They cover sign-up with the robot check, Argon2id sign-in, the
+  PBKDF2 → Argon2id upgrade, enabling 2FA, sign-in with need_2fa and then a TOTP code, step-up with and without a
+  code, and the account's own signing and post-quantum keys.
+- `tools/interop/interop.mjs` (CI job `interop`) starts the server on a temporary database and a port in 47000–48999.
+  It runs the web client in Chromium. Both clients join the web user's server, take its w2 key, and exchange c2 and
+  d3 in both directions. Each side decrypts and verifies: the web shows no warning flag, and the native side checks
+  the signature and binding. Then the session rules run against the real server: a server drop after `flood` comes
+  back by itself, and a revoked session signs the device out.
+- The robot-check solver is `cindrly-crypto/src/captcha.rs`. Its vectors (`vectors/out/captcha.json`) are checked
+  with the server's own `verifyCaptcha`, run unchanged from `server/index.js`.
+- App `lib/core`:
+  - `api`: Bearer token, error mapping, robot check with the captcha_harder retry, device note, step-up.
+  - `realtime`: our own Socket.IO v4 client with conn.js's rules.
+  - `store`: drift over SQLCipher; `SecureStore` with an in-memory implementation.
+  - `sync`: /bootstrap and 21 reducers.
+  - `account`: the flows.
+  - `trust`: a TOFU `TrustPolicy`, with a TODO to bind cindrly-keys at the M2 integration.
+- Unit tests cover the reconnect and session rules: token expiry, re-auth with a rotated token, session:revoked,
+  flood, rate-limit and maintenance backoff, and ping timeout.
+- Socket.IO decision: **our own client** ([socketio-decision.md](native-design/socketio-decision.md)). With
+  socket_io_client 3.1.6, a server-side disconnect throws an uncaught error. The package also does not reconnect after
+  `io server disconnect`.
+- Server events: 86 in total. 21 are handled, 7 are connection-level, and 58 are deferred, each with its milestone
+  ([server-events.md](native-design/server-events.md), kept in step by a test).
+- Open: the platform secure-store adapters (Keychain, Keystore, DPAPI, libsecret) and TLS pinning come with the UI in
+  M4. The TOFU trust stub gives way to cindrly-keys. The bot does not upgrade a PQ-less envelope (the web does).
 
 ## 7. Calls
 
