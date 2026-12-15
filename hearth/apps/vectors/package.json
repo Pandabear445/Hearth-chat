@@ -29,7 +29,8 @@
     "roundtrip:m1c": "./m1c-roundtrip.sh",
     "gen:keys-diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON keys-diff.mjs --targeted --out out/keys-diff.json",
     "check:keys-diff": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON keys-diff.mjs --targeted --check",
-    "diff:keys": "./keys-diff.sh"
+    "diff:keys": "./keys-diff.sh",
+    "reverse:keys": "./reverse.sh 50 keys"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"

@@ -300,6 +300,7 @@ dependencies = [
  "aes-gcm",
  "base64",
  "cindrly-crypto",
+ "cindrly-keys",
  "hex",
  "hkdf",
  "kem",

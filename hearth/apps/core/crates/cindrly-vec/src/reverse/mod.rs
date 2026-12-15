@@ -6,6 +6,7 @@
 
 use serde_json::{json, Value};
 
+mod keys;
 mod mlkem;
 
 type Maker = fn(usize) -> Vec<Value>;
@@ -15,6 +16,7 @@ type Maker = fn(usize) -> Vec<Value>;
 const AREAS: &[(&str, Maker)] = &[
     ("dm-identity", crate::dm_identity::make),
     ("mlkem", mlkem::make),
+    ("keys", keys::make),
 ];
 
 pub fn main(args: &[String]) -> i32 {
