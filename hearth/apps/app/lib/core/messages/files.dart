@@ -104,7 +104,40 @@ class PickedFile {
   final Uint8List bytes;
   String alt;
   bool spoiler;
-  bool get isImage => const {'image/png', 'image/jpeg', 'image/webp', 'image/gif'}.contains(type);
+
+  /// What the bytes are, whatever the platform called them ("image/jpg", octet-stream for a HEIC…).
+  late final String? sniffed = sniffImage(bytes);
+
+  /// A picture cindrly-image cleans (metadata removed, resized): sent as one, by its bytes.
+  bool get isImage => const {'image/png', 'image/jpeg', 'image/webp', 'image/gif'}.contains(sniffed);
+
+  /// A photo format this app can't clean (HEIC/HEIF, AVIF, TIFF): it goes as a file with its location and camera
+  /// details, so the composer says so before it is sent.
+  bool get keepsMetadata => const {'image/heic', 'image/avif', 'image/tiff'}.contains(sniffed);
+}
+
+/// The picture type the first bytes show (the same magic numbers as cindrly-image's kind_of, plus the formats it
+/// can't clean), or null.
+String? sniffImage(List<int> b) {
+  bool at(int o, List<int> m) {
+    if (b.length < o + m.length) return false;
+    for (var i = 0; i < m.length; i++) {
+      if (b[o + i] != m[i]) return false;
+    }
+    return true;
+  }
+
+  if (at(0, const [0xff, 0xd8, 0xff])) return 'image/jpeg';
+  if (at(0, const [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (at(0, 'RIFF'.codeUnits) && at(8, 'WEBP'.codeUnits)) return 'image/webp';
+  if (at(0, 'GIF87a'.codeUnits) || at(0, 'GIF89a'.codeUnits)) return 'image/gif';
+  if (at(0, const [0x49, 0x49, 0x2a, 0x00]) || at(0, const [0x4d, 0x4d, 0x00, 0x2a])) return 'image/tiff';
+  if (at(4, 'ftyp'.codeUnits) && b.length >= 12) {
+    final brand = String.fromCharCodes(b.sublist(8, 12));
+    if (const {'avif', 'avis'}.contains(brand)) return 'image/avif';
+    if (const {'heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1'}.contains(brand)) return 'image/heic';
+  }
+  return null;
 }
 
 /// files.js CHUNKED_ABOVE.
@@ -147,8 +180,8 @@ class Files {
     var type = f.type;
     int? w, h;
     media.Thumb? thumb;
-    if (f.isImage && type != 'image/gif') {
-      final p = await media.prepareImage(bytes: bytes, mime: type);
+    if (f.isImage) {
+      final p = await media.prepareImage(bytes: bytes, mime: f.sniffed!);
       bytes = p.bytes;
       type = p.mime;
       w = p.w;

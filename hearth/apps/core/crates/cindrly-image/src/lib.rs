@@ -7,7 +7,8 @@
 //!   done losslessly on the file's own bytes. When the EXIF orientation is not 1 the image is decoded, turned and
 //!   encoded again instead, so dropping the tag never turns a photo sideways.
 //! - Encoding makes JPEG (quality 86, thumbnails 72) for opaque images and PNG for images with transparency (the
-//!   `image` crate has no lossy WebP encoder). GIF and SVG go unchanged (an SVG is sent as a file, never drawn inline).
+//!   `image` crate has no lossy WebP encoder). GIF frames go unchanged without comments and XMP; SVG goes unchanged
+//!   (an SVG is sent as a file, never drawn inline). What a file is comes from its bytes, not the type it was given.
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::PngEncoder;
 use image::imageops::FilterType;
@@ -206,6 +207,73 @@ pub fn strip_jpeg(b: &[u8]) -> Result<Vec<u8>, Error> {
     }
 }
 
+/// GIF without comment extensions and application extensions other than the animation loop (NETSCAPE2.0,
+/// ANIMEXTS1.0); XMP travels in an application extension. Anything after the trailer goes too.
+pub fn strip_gif(b: &[u8]) -> Result<Vec<u8>, Error> {
+    if b.len() < 13 || !(b.starts_with(b"GIF87a") || b.starts_with(b"GIF89a")) {
+        return Err(bad("no GIF header"));
+    }
+    // Header, logical screen descriptor and the global colour table.
+    let mut i = 13;
+    if b[10] & 0x80 != 0 {
+        i += 3 << ((b[10] & 0x07) + 1);
+    }
+    if i > b.len() {
+        return Err(bad("truncated colour table"));
+    }
+    let mut out = b[..i].to_vec();
+    // Data sub-blocks up to and including the terminator: the index after them.
+    let blocks = |mut j: usize| -> Result<usize, Error> {
+        loop {
+            let n = usize::from(*b.get(j).ok_or_else(|| bad("truncated sub-block"))?);
+            j += 1;
+            if n == 0 {
+                return Ok(j);
+            }
+            j += n;
+            if j > b.len() {
+                return Err(bad("truncated sub-block"));
+            }
+        }
+    };
+    loop {
+        match b.get(i) {
+            Some(0x3b) | None => {
+                out.push(0x3b);
+                return Ok(out);
+            }
+            Some(0x21) => {
+                let label = *b.get(i + 1).ok_or_else(|| bad("truncated extension"))?;
+                let end = blocks(i + 2)?;
+                let keep = match label {
+                    0xfe => false,
+                    0xff => {
+                        let id = b.get(i + 3..i + 14).unwrap_or_default();
+                        b.get(i + 2) == Some(&11) && (id == b"NETSCAPE2.0" || id == b"ANIMEXTS1.0")
+                    }
+                    _ => true,
+                };
+                if keep {
+                    out.extend_from_slice(&b[i..end]);
+                }
+                i = end;
+            }
+            Some(0x2c) => {
+                let flags = *b.get(i + 9).ok_or_else(|| bad("truncated image descriptor"))?;
+                let mut j = i + 10;
+                if flags & 0x80 != 0 {
+                    j += 3 << ((flags & 0x07) + 1);
+                }
+                // LZW minimum code size, then the image data's sub-blocks.
+                let end = blocks(j + 1)?;
+                out.extend_from_slice(&b[i..end]);
+                i = end;
+            }
+            Some(_) => return Err(bad("unknown GIF block")),
+        }
+    }
+}
+
 /// PNG without `eXIf tEXt zTXt iTXt tIME`.
 pub fn strip_png(b: &[u8]) -> Result<Vec<u8>, Error> {
     let mut out = b[..8].to_vec();
@@ -266,16 +334,23 @@ pub fn strip_webp(b: &[u8]) -> Result<Vec<u8>, Error> {
 /// media.js prepareImage, stricter (see the top of this file).
 pub fn prepare_image(bytes: &[u8], mime: &str) -> Result<Prepared, Error> {
     let lower = mime.to_ascii_lowercase();
-    if !lower.starts_with("image/") {
+    // The bytes decide what this is, never the name the platform gave it ("image/jpg", "application/octet-stream"
+    // for a picture still has its metadata removed).
+    let Some(kind) = kind_of(bytes) else {
+        if lower.starts_with("image/") && lower.contains("svg") {
+            return Ok(Prepared {
+                image: Encoded { bytes: bytes.to_vec(), mime: mime.into(), w: 0, h: 0 },
+                thumb: None,
+            });
+        }
         return Err(Error::NotAnImage);
-    }
-    if lower.contains("svg") {
-        return Ok(Prepared { image: Encoded { bytes: bytes.to_vec(), mime: mime.into(), w: 0, h: 0 }, thumb: None });
-    }
-    let kind = kind_of(bytes).ok_or(Error::NotAnImage)?;
-    if kind == Kind::Gif || lower.contains("gif") {
+    };
+    if kind == Kind::Gif {
         let (w, h) = reader(bytes)?.into_dimensions().map_err(bad)?;
-        return Ok(Prepared { image: Encoded { bytes: bytes.to_vec(), mime: "image/gif".into(), w, h }, thumb: None });
+        return Ok(Prepared {
+            image: Encoded { bytes: strip_gif(bytes)?, mime: "image/gif".into(), w, h },
+            thumb: None,
+        });
     }
     let (img, orientation) = decode(bytes)?;
     let (w, h) = (img.width(), img.height());
@@ -381,6 +456,53 @@ mod tests {
         assert!(out.ends_with(&[0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56, 0xff, 0xd9]));
         let p = prepare_image(&trailer, "image/jpeg").unwrap();
         assert!(!contains(&p.image.bytes, b"gps-in-the-mp4") && !contains(&p.image.bytes, b"secret place"));
+    }
+
+    #[test]
+    fn the_bytes_decide_not_the_type_the_platform_gave() {
+        let e = with_exif(&jpeg(64, 32), 1);
+        for mime in ["image/jpg", "image/pjpeg", "application/octet-stream", ""] {
+            let p = prepare_image(&e, mime).unwrap();
+            assert!(!contains(&p.image.bytes, b"secret place"), "{mime}");
+            assert_eq!(p.image.mime, "image/jpeg");
+        }
+        assert_eq!(prepare_image(b"%PDF-1.7", "image/jpeg"), Err(Error::NotAnImage));
+        assert_eq!(prepare_image(b"<svg/>", "image/svg+xml").unwrap().image.mime, "image/svg+xml");
+    }
+
+    fn gif() -> Vec<u8> {
+        let img = RgbaImage::from_fn(4, 4, |x, _| Rgba([x as u8 * 60, 0, 0, 255]));
+        let mut out = Vec::new();
+        {
+            let mut enc = image::codecs::gif::GifEncoder::new(&mut out);
+            enc.set_repeat(image::codecs::gif::Repeat::Infinite).unwrap();
+            enc.encode_frame(image::Frame::new(img.clone())).unwrap();
+            enc.encode_frame(image::Frame::new(img)).unwrap();
+        }
+        out
+    }
+
+    #[test]
+    fn gif_comments_and_xmp_go_the_loop_stays() {
+        let g = gif();
+        assert!(contains(&g, b"NETSCAPE2.0"));
+        // A comment and an XMP application extension before the first frame, junk after the trailer.
+        let at = g.windows(3).position(|w| w == [0x21, 0xff, 0x0b]).unwrap();
+        let mut with = g[..at].to_vec();
+        with.extend_from_slice(&[0x21, 0xfe, 9]);
+        with.extend_from_slice(b"home addr");
+        with.push(0);
+        with.extend_from_slice(&[0x21, 0xff, 11]);
+        with.extend_from_slice(b"XMP DataXMP");
+        with.extend_from_slice(&[12]);
+        with.extend_from_slice(b"GPS 51.5N 0W");
+        with.push(0);
+        with.extend_from_slice(&g[at..]);
+        with.extend_from_slice(b"trailing secret place");
+        let p = prepare_image(&with, "image/gif").unwrap();
+        assert_eq!(p.image.bytes, g, "only the metadata went");
+        assert_eq!((p.image.w, p.image.h), (4, 4));
+        assert!(strip_gif(b"GIF89a").is_err());
     }
 
     #[test]

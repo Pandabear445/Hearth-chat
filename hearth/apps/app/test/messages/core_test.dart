@@ -393,6 +393,21 @@ void main() {
   });
 
   group('attachments', () {
+    test('what a picked file is comes from its bytes; formats this app can’t clean are flagged', () {
+      PickedFile f(List<int> b, String type) => PickedFile(name: 'x', type: type, bytes: Uint8List.fromList(b));
+      final jpeg = f([0xff, 0xd8, 0xff, 0xe1, 0, 0], 'image/jpg');
+      expect((jpeg.sniffed, jpeg.isImage, jpeg.keepsMetadata), ('image/jpeg', true, false));
+      expect(f('GIF89a....'.codeUnits, 'application/octet-stream').isImage, isTrue);
+      expect(f([...'RIFF'.codeUnits, 0, 0, 0, 0, ...'WEBPVP8 '.codeUnits], '').sniffed, 'image/webp');
+      final heic = f([0, 0, 0, 0x18, ...'ftypheic'.codeUnits, 0, 0, 0, 0], 'application/octet-stream');
+      expect((heic.sniffed, heic.isImage, heic.keepsMetadata), ('image/heic', false, true));
+      expect(f([0, 0, 0, 0x18, ...'ftypavif'.codeUnits], 'image/avif').keepsMetadata, isTrue);
+      expect(f([0x49, 0x49, 0x2a, 0, 8, 0], 'image/tiff').keepsMetadata, isTrue);
+      expect(f([0, 0, 0, 0x18, ...'ftypmp42'.codeUnits], 'video/mp4').sniffed, isNull);
+      final pdf = f('%PDF-1.7'.codeUnits, 'image/png');
+      expect((pdf.isImage, pdf.keepsMetadata), (false, false));
+    });
+
     test('an image is prepared (metadata stripped), sealed and uploaded simply; a big file resumably', () async {
       final png = _pngWithText();
       String? simpleUrl;
@@ -421,6 +436,15 @@ void main() {
       final row = await (w.s.db.select(w.s.db.uploads)..where((t) => t.id.equals(img['upload'] as String))).getSingle();
       final plain = await media.openFile(key: img['k'] as String, blob: await File(row.localPath).readAsBytes());
       expect(String.fromCharCodes(plain).contains('tEXt'), isFalse);
+
+      // The bytes decide: a PNG the platform called octet-stream (or a JPEG called image/jpg) is still cleaned.
+      final odd = await files.stage(PickedFile(name: 'p', type: 'application/octet-stream', bytes: png));
+      expect(odd['type'], 'image/png');
+      final oddRow = await (w.s.db.select(
+        w.s.db.uploads,
+      )..where((t) => t.id.equals(odd['upload'] as String))).getSingle();
+      final oddPlain = await media.openFile(key: odd['k'] as String, blob: await File(oddRow.localPath).readAsBytes());
+      expect(String.fromCharCodes(oddPlain).contains('tEXt'), isFalse);
 
       final big = Uint8List(chunkedAbove + 1000);
       final f = await files.stage(PickedFile(name: 'big.bin', type: 'application/octet-stream', bytes: big));

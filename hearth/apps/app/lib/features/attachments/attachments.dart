@@ -486,6 +486,18 @@ class PickedChips extends StatelessWidget {
                         style: text.meta,
                         overflow: TextOverflow.ellipsis,
                       ),
+                      if (f.keepsMetadata)
+                        Tooltip(
+                          message:
+                              'This photo format can’t be cleaned here, so it is sent as a file with its location '
+                              'and camera details. Save it as JPEG first to remove them.',
+                          child: Text(
+                            'Keeps location and camera details',
+                            key: Key('picked-$i-metadata'),
+                            style: text.meta.copyWith(color: t.danger),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                     ],
                   ),
                 ),
