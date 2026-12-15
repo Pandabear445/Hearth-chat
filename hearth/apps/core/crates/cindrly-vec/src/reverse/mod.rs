@@ -10,7 +10,8 @@ mod mlkem;
 
 type Maker = fn(usize) -> Vec<Value>;
 
-/// One line per area.
+/// One line per area (rustfmt::skip keeps it that way, so packages merge cleanly).
+#[rustfmt::skip]
 const AREAS: &[(&str, Maker)] = &[
     ("mlkem", mlkem::make),
 ];

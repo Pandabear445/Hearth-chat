@@ -1,0 +1,59 @@
+# cargo-fuzz targets for every parser and decryptor in cindrly-crypto (plan section 4.8). Not part of the core
+# workspace (it needs a nightly compiler): run ./smoke.sh [seconds] here, or `cargo +nightly fuzz run <target>`.
+# One target per parser: fuzz_targets/<area>_<what>.rs plus one [[bin]] below (apps/vectors/README.md).
+[package]
+name = "cindrly-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "=0.4.13"
+cindrly-crypto = { path = "../crates/cindrly-crypto" }
+aes-gcm = "=0.10.3"
+libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["mlkem768"] }
+
+# Its own workspace: the core's workspace (stable Rust) never builds this.
+[workspace]
+members = ["."]
+
+[profile.release]
+debug = 1
+
+[[bin]]
+name = "base64"
+path = "fuzz_targets/base64.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keys_open_sealed"
+path = "fuzz_targets/keys_open_sealed.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "keys_envelope"
+path = "fuzz_targets/keys_envelope.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mlkem_public_key"
+path = "fuzz_targets/mlkem_public_key.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "mlkem_decapsulate"
+path = "fuzz_targets/mlkem_decapsulate.rs"
+test = false
+doc = false
+bench = false
