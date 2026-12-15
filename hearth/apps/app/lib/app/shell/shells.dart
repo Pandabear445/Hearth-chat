@@ -345,11 +345,10 @@ class _PhoneShellState extends State<PhoneShell> {
     final controls = ShellScope.of(context);
     final t = context.tokens;
     return SafeArea(
-      child: GestureDetector(
-        // Swipe from the left edge goes back (as the web's phone-nav.js).
-        onHorizontalDragEnd: (d) {
-          if ((d.primaryVelocity ?? 0) > 600) session.nav.back();
-        },
+      child: EdgeSwipe(
+        // A swipe from the left edge goes back; a swipe left opens the members (as the web's phone-nav.js).
+        onBack: session.nav.back,
+        onLeft: hasMembers(l) ? () => controls.toggleMembers(true) : null,
         child: ValueListenableBuilder<bool>(
           valueListenable: controls.membersOpen,
           builder: (context, open, _) {
@@ -609,5 +608,37 @@ class _MissingPage extends StatelessWidget {
       ),
       const SizedBox(height: 160, child: MissingOverlay()),
     ],
+  );
+}
+
+/// The phone conversation's swipes: right from within [edge] px of the left edge is Back, and a fast swipe left
+/// anywhere is [onLeft]. A right swipe that starts further in is left to what is under it (a row's swipe to reply).
+class EdgeSwipe extends StatefulWidget {
+  const EdgeSwipe({super.key, required this.onBack, this.onLeft, this.edge = 24, required this.child});
+  final VoidCallback onBack;
+  final VoidCallback? onLeft;
+  final double edge;
+  final Widget child;
+
+  @override
+  State<EdgeSwipe> createState() => _EdgeSwipeState();
+}
+
+class _EdgeSwipeState extends State<EdgeSwipe> {
+  bool _fromEdge = false;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    onHorizontalDragStart: (d) => _fromEdge = d.localPosition.dx <= widget.edge,
+    onHorizontalDragEnd: (d) {
+      final v = d.primaryVelocity ?? 0;
+      if (v > 600 && _fromEdge) {
+        widget.onBack();
+      } else if (v < -600) {
+        widget.onLeft?.call();
+      }
+      _fromEdge = false;
+    },
+    child: widget.child,
   );
 }

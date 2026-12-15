@@ -7,6 +7,7 @@ import 'package:cindrly/app/accounts/session_manager.dart';
 import 'package:cindrly/app/cindrly_app.dart';
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/shell/connection_banner.dart';
+import 'package:cindrly/app/platform/window.dart' show WindowState;
 import 'package:cindrly/app/shell/shells.dart';
 import 'package:cindrly/features/settings/settings_view.dart' show SettingsView;
 import 'package:cindrly/ui/layout/form_factor.dart';
@@ -151,6 +152,24 @@ void main() {
       s.nav.back();
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('tab-bar')), findsOneWidget);
+    });
+
+    testWidgets('Back is a swipe from the left edge only; a swipe left opens the members', (tester) async {
+      useWindow(tester, TestFF.phone.size);
+      final (_, s) = await pumpShell(tester);
+      s.nav.go(const ChannelLocation('s1', 'c1'));
+      await tester.pumpAndSettle();
+      await tester.flingFrom(const Offset(200, 400), const Offset(150, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(s.nav.location.value, const ChannelLocation('s1', 'c1'), reason: 'a right swipe mid-screen is not Back');
+      await tester.flingFrom(const Offset(300, 400), const Offset(-200, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('members-page')), findsOneWidget);
+      ShellScope.of(tester.element(find.byType(PhoneShell))).toggleMembers(false);
+      await tester.pumpAndSettle();
+      await tester.flingFrom(const Offset(8, 400), const Offset(200, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(s.nav.location.value, isNot(const ChannelLocation('s1', 'c1')), reason: 'from the edge it is Back');
     });
 
     testWidgets('the Notifications tab is the inbox location', (tester) async {
@@ -463,6 +482,18 @@ void main() {
       tester.semantics.tap(find.semantics.byLabel('Minimize'));
       expect(world.window.calls, ['minimize']);
       handle.dispose();
+    });
+
+    testWidgets('fullscreen hides our title bar; leaving it brings the bar back', (tester) async {
+      useWindow(tester, TestFF.desktop.size);
+      final (world, _) = await pumpShell(tester, titleBar: true);
+      expect(find.byType(TitleBar), findsOneWidget);
+      world.window.setState(const WindowState(fullscreen: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(TitleBar), findsNothing);
+      world.window.setState(const WindowState());
+      await tester.pumpAndSettle();
+      expect(find.byType(TitleBar), findsOneWidget);
     });
 
     testWidgets('caption buttons call the runner; the menu opens Settings', (tester) async {

@@ -117,9 +117,15 @@ class _Frame extends StatelessWidget {
       child: Overlay.wrap(
         child: Column(
           children: [
-            Material(
-              type: MaterialType.transparency,
-              child: TitleBar(window: services.window, menu: _menu(services)),
+            // In fullscreen the window has no frame, as with the system's own bar: ours goes too.
+            ValueListenableBuilder<WindowState>(
+              valueListenable: services.window.state,
+              builder: (context, w, _) => w.fullscreen
+                  ? const SizedBox.shrink()
+                  : Material(
+                      type: MaterialType.transparency,
+                      child: TitleBar(window: services.window, menu: _menu(services)),
+                    ),
             ),
             // Its own semantics container: the routes' modal barriers block the nodes painted before them, and
             // without it the title bar's buttons would be among them (gone for screen readers and UIA).
