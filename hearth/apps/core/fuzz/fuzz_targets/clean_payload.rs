@@ -1,4 +1,4 @@
-//! clean_payload (package MESSAGES; SHELL phase A stub): never panics on any payload text.
+//! clean_payload: never panics on any payload text.
 #![no_main]
 use cindrly_ffi::api::render::{clean_payload, PayloadCtx};
 use libfuzzer_sys::fuzz_target;

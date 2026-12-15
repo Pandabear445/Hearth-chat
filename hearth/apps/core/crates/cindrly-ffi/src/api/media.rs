@@ -1,7 +1,7 @@
 //! Images and files to send (M4 spec §6.6): cindrly-image's resize, thumbnail and metadata removal, and attachment
 //! encryption (cindrly-crypto files, e2ee.js encryptFile / decryptFile). Owned by package MESSAGES.
 //!
-//! SHELL phase A: final signatures; prepare_image is a stub, the file encryption is the real cindrly-crypto call.
+//! The signatures were fixed by SHELL in phase A; prepare_image is cindrly-image's, the file encryption cindrly-crypto's.
 
 /// A thumbnail made for a large image.
 #[derive(Debug, Clone)]
@@ -24,8 +24,14 @@ pub struct PreparedImage {
 
 /// media.js prepareImage, stricter (always strips metadata). Runs on a worker thread.
 pub fn prepare_image(bytes: Vec<u8>, mime: String) -> Result<PreparedImage, String> {
-    let _ = (bytes, mime);
-    Err("not built yet".into())
+    let p = cindrly_image::prepare_image(&bytes, &mime).map_err(|e| e.to_string())?;
+    Ok(PreparedImage {
+        bytes: p.image.bytes,
+        mime: p.image.mime,
+        w: p.image.w,
+        h: p.image.h,
+        thumb: p.thumb.map(|t| Thumb { bytes: t.bytes, mime: t.mime, w: t.w, h: t.h }),
+    })
 }
 
 /// An encrypted file: the blob to upload, its key for the message (base64) and the blob's sha256 (hex) for the

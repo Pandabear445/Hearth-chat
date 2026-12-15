@@ -1,4 +1,4 @@
-//! render_markdown (package MESSAGES fills this; SHELL phase A stub): never panics, and every Link node's URL passes
+//! render_markdown: never panics, and every Link node's URL passes
 //! the link filter's syntax rule (http or https only).
 #![no_main]
 use cindrly_ffi::api::render::{render_markdown, Node, NodeKind, RenderOpts};
