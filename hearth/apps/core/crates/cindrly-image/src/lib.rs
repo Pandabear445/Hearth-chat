@@ -177,15 +177,32 @@ pub fn strip_jpeg(b: &[u8]) -> Result<Vec<u8>, Error> {
             0xe1 | 0xe3..=0xed | 0xef | 0xfe => false,
             _ => true,
         };
-        if m == 0xda {
-            // Start of scan: the rest is image data (and, in progressive files, more tables and scans).
-            out.extend_from_slice(&b[i..]);
-            return Ok(out);
-        }
         if keep {
             out.extend_from_slice(seg);
         }
         i += 2 + len;
+        if m == 0xda {
+            // Start of scan: entropy-coded data up to the next marker (stuffed 0xff00 and RSTn are part of it).
+            // Progressive files have more tables, scans and possibly APPn/COM after it, which the loop above
+            // sorts like any other segment; everything after EOI (MPF images, motion-photo MP4s, trailers) goes.
+            let start = i;
+            loop {
+                match b.get(i) {
+                    None => {
+                        // No EOI: keep the scan, end the file properly.
+                        out.extend_from_slice(&b[start..]);
+                        out.extend_from_slice(&[0xff, 0xd9]);
+                        return Ok(out);
+                    }
+                    Some(0xff) => match b.get(i + 1) {
+                        Some(0x00) | Some(0xd0..=0xd7) => i += 2,
+                        _ => break,
+                    },
+                    Some(_) => i += 1,
+                }
+            }
+            out.extend_from_slice(&b[start..i]);
+        }
     }
 }
 
@@ -337,6 +354,33 @@ mod tests {
         assert_eq!(p.image.bytes, j, "only the metadata went");
         assert_eq!((p.image.w, p.image.h), (64, 32));
         assert!(p.thumb.is_none());
+    }
+
+    #[test]
+    fn jpeg_segments_after_a_scan_and_anything_after_eoi_go() {
+        let j = jpeg(64, 32);
+        assert!(j.ends_with(&[0xff, 0xd9]));
+        let exif = with_exif(&jpeg(8, 8), 1);
+        // A motion photo / MPF / trailer: a second JPEG with EXIF, then an MP4-like box, after EOI.
+        let mut trailer = j.clone();
+        trailer.extend_from_slice(&exif);
+        trailer.extend_from_slice(b"\0\0\0\x18ftypmp42 gps-in-the-mp4");
+        assert_eq!(strip_jpeg(&trailer).unwrap(), j, "everything after the first EOI goes");
+        // An APP1 and a COM between scans (as a progressive file may have), before EOI.
+        let mut between = j[..j.len() - 2].to_vec();
+        between.extend_from_slice(&exif[2..exif.len() - 2]);
+        between.extend_from_slice(&[0xff, 0xd9]);
+        let out = strip_jpeg(&between).unwrap();
+        assert!(!contains(&out, b"secret place") && !contains(&out, b"comment"));
+        // The second image's tables and scan (kept as any segment is) stay decodable; the metadata doesn't.
+        assert!(out.starts_with(&j[..j.len() - 2]));
+        // Entropy data with stuffed bytes and restart markers is copied as is; a file without EOI is ended.
+        let mut rst = j[..j.len() - 2].to_vec();
+        rst.extend_from_slice(&[0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56]);
+        let out = strip_jpeg(&rst).unwrap();
+        assert!(out.ends_with(&[0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56, 0xff, 0xd9]));
+        let p = prepare_image(&trailer, "image/jpeg").unwrap();
+        assert!(!contains(&p.image.bytes, b"gps-in-the-mp4") && !contains(&p.image.bytes, b"secret place"));
     }
 
     #[test]
