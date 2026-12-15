@@ -16,7 +16,14 @@
     "reverse": "./reverse.sh",
     "gen:dm-identity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-dm-identity.mjs",
     "check:dm-identity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-dm-identity.mjs --check",
-    "reverse:dm-identity": "./reverse-dm-identity.sh"
+    "reverse:dm-identity": "./reverse-dm-identity.sh",
+    "gen:group": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-group.mjs",
+    "check:group": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-group.mjs --check",
+    "reverse:group": "./group-reverse.sh",
+    "gen:binding": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-binding.mjs",
+    "check:binding": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-binding.mjs --check",
+    "gen:trust": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-trust.mjs",
+    "check:trust": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-trust.mjs --check"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"
