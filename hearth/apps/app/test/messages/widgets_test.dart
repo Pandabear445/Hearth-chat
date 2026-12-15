@@ -199,8 +199,9 @@ void main() {
     expect(composerRest('', 'typed while the files staged'), 'typed while the files staged');
   });
 
-  paneTest('a reply to someone with a very long name fits a phone at 200% text', (tester, h) async {
-    useWindow(tester, TestFF.phone.size, textScale: 2);
+  paneTest('a reply to someone with a very long name fits a small phone at 200% text', (tester, h) async {
+    // 320 px wide: the header, the day divider and the reply line all have to give way.
+    useWindow(tester, const Size(320, 640), textScale: 2);
     h.w = await pumpPane(
       tester,
       resize: false,
