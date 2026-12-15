@@ -1,0 +1,100 @@
+{
+  "area": "shim",
+  "generator": "gen-shim.mjs",
+  "seed": "shim v1",
+  "sources": {
+    "public/js/e2ee.js": "37b6824a8a829bef3f0c8697ee0ece2e2f7c4f1b1026d80ae8ec51dea1d72807"
+  },
+  "vectors": {
+    "signing": [
+      {
+        "d": "1b83327fda40e4c982ac31fa65d352b87b20cd502ab4a2baa1e00046698e0604",
+        "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9UuVKfqKJinnANgaN4RAm/pL57J1y4wfHztNmZlObkbH4QORnlg78bjA+12OLgaycGLpg15ynpHB1k2Fbob84g==",
+        "spkiFromDraw": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9UuVKfqKJinnANgaN4RAm/pL57J1y4wfHztNmZlObkbH4QORnlg78bjA+12OLgaycGLpg15ynpHB1k2Fbob84g==",
+        "sigs": [
+          {
+            "text": "",
+            "sig": "IV3vI0f0eq13vE2LbbBm7WC9+KACqzIZ+88OkSAI4btcZKyN5qDYQYMuE9sERCy7ykvbJpRHu/17tSIW5kGlqw==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-own-key|u_1|AAAA",
+            "sig": "cKIMNRbnhNtA2VKOdfX0JYE6fgdMXyYxAjPXeppdopRq22tjQINxD720KdZPnoGd7U5T6kESeQ8nxAqAGfkHQA==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-c2|c_1|0|u_1|body ✓ ",
+            "sig": "yK8B1Owo/d9+W4bq1PEjMENHxzOAzUP1AJXafpYhD49Bwl3bnWYT9dipOhCtTEnOI7D1unRRi6ex/F/x80WQew==",
+            "verifies": true
+          }
+        ]
+      },
+      {
+        "d": "12a25e449c983a2900fbdae35be0b64fbabebbf8341a448fecbbd7e1170b4d95",
+        "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElBABLf6s1qqusNXlxKHOZXNUbEd+aKVUGvibsaaJDhVv8LL8vCpPSl3TfUigWfReyhEtrytYvm/0ugRuWrgRew==",
+        "spkiFromDraw": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElBABLf6s1qqusNXlxKHOZXNUbEd+aKVUGvibsaaJDhVv8LL8vCpPSl3TfUigWfReyhEtrytYvm/0ugRuWrgRew==",
+        "sigs": [
+          {
+            "text": "",
+            "sig": "fwjvm/cVzOXtp2rwVaPZSW6IhGnspeDfX1YHoCn4UafXKDrjywMpBsbwHoOTaxNxkkypkzR1ANCw4IZqWD1FKw==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-own-key|u_1|AAAA",
+            "sig": "KSuKhdoyvO6dz4SAYs6bO5TctmoNQidC0BwW9ysO9ZEgbIoiBKyYY8IgpuxGuKTbmdJqbLMqccSsqtZcSjmXuw==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-c2|c_1|1|u_1|body ✓ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "sig": "dSNvD7TjVbSbmMRtNZnEuOFN6dlSP7FkF5tCR5IglexNm5vh4McLdCDK0rfwxWHCJWUeY80Wp8JALqZ6H9G7MQ==",
+            "verifies": true
+          }
+        ]
+      },
+      {
+        "d": "87f31a7e212e0bd053ddb4498d047d5db80243d49edef3be5cd4c23cab99883a",
+        "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFjdLlUESEver8BVF5ztjGgmyc7t5g77/T54r9X350c79zjWurI4/RTq9BHPyJtnUQPMYIQYP3qXZEa8HzdkhHA==",
+        "spkiFromDraw": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEFjdLlUESEver8BVF5ztjGgmyc7t5g77/T54r9X350c79zjWurI4/RTq9BHPyJtnUQPMYIQYP3qXZEa8HzdkhHA==",
+        "sigs": [
+          {
+            "text": "",
+            "sig": "wLQbnGoPCyd27A6L89mAOsu1XU8p4piD/o0LA2TPWDcL+FpOsjdrQPyefxN8rxJ/4TjUpBujVfWwjjUO6vlh8w==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-own-key|u_1|AAAA",
+            "sig": "lYbvayfhJqcS/gTYTiPrIHUPaJwNA/rtAj1Q2b7+2YdN1yZDgDXdd9+PUo6N8MbMBJKz7yeJ+CPT6cTGSW6O1w==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-c2|c_1|2|u_1|body ✓ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "sig": "tatw/DrBrwa0orjzEkKoUixCWM+XUoOKqpDOVEnI8Gp1XKQLLmsiPh5vNG4Hmk2MiPsv8sIqv4n3gKrdGeAxbQ==",
+            "verifies": true
+          }
+        ]
+      },
+      {
+        "d": "92342f2271e956248d0ab7ba253cec33c571b41342d28d1a8a61a0b6f6f58e38",
+        "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhod7wywvuLPfuczlKLLMT9cZp4tl0Ge/HA/zjmy/W/WW9NMsfLIvNDkbEeRMNQnzksUV98QYjRpJN1ix3cq5fg==",
+        "spkiFromDraw": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhod7wywvuLPfuczlKLLMT9cZp4tl0Ge/HA/zjmy/W/WW9NMsfLIvNDkbEeRMNQnzksUV98QYjRpJN1ix3cq5fg==",
+        "sigs": [
+          {
+            "text": "",
+            "sig": "ROHiCH+skiWPhknQD1nw5/2Y5At35QZz4WloI7QPSJqkmou7a1JN9dHqGlgoTY9F/YN8Srg0KK6mVtvaYngMjw==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-own-key|u_1|AAAA",
+            "sig": "7LG753/U/lG564F8IHHFeeOz9ba3+vp2voYFKt5RQgCH06kNYBnvTfP97xpWOCD/QHNzlHdRBFJXL7NN7PU1Qg==",
+            "verifies": true
+          },
+          {
+            "text": "hearth-c2|c_1|3|u_1|body ✓ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "sig": "PLvp0OpLuyaaXrw41aErDRMxIEInki/l+ooAf860eHj6HmHu/xFgNTOyCDoOMuWiA0gLsr1j7xvYVGFNTQcxyQ==",
+            "verifies": true
+          }
+        ]
+      }
+    ]
+  }
+}

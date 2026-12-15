@@ -31,6 +31,8 @@ use rand_core::{OsRng, RngCore};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
+mod reverse;
+
 type MlDk = <MlKem768 as KemCore>::DecapsulationKey;
 type MlEk = <MlKem768 as KemCore>::EncapsulationKey;
 
@@ -363,6 +365,9 @@ fn encrypt_c2(raw: &[u8], channel: &str, epoch: u64, author: &str, sk: &SigningK
 // ---------------------------------------------------------------- run
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("reverse") {
+        std::process::exit(reverse::main(&args[2..]));
+    }
     let v: Value = serde_json::from_str(&std::fs::read_to_string(&args[1]).unwrap()).unwrap();
     let mut pass = 0;
     let mut fail = 0;

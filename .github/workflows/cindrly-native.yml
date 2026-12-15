@@ -2,8 +2,11 @@
 # hearth/docs/NATIVE-APPS-PLAN.md: unsigned builds for every platform, each proving the app can call the Rust core.
 # The old apps (hearth/desktop, hearth/mobile) are still built by hearth-apps.yml.
 #
-#   core     Rust tests, the e2ee.js vectors (fails if the web client's encryption no longer matches the committed
-#            vectors: update the Rust core in the same PR) and a round trip with the real e2ee.js
+#   core     Rust tests, the e2ee.js vectors (fails with "Protocol changed" if the web client's encryption no longer
+#            matches the committed vectors, or e2ee.js/ml-kem.js/binding.js/secure.js changed without regenerating
+#            them: update the Rust core in the same PR), the reverse harness (200 Rust-made cases per format opened
+#            by the real e2ee.js) and a round trip with the real e2ee.js
+#   fuzz     every cargo-fuzz target for 2 minutes (pinned nightly compiler)
 #   linux    analyze, unit tests, generated bindings up to date, integration test under Xvfb, release build
 #   android  debug APK (signed with Flutter's throwaway debug key, like every debug build; no secrets)
 #   android-emulator  the integration test on an Android emulator
@@ -27,12 +30,16 @@ on:
       - 'hearth/apps/**'
       - 'hearth/public/js/e2ee.js'
       - 'hearth/public/vendor/ml-kem.js'
+      - 'hearth/public/js/binding.js'
+      - 'hearth/public/js/secure.js'
       - '.github/workflows/cindrly-native.yml'
   pull_request:
     paths:
       - 'hearth/apps/**'
       - 'hearth/public/js/e2ee.js'
       - 'hearth/public/vendor/ml-kem.js'
+      - 'hearth/public/js/binding.js'
+      - 'hearth/public/js/secure.js'
       - '.github/workflows/cindrly-native.yml'
   workflow_dispatch:
 
@@ -67,16 +74,51 @@ jobs:
       - name: Rust (the version in rust-toolchain.toml)
         run: rustup toolchain install && rustc --version
       - run: cargo fmt --check
+      - run: cargo fmt --check --manifest-path fuzz/Cargo.toml
       - run: cargo clippy --locked --release --all-targets -- -D warnings
       - run: cargo test --locked --release
-      - name: Vectors still match the web client's e2ee.js
+      - name: npm ci
         working-directory: hearth/apps/vectors
-        run: |
-          npm ci --no-audit --no-fund
-          npm run check
+        run: npm ci --no-audit --no-fund
+      - name: Vector shim works (seeded randomness, keys and signatures are reproducible)
+        working-directory: hearth/apps/vectors
+        run: npm run selftest
+      # Drift alarm: reruns every generator (vectors/gen*.mjs) with the real web-client files and compares byte for
+      # byte, then checks the source hashes each vector file recorded. Fails with "Protocol changed".
+      - name: Vectors still match the web client (drift alarm)
+        working-directory: hearth/apps/vectors
+        run: npm run check
+      - name: Reverse harness (200 Rust-made cases per format, opened by the real e2ee.js)
+        working-directory: hearth/apps/vectors
+        run: ./reverse.sh 200
       - name: Round trip with the real e2ee.js (10 rounds, fresh keys each)
         working-directory: hearth/apps/vectors
         run: ./roundtrip.sh 10
+
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: hearth/apps/core/fuzz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cargo-fuzz needs a nightly compiler; this one is pinned (smoke.sh names the same date).
+      - name: Rust nightly (pinned) and cargo-fuzz
+        run: |
+          rustup toolchain install nightly-2026-12-14 --profile minimal
+          cargo +nightly-2026-12-14 install cargo-fuzz --version 0.13.2 --locked
+      - name: Every fuzz target, 2 minutes each
+        run: ./smoke.sh 120
+      - name: Crashing inputs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cindrly-fuzz-artifacts
+          path: hearth/apps/core/fuzz/artifacts
+          if-no-files-found: ignore
 
   linux:
     runs-on: ubuntu-latest

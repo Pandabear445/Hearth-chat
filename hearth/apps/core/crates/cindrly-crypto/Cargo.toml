@@ -12,11 +12,23 @@ argon2.workspace = true
 base64.workspace = true
 hex.workspace = true
 hkdf.workspace = true
+libcrux-ml-kem.workspace = true
+rand_core.workspace = true
 p256.workspace = true
 pbkdf2.workspace = true
 sha2.workspace = true
 unicode-normalization.workspace = true
 zeroize.workspace = true
 
+[features]
+# Functions that take caller-chosen randomness (ML-KEM m, IVs, ephemeral keys), for the known-answer tests and
+# cindrly-vec only. Never on in the app.
+test-vectors = []
+
 [dev-dependencies]
 serde_json.workspace = true
+# The crate's own integration tests (tests/*.rs) need the test-vectors functions.
+cindrly-crypto = { path = ".", features = ["test-vectors"] }
+ml-kem.workspace = true
+kem.workspace = true
+proptest.workspace = true
