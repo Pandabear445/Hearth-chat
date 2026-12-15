@@ -89,18 +89,27 @@ class _MessageBodyState extends State<MessageBody> {
           final open = _revealed.contains(i);
           final tap = TapGestureRecognizer()..onTap = () => setState(() => _revealed.add(i));
           _taps.add(tap);
+          final veiled = s.copyWith(
+            color: const Color(0x00000000),
+            background: Paint()..color = t.text.withValues(alpha: .85),
+          );
           final inner = _spans(
             context,
             n.children,
-            open
-                ? s.copyWith(background: Paint()..color = t.active)
-                : s.copyWith(
-                    color: const Color(0x00000000),
-                    background: Paint()..color = t.text.withValues(alpha: .85),
-                  ),
+            open ? s.copyWith(background: Paint()..color = t.active) : veiled,
             nextSpoiler,
           );
-          out.add(open ? inner : TextSpan(children: [inner], recognizer: tap, semanticsLabel: 'Spoiler, tap to show'));
+          // Closed, it is one veiled run: nothing inside can be tapped or read out until it is shown.
+          out.add(
+            open
+                ? inner
+                : TextSpan(
+                    text: inner.toPlainText(includeSemanticsLabels: false),
+                    style: veiled,
+                    recognizer: tap,
+                    semanticsLabel: 'Spoiler, tap to show',
+                  ),
+          );
         case r.NodeKind.inlineCode:
           out.add(
             TextSpan(

@@ -246,24 +246,28 @@ class _ComposerState extends State<Composer> {
         children: [
           _TypingLine(controller: c),
           if (_suggest.isNotEmpty)
-            Container(
+            Padding(
               key: const Key('mention-suggest'),
-              margin: const EdgeInsets.only(bottom: 4),
-              decoration: BoxDecoration(
+              padding: const EdgeInsets.only(bottom: 4),
+              // Its own Material, so the rows' hover and splash show on the popup's colour.
+              child: Material(
                 color: t.elev,
-                border: Border.all(color: t.line),
-                borderRadius: BorderRadius.circular(Sizes.rMd),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final n in _suggest)
-                    ListTile(
-                      dense: true,
-                      title: Text('@$n', style: text.label.copyWith(color: t.text)),
-                      onTap: () => _complete(n),
-                    ),
-                ],
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  side: BorderSide(color: t.line),
+                  borderRadius: BorderRadius.circular(Sizes.rMd),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final n in _suggest)
+                      ListTile(
+                        dense: true,
+                        title: Text('@$n', style: text.label.copyWith(color: t.text)),
+                        onTap: () => _complete(n),
+                      ),
+                  ],
+                ),
               ),
             ),
           if (c.replyTo != null || editing != null)

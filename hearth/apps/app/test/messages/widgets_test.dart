@@ -1,0 +1,446 @@
+// MESSAGES' screens (M4 spec §7.2): the conversation pane with its rows, placeholders, composer, reply and edit bars,
+// actions, reactions, links and typing, on desktop and phone, with the real Rust core rendering.
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:cindrly/app/contracts/contracts.dart';
+import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
+import 'package:cindrly/features/messages/conversation.dart';
+import 'package:cindrly/features/messages/message_list.dart' show dayLabel, timerWords;
+import 'package:cindrly/ui/theme/tokens.dart';
+import 'package:cindrly/ui/widgets/basics.dart' show IconBtn;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/golden.dart';
+import '../support/harness.dart';
+import 'support.dart';
+
+const channel = ChannelRef(MessagesWorld.serverId, MessagesWorld.channelId);
+
+/// A fixed past day, so labels don't depend on today (beyond "not this year").
+final day = DateTime(2025, 3, 4, 9, 30).millisecondsSinceEpoch;
+
+Future<MessagesWorld> pumpPane(
+  WidgetTester tester, {
+  TestFF ff = TestFF.desktop,
+  Brightness brightness = Brightness.dark,
+  ConversationRef ref = channel,
+  List<Map<String, dynamic>> history = const [],
+  bool more = false,
+  FutureOr<void> Function(MessagesWorld w)? setup,
+  String? jumpTo,
+  bool resize = true,
+}) async {
+  if (resize) useWindow(tester, ff.size);
+  final w = (await tester.runAsync(() async {
+    final w = await MessagesWorld.create();
+    w.http.route = (r) {
+      if (r.method == 'GET' && r.url.path.endsWith('/messages')) {
+        return json(200, {'messages': history, 'hasMore': more, 'hasNewer': false, 'timerEvents': []});
+      }
+      return json(404, {'error': 'Not found.'});
+    };
+    await setup?.call(w);
+    return w;
+  }))!;
+  await tester.pumpWidget(
+    TestFrame(
+      world: w.world,
+      session: w.s,
+      brightness: brightness,
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => ColoredBox(
+            color: context.tokens.s2,
+            child: ConversationPane(key: ValueKey(ref), conversation: ref, jumpTo: jumpTo),
+          ),
+        ),
+      ),
+    ),
+  );
+  await drain(tester);
+  return w;
+}
+
+/// Lets the real async work (the database, the Rust core, the fake server) and the fake-time work that waits on it
+/// take turns until [until] holds or the rounds run out, then settles frames.
+Future<void> drain(WidgetTester tester, {int rounds = 40, bool Function()? until}) async {
+  for (var i = 0; i < rounds && !(until?.call() ?? false); i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+    await tester.pump(const Duration(milliseconds: 20));
+  }
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+/// Unmounts the pane and closes the session with the frames still turning, so nothing it started is left pending.
+Future<void> finish(WidgetTester tester, MessagesWorld w) async {
+  await tester.pumpWidget(const SizedBox());
+  var done = false;
+  unawaited(w.dispose().whenComplete(() => done = true));
+  await drain(tester, rounds: 200, until: () => done);
+  expect(done, isTrue, reason: 'the session closed');
+}
+
+/// A widget test with a MESSAGES world, closed at the end whatever happens.
+void paneTest(
+  String name,
+  Future<void> Function(WidgetTester tester, Holder h) body, {
+  TargetPlatformVariant? variant,
+}) {
+  testWidgets(name, (tester) async {
+    final h = Holder();
+    try {
+      await body(tester, h);
+    } finally {
+      if (h.w != null) await finish(tester, h.w!);
+    }
+  }, variant: variant ?? TargetPlatformVariant.only(TargetPlatform.macOS));
+}
+
+class Holder {
+  MessagesWorld? w;
+}
+
+List<Map<String, dynamic>> sampleHistory() => [
+  MessagesWorld.channelRow(sid(day), 'Morning! Anyone up for **code review**?', at: day),
+  MessagesWorld.channelRow(sid(day, 1), 'Here is the link: https://example.com/pr/42', at: day + 60000),
+  MessagesWorld.channelRow(sid(day, 2), 'On it @robin', author: 'u_kit', at: day + 120000),
+  MessagesWorld.channelRow(
+    sid(day, 3),
+    'Thanks!',
+    author: 'u_robin',
+    at: day + 180000,
+    replyTo: sid(day, 2),
+    reactions: [
+      {
+        'emoji': '🎉',
+        'userIds': ['u_ash', 'u_robin'],
+      },
+    ],
+  ),
+];
+
+void main() {
+  setUpAll(loadRust);
+
+  paneTest('history shows with the welcome, day divider, grouping, reply line and reactions', (tester, h) async {
+    h.w = await pumpPane(tester, history: sampleHistory());
+    expect(find.byKey(const Key('welcome')), findsOneWidget);
+    expect(find.text('Welcome to #general'), findsOneWidget);
+    expect(find.text(dayLabel(DateTime.fromMillisecondsSinceEpoch(day), DateTime.now())), findsOneWidget);
+    expect(find.byKey(Key('reaction-${sid(day, 3)}-🎉')), findsOneWidget);
+    expect(find.textContaining('code review', findRichText: true), findsOneWidget);
+  });
+
+  paneTest('placeholders: needs a newer app, could not be decrypted', (tester, h) async {
+    h.w = await pumpPane(
+      tester,
+      history: [
+        MessagesWorld.channelRow(sid(day), 'x', at: day, ciphertext: 'c9:AAAAAAAAAAAAAAAAAAAAAAAA'),
+        MessagesWorld.channelRow(sid(day, 1), 'x', at: day + 1000, ciphertext: 'c2:@@@@'),
+      ],
+    );
+    expect(find.textContaining('This message needs a newer version of Cindrly.', findRichText: true), findsOneWidget);
+    expect(
+      find.textContaining('This message could not be decrypted on this device.', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tapOnText(find.textRange.ofSubstring('Learn more'));
+    await tester.pumpAndSettle();
+    expect(find.text('Needs a newer version'), findsOneWidget);
+  });
+
+  paneTest('Enter sends on desktop; the pending copy shows at once and the field clears', (tester, h) async {
+    final w = h.w = await pumpPane(tester);
+    Map<String, dynamic>? posted;
+    w.http.route = (r) {
+      if (r.method == 'POST') {
+        posted = r.body! as Map<String, dynamic>;
+        return json(200, {
+          'id': sid(day + 999),
+          'channelId': MessagesWorld.channelId,
+          'serverId': MessagesWorld.serverId,
+          'authorId': 'u_robin',
+          'ciphertext': posted!['ciphertext'],
+          'epoch': 1,
+          'createdAt': w.s.clock.nowMs(),
+          'nonce': posted!['nonce'],
+        });
+      }
+      return json(200, {'messages': [], 'hasMore': false, 'hasNewer': false});
+    };
+    await tester.tap(find.byKey(const Key('composer-field')));
+    await tester.enterText(find.byKey(const Key('composer-field')), 'hello from the app');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await drain(tester);
+    expect(posted, isNotNull);
+    expect(utf8.decode(base64Decode((posted!['ciphertext'] as String).substring(3))), contains('hello from the app'));
+    expect(find.textContaining('hello from the app', findRichText: true), findsOneWidget);
+    final field = tester.widget<TextField>(find.byKey(const Key('composer-field')));
+    expect(field.controller!.text, isEmpty);
+  });
+
+  paneTest('reply bar, Escape cancels; Up edits the last own message', (tester, h) async {
+    final w = h.w = await pumpPane(tester, history: sampleHistory());
+    // Hovering a row shows its toolbar.
+    final row = find.byKey(Key('msg-${sid(day, 2)}'));
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getTopLeft(row) + const Offset(400, 20));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Reply').first);
+    await tester.pump();
+    expect(find.byKey(const Key('reply-bar')), findsOneWidget);
+    expect(find.textContaining('Replying to', findRichText: true), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(find.byKey(const Key('reply-bar')), findsNothing);
+
+    Map<String, dynamic>? patched;
+    w.http.route = (r) {
+      if (r.method == 'PATCH') {
+        patched = r.body! as Map<String, dynamic>;
+        return json(200, {
+          ...MessagesWorld.channelRow(
+            sid(day, 3),
+            'Thanks a lot!',
+            author: 'u_robin',
+            at: day + 180000,
+            replyTo: sid(day, 2),
+          ),
+          'ciphertext': patched!['ciphertext'],
+          'editedAt': day + 200000,
+        });
+      }
+      return json(404, {});
+    };
+    await tester.tap(find.byKey(const Key('composer-field')));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await drain(tester);
+    expect(find.byKey(const Key('edit-bar')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('composer-field')), 'Thanks a lot!');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await drain(tester);
+    expect(patched, isNotNull);
+    expect(find.text('(edited)'), findsOneWidget);
+  });
+
+  paneTest('a reaction chip toggles through the server', (tester, h) async {
+    final w = h.w = await pumpPane(tester, history: sampleHistory());
+    String? path;
+    w.http.route = (r) {
+      path = r.url.path;
+      return json(200, {
+        'messageId': sid(day, 3),
+        'reactions': [
+          {
+            'emoji': '🎉',
+            'userIds': ['u_ash'],
+          },
+        ],
+      });
+    };
+    await tester.tap(find.byKey(Key('reaction-${sid(day, 3)}-🎉')));
+    await drain(tester);
+    expect(path, '/api/messages/${sid(day, 3)}/reactions');
+    final m = (await tester.runAsync(() => w.svc.queries.get(sid(day, 3))))!;
+    expect(m.reactions.single.mine('u_robin'), isFalse);
+  });
+
+  paneTest('links: an http link asks first, then opens through the system', (tester, h) async {
+    final w = h.w = await pumpPane(
+      tester,
+      history: [MessagesWorld.channelRow(sid(day), 'see http://plain.example/x', at: day)],
+    );
+    final body = find.textContaining('plain.example', findRichText: true);
+    expect(body, findsOneWidget);
+    // Tap the link span: the text's end is the URL.
+    await tester.tapOnText(find.textRange.ofSubstring('http://plain.example/x'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open link?'), findsOneWidget);
+    expect(find.byKey(const Key('link-host')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('link-open')));
+    await tester.pumpAndSettle();
+    expect(w.links.opened.single.toString(), 'http://plain.example/x');
+  });
+
+  paneTest('a composer gate stops sending and says why', (tester, h) async {
+    h.w = await pumpPane(
+      tester,
+      setup: (w) => w.s.registries.composerGates.register((c) => Stream.value('Waiting for the server key…')),
+    );
+    expect(find.byKey(const Key('composer-gate')), findsOneWidget);
+    expect(tester.widget<IconBtn>(find.byKey(const Key('composer-send'))).onPressed, isNull);
+  });
+
+  paneTest('typing line and the timer line', (tester, h) async {
+    final w = h.w = await pumpPane(
+      tester,
+      history: sampleHistory(),
+      setup: (w) => w.s.db.setMeta(timerKey(MessagesWorld.channelId), '3600'),
+    );
+    // Events go through Sync's queue, which runs in the test's fake time: started here, then drained.
+    unawaited(w.s.sync.apply('typing', {'channelId': MessagesWorld.channelId, 'userId': 'u_ash'}));
+    await drain(tester);
+    expect(find.text('Ash is typing…'), findsOneWidget);
+    unawaited(
+      w.s.sync.apply('disappear:update', {
+        'channelId': MessagesWorld.channelId,
+        'id': 'e1',
+        'seconds': 86400,
+        'prev': 3600,
+        'by': 'u_ash',
+        'at': day + 1,
+      }),
+    );
+    await drain(tester);
+    expect(find.text('Ash set messages to disappear after ${timerWords(86400)}.'), findsOneWidget);
+    w.svc.typing.stop(MessagesWorld.channelId, 'u_ash');
+    await drain(tester);
+  });
+
+  paneTest('a failed send shows Retry and Delete', (tester, h) async {
+    final w = h.w = await pumpPane(tester);
+    w.http.route = (r) => r.method == 'POST'
+        ? json(403, {'error': 'You don’t have permission to send messages here.'})
+        : json(200, {'messages': [], 'hasMore': false});
+    await tester.enterText(find.byKey(const Key('composer-field')), 'blocked');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await drain(tester);
+    expect(find.textContaining('Couldn’t send.'), findsOneWidget);
+    final del = find.textContaining('Delete');
+    expect(del, findsWidgets);
+    await tester.tap(find.byWidgetPredicate((x) => x.key is Key && '${x.key}'.contains('discard-')));
+    await drain(tester);
+    expect(find.textContaining('blocked', findRichText: true), findsNothing);
+  });
+
+  paneTest('phone: long-press sheet, swipe right replies, Back in the header', (tester, h) async {
+    h.w = await pumpPane(tester, ff: TestFF.phone, history: sampleHistory());
+    expect(find.byTooltip('Back'), findsOneWidget);
+    final row = find.byKey(Key('msg-${sid(day, 2)}'));
+    final at = tester.getTopLeft(row) + const Offset(320, 38); // the body line, clear of the time's tooltip
+    await tester.longPressAt(at);
+    await tester.pumpAndSettle();
+    expect(find.text('Copy text'), findsOneWidget);
+    await tester.tapAt(const Offset(195, 40)); // outside the sheet
+    await tester.pumpAndSettle();
+    expect(find.text('Copy text'), findsNothing);
+
+    final g = await tester.startGesture(at);
+    for (var i = 0; i < 8; i++) {
+      await g.moveBy(const Offset(15, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reply-bar')), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  paneTest('a DM: avatar header, DM welcome, placeholder text', (tester, h) async {
+    h.w = await pumpPane(
+      tester,
+      ref: const DmRef(MessagesWorld.dmId),
+      history: [
+        {...MessagesWorld.channelRow(sid(day), 'hey robin', at: day), 'dmId': MessagesWorld.dmId},
+      ],
+    );
+    expect(find.text('This is the start of your conversation with Ash.'), findsOneWidget);
+    final field = tester.widget<TextField>(find.byKey(const Key('composer-field')));
+    expect(field.decoration!.hintText, 'Message @Ash');
+  });
+
+  paneTest('tap targets and labels', (tester, h) async {
+    final handle = tester.ensureSemantics();
+    h.w = await pumpPane(tester, history: sampleHistory());
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+
+  // Goldens (M4 spec §7.1). Each case closes its session after the capture.
+  Future<void> golden(
+    WidgetTester tester,
+    GoldenCase c, {
+    ConversationRef ref = channel,
+    required List<Map<String, dynamic>> history,
+  }) async {
+    final w = await pumpPane(tester, ff: c.ff, brightness: c.brightness, ref: ref, history: history, resize: false);
+    addTearDown(() => finish(tester, w));
+  }
+
+  goldenMatrix('messages-channel', (tester, c) => golden(tester, c, history: sampleHistory()));
+  goldenMatrix(
+    'messages-dm',
+    (tester, c) => golden(
+      tester,
+      c,
+      ref: const DmRef(MessagesWorld.dmId),
+      history: [
+        {
+          ...MessagesWorld.channelRow(sid(day), 'hey robin, did the _photos_ upload?', at: day),
+          'dmId': MessagesWorld.dmId,
+        },
+        {
+          ...MessagesWorld.channelRow(sid(day, 1), 'Yes! `all 42` of them', author: 'u_robin', at: day + 90000),
+          'dmId': MessagesWorld.dmId,
+        },
+      ],
+    ),
+    textScaleVariant: false,
+  );
+  goldenMatrix('composer-reply', (tester, c) async {
+    await golden(tester, c, history: sampleHistory());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: tester.getTopLeft(find.byKey(Key('msg-${sid(day, 2)}'))) + const Offset(400, 20));
+    addTearDown(mouse.removePointer);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Reply').first);
+    await mouse.moveTo(const Offset(5, 5));
+    await tester.enterText(find.byKey(const Key('composer-field')), 'Sounds good, @kit');
+    await drain(tester);
+  }, formFactors: const [TestFF.desktop]);
+  goldenMatrix(
+    'messages-files',
+    (tester, c) => golden(
+      tester,
+      c,
+      history: [
+        MessagesWorld.channelRow(
+          sid(day),
+          'The notes from Tuesday',
+          at: day,
+          files: [
+            {
+              'url': '/uploads/a1b2c3d4.bin',
+              'name': 'meeting-notes.pdf',
+              'type': 'application/pdf',
+              'size': 248000,
+              'k': 'AAAA',
+            },
+            {'url': '/uploads/e5f6a7b8.bin', 'name': 'standup.m4a', 'type': 'audio/mp4', 'size': 1900000, 'k': 'AAAA'},
+          ],
+          expiresAt: DateTime.now().add(const Duration(hours: 3, minutes: 30)).millisecondsSinceEpoch,
+        ),
+      ],
+    ),
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+  goldenMatrix(
+    'messages-placeholders',
+    (tester, c) => golden(
+      tester,
+      c,
+      history: [
+        MessagesWorld.channelRow(sid(day), 'x', at: day, ciphertext: 'c9:AAAAAAAAAAAAAAAAAAAAAAAA'),
+        MessagesWorld.channelRow(sid(day, 1), 'x', author: 'u_kit', at: day + 1000, ciphertext: 'c2:@@@@'),
+        MessagesWorld.channelRow(sid(day, 2), '||the ending|| was great', author: 'u_robin', at: day + 2000),
+      ],
+    ),
+    formFactors: const [TestFF.desktop, TestFF.phone],
+    textScaleVariant: false,
+  );
+}

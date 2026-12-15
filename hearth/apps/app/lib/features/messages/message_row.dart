@@ -154,6 +154,14 @@ class MessageRow extends StatefulWidget {
 class _MessageRowState extends State<MessageRow> {
   bool _hover = false;
   double _drag = 0;
+  TapGestureRecognizer? _learn;
+
+  @override
+  void dispose() {
+    _learn?.dispose();
+    super.dispose();
+  }
+
   bool _showFiltered = false;
 
   MessageView get m => widget.m;
@@ -189,10 +197,15 @@ class _MessageRowState extends State<MessageRow> {
     final actions = !sending && m.readable;
     return Semantics(
       container: true,
+      // A grouped row has no name line or time of its own; its text can be a separate node (a link splits it), so
+      // the row itself still says what it is.
+      label: widget.grouped ? 'Message at ${clockTime(m.createdAt)}' : null,
       child: MouseRegion(
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
+          // The whole row answers (a long-press beside short text too), not only where something is drawn.
+          behavior: HitTestBehavior.opaque,
           onLongPress: actions || sending ? () => _sheet(context, s) : null,
           onSecondaryTapUp: actions && !phone ? (d) => _menu(context, s, d.globalPosition) : null,
           onHorizontalDragUpdate: phone && actions
@@ -427,24 +440,31 @@ class _MessageRowState extends State<MessageRow> {
     return Padding(
       key: key,
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: t.muted),
-          Text(
-            words,
-            style: text.message.copyWith(color: t.muted, fontStyle: FontStyle.italic),
+          Padding(
+            padding: const EdgeInsets.only(top: 3, right: 6),
+            child: Icon(icon, size: 16, color: t.muted),
           ),
-          if (action != null)
-            TextButton(
-              onPressed: action.$2,
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                minimumSize: const Size(0, 28),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: words),
+                  if (action != null) ...[
+                    const TextSpan(text: '  '),
+                    TextSpan(
+                      text: action.$1,
+                      style: text.label.copyWith(color: t.accentInk, fontStyle: FontStyle.normal),
+                      recognizer: _learn ??= (TapGestureRecognizer()..onTap = action.$2),
+                    ),
+                  ],
+                ],
               ),
-              child: Text(action.$1),
+              style: text.message.copyWith(color: t.muted, fontStyle: FontStyle.italic),
             ),
+          ),
         ],
       ),
     );
