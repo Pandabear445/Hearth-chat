@@ -930,6 +930,60 @@ mod tests {
         }
     }
 
+    /// A small deterministic fuzzer: thousands of mutations of real messages (characters replaced, cut, doubled, ':'
+    /// added or removed) must all come back as errors (or, rarely, the original), never a panic.
+    #[test]
+    fn mutated_messages_never_panic() {
+        let v = vectors("dm.json");
+        let (a, b) = (person(&v, "alice"), person(&v, "bob"));
+        let bob = secret(s(b, "pkcs8"));
+        let bob_pq = pq(&v, "bob");
+        let alphabet = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=:";
+        let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let seeds = [s(&v["d2"][0], "text"), s(&v["d3"][0], "text"), s(&v["td1"][0], "text"), s(&v["lkd1"][0], "text")];
+        let place =
+            DmTagPlace { dm_id: "dm_alice_bob", message_id: "m_1", file_index: 2, tag_id: "t_9", author_id: "u_alice" };
+        for round in 0..2000 {
+            let mut t = seeds[round % seeds.len()].as_bytes().to_vec();
+            for _ in 0..1 + next() % 4 {
+                let i = (next() as usize) % t.len().max(1);
+                match next() % 4 {
+                    0 if !t.is_empty() => t[i] = alphabet[(next() as usize) % alphabet.len()],
+                    1 => t.truncate(i),
+                    2 => t.insert(i.min(t.len()), b':'),
+                    _ => {
+                        let cut = t[i.min(t.len())..].to_vec();
+                        t.extend_from_slice(&cut[..cut.len().min(40)]);
+                    }
+                }
+            }
+            let t = String::from_utf8(t).unwrap();
+            let _ = decrypt_dm(&bob, s(a, "publicKey"), "dm_alice_bob", "u_alice", &t);
+            let _ = decrypt_dm_tag(&bob, s(a, "publicKey"), &place, &t);
+            let _ = decrypt_dm_look(&bob, s(a, "publicKey"), "dm_alice_bob", 7, "u_alice", &t);
+            let _ = decrypt_d3(&D3Read {
+                text: &t,
+                dm_id: "dm_alice_bob",
+                author_id: "u_alice",
+                my_id: "u_bob",
+                my_secret: &bob,
+                my_pub_b64: s(b, "publicKey"),
+                my_pq: &bob_pq,
+                author_pubs: &[s(a, "publicKey")],
+            });
+            let _ = is_pq_public_key(&t);
+            let _ = crate::identity::parse_public_key(&t);
+            let _ = crate::sign::verify(s(a, "signPublicKey"), "x", &t);
+            let _ = crate::sign::verify(&t, "x", &t);
+        }
+    }
+
     #[test]
     fn downgrade_policy() {
         // secure.js encryptDm, branch by branch.
