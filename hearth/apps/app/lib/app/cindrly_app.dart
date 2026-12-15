@@ -1,6 +1,9 @@
 // The app's root (M4 spec §3, §5.3): theme from the device preferences, the title bar on Windows and Linux, and the
 // one decision of what fills the window: the account screens (no account yet, or "Add account"), A12 (signed out),
 // or the active session's shell behind its gates (terms, welcome).
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -82,6 +85,8 @@ class _Frame extends StatelessWidget {
     final scale = mq.textScaler.scale(1) * prefs.textScale;
     final reduce = prefs.reduceMotion ?? mq.disableAnimations;
     final bar = ownTitleBar ?? (drawsOwnTitleBar && !services.systemTitleBar);
+    // macOS: the real platform (not a test's override) keeps its traffic lights over a strip of ours.
+    final macStrip = ownTitleBar == null && !kIsWeb && Platform.isMacOS;
     Widget body = Theme(
       data: buildTheme(brightness, phone: phone),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -95,6 +100,16 @@ class _Frame extends StatelessWidget {
         ),
       ),
     );
+    if (macStrip) {
+      return Column(
+        children: [
+          MacTitleStrip(window: services.window),
+          Expanded(
+            child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
+          ),
+        ],
+      );
+    }
     if (!bar) return body;
     // The bar sits above the Navigator, so dialogs never cover it; its menu needs only this Overlay.
     body = Theme(
@@ -139,6 +154,19 @@ class _AppRootState extends State<AppRoot> {
   bool _starting = true;
   AuthController? _auth;
   String? _prefill;
+  String? _page;
+
+  /// Dialogs and sheets belong to the page that opened them (a session's switcher, its sign-out confirmation): when
+  /// the root page changes (signed out, another account, adding one) they close, so none is left over the new page.
+  void _showing(String page) {
+    final before = _page;
+    _page = page;
+    if (before == null || before == page) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.maybeOf(context)?.popUntil((r) => r.isFirst);
+    });
+  }
 
   @override
   void initState() {
@@ -190,6 +218,7 @@ class _AppRootState extends State<AppRoot> {
         final active = app.sessions.active;
         final adding = app.addingAccount.value;
         if (notice != null && !adding) {
+          _showing('signed-out');
           _dropAuth();
           return SignedOutPage(
             reason: notice.reason,
@@ -203,6 +232,7 @@ class _AppRootState extends State<AppRoot> {
           );
         }
         if (active == null || adding) {
+          _showing('auth');
           return AuthFlow(
             key: ValueKey('auth-$_prefill'),
             controller: _authController(),
@@ -217,6 +247,7 @@ class _AppRootState extends State<AppRoot> {
                   },
           );
         }
+        _showing('session:${active.accountKey}');
         _dropAuth();
         return SessionScope(
           key: ValueKey(active.accountKey),

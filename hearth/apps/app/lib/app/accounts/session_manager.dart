@@ -363,6 +363,10 @@ class SessionManager extends ChangeNotifier {
 
   void dismissSignedOut() => signedOut.value = null;
 
+  /// What an account built by the manager calls when it signs out (fixtures build theirs by hand).
+  @visibleForTesting
+  Future<void> debugSignedOut(String accountKey, String reason) => _onSignedOut(accountKey, reason);
+
   /// Adds an already-open session (tests and fixtures).
   @visibleForTesting
   Future<void> debugAdd(AccountEntry e, AppSession s) async {

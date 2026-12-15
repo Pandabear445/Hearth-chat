@@ -45,11 +45,16 @@ abstract class HttpTransport {
   void close();
 }
 
-/// dart:io's HttpClient. [client] can be one with a custom SecurityContext / badCertificateCallback (pinning).
+/// dart:io's HttpClient. [client] can be one with a custom SecurityContext / badCertificateCallback (pinning); it
+/// belongs to whoever passed it (PinnedClients shares one per origin between sessions and sign-in attempts), so
+/// [close] closes only a client this transport made itself.
 class IoTransport implements HttpTransport {
-  IoTransport({HttpClient? client, this.timeout = const Duration(seconds: 30)}) : _client = client ?? HttpClient();
+  IoTransport({HttpClient? client, this.timeout = const Duration(seconds: 30)})
+    : _client = client ?? HttpClient(),
+      _owned = client == null;
 
   final HttpClient _client;
+  final bool _owned;
   final Duration timeout;
 
   @override
@@ -68,5 +73,7 @@ class IoTransport implements HttpTransport {
   }
 
   @override
-  void close() => _client.close(force: true);
+  void close() {
+    if (_owned) _client.close(force: true);
+  }
 }

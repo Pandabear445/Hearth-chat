@@ -293,6 +293,27 @@ void main() {
       expect(find.byType(DesktopShell), findsOneWidget);
     });
 
+    testWidgets('signing out of the last account leaves no dialog over the account screens', (tester) async {
+      useWindow(tester, TestFF.desktop.size);
+      final (world, _) = await pumpShell(tester);
+      await tester.tap(find.byKey(const Key('user-panel')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Sign out of Robin'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign out').last);
+      for (var i = 0; i < 200 && world.services.registry.accounts.isNotEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      }
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(world.services.sessions.active, isNull);
+      expect(find.text('Choose a server'), findsOneWidget);
+      expect(Navigator.of(tester.element(find.text('Choose a server'))).canPop(), isFalse);
+      expect(find.text('Accounts'), findsNothing);
+    });
+
     test('at most five accounts', () async {
       final r = AccountRegistry(null);
       for (var i = 0; i < maxAccounts; i++) {

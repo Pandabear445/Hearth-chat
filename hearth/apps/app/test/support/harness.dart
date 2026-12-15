@@ -107,7 +107,13 @@ class TestWorld {
     final secure = PrefixedSecureStore(this.secure, 'acct/$key/');
     final db = CindrlyDatabase.memory(Uint8List.fromList(List.filled(32, 3)));
     final api = ApiClient(Uri.parse(origin), transport: FakeTransport(), solveCaptcha: (s, d) async => 1);
-    final account = Account(api: api, db: db, secure: secure, trust: TofuTrustPolicy());
+    final account = Account(
+      api: api,
+      db: db,
+      secure: secure,
+      trust: TofuTrustPolicy(),
+      onSignedOut: (r) => services.sessions.debugSignedOut(key, r),
+    );
     final s = AppSession(
       accountKey: key,
       origin: Uri.parse(origin),

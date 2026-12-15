@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:cindrly/app/accounts/account_registry.dart';
 import 'package:cindrly/app/contracts/nav.dart';
 import 'package:cindrly/app/nav/nav_controller.dart';
+import 'package:cindrly/core/api/transport.dart';
 import 'package:cindrly/core/net/pinning.dart';
 import 'package:cindrly/core/store/database.dart';
 import 'package:cindrly/core/store/secure_store.dart';
@@ -58,6 +59,24 @@ void main() {
       final names = await s.names();
       expect(names.single, matches(RegExp(r'^tls\.pin\.[A-Za-z0-9_-]+$')));
     });
+  });
+
+  test('closing a transport leaves the shared pinned client open for the next session', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen(
+      (r) => r.response
+        ..write('{}')
+        ..close(),
+    );
+    final shared = HttpClient();
+    addTearDown(() async {
+      shared.close(force: true);
+      await server.close(force: true);
+    });
+    final url = Uri.parse('http://127.0.0.1:${server.port}/api/config');
+    IoTransport(client: shared).close();
+    final reply = await IoTransport(client: shared).send('GET', url, const {}, null);
+    expect(reply.status, 200);
   });
 
   group('secure store parts', () {
