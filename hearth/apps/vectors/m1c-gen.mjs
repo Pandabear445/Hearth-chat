@@ -345,7 +345,17 @@ async function blobsVectors() {
     L([], 0), L(null, 0), { dim: 0.5 }, [], 'x', null, { bg: { kind: 'image', ...img, extra: '<script>' }, dim: 0.3, more: true },
   ].map((x) => ({ in: x, out: S.cleanLook(x) }));
 
-  return { e2eeSha256: e2eeSha256(), keys: keysOut, padded, vault, vaultBodies, dmLook, groupLook, cleanLook, reject };
+  // Number.prototype.toString for doubles of every size (what JSON.stringify writes inside every payload): 3000 from
+  // seeded bits, plus some that need the closest of several shortest spellings.
+  const le = (x) => { const b = Buffer.alloc(8); b.writeDoubleLE(x); return b.toString('hex'); };
+  const numbers = [];
+  for (let i = 0; i < 3000; i++) {
+    const b = createHash('sha256').update(`cindrly-m1c|number|${i}`).digest();
+    const x = b.readDoubleBE(0) * (i % 3 === 0 ? 1 : 0) + (i % 3 === 1 ? b.readUInt32BE(8) / (1 + b[12]) : 0) + (i % 3 === 2 ? Number(b.readBigUInt64BE(16) >> BigInt(b[24] % 64)) / 10 ** (b[25] % 20) : 0);
+    if (Number.isFinite(x)) numbers.push({ bits: b.subarray(0, 8).toString('hex'), x: le(x), js: String(x) });
+  }
+  for (const x of [2208545687094781.2, 5e-324, 1.7976931348623157e308, 0.1 + 0.2, 1e21, 1e-7, 123e-20, -0]) numbers.push({ x: le(x), js: String(x) });
+  return { e2eeSha256: e2eeSha256(), keys: keysOut, padded, numbers, vault, vaultBodies, dmLook, groupLook, cleanLook, reject };
 }
 
 // ================================================================== push.json
@@ -558,7 +568,7 @@ const same = (what, a, b) => {
 const saved = { files: JSON.parse(fs.readFileSync(OUT('files.json'))), blobs: JSON.parse(fs.readFileSync(OUT('blobs.json'))), push: JSON.parse(fs.readFileSync(OUT('push.json'))) };
 // files.json and most of blobs.json are fixed by the seed: compared whole.
 for (const k of ['encrypt', 'reject', 'accept', 'clean', 'uploadUrl']) same(`files ${k}`, files[k], saved.files[k]);
-for (const k of ['keys', 'padded', 'vault', 'vaultBodies', 'dmLook', 'cleanLook']) same(`blobs ${k}`, blobs[k], saved.blobs[k]);
+for (const k of ['keys', 'padded', 'numbers', 'vault', 'vaultBodies', 'dmLook', 'cleanLook']) same(`blobs ${k}`, blobs[k], saved.blobs[k]);
 // Group backgrounds: the same bytes up to the signature, and each committed signature still verifies.
 const unsigned = (l) => l.map((c) => ({ ...c, text: c.text.split(':').slice(0, 5).join(':') }));
 same('blobs groupLook (up to the signature)', unsigned(blobs.groupLook), unsigned(saved.blobs.groupLook));

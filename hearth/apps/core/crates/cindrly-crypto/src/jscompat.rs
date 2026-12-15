@@ -63,8 +63,12 @@ pub fn number_to_string(x: f64) -> String {
     if x < 0.0 {
         return format!("-{}", number_to_string(-x));
     }
-    // Rust's `{:e}` gives the shortest digits that read back as the same double, as JavaScript's algorithm does.
-    let e = format!("{x:e}");
+    // JavaScript takes the fewest digits that read back as the same double and, of those, the ones closest to it.
+    // Rust's `{:e}` gives the fewest digits but not always the closest (2208545687094781.2 came out as ...781.3), so
+    // the number is then written again, correctly rounded, to exactly that many digits.
+    let shortest = format!("{x:e}");
+    let k = shortest.split_once('e').expect("{:e} has an exponent").0.chars().filter(|c| *c != '.').count();
+    let e = format!("{:.*e}", k - 1, x);
     let (mant, exp) = e.split_once('e').expect("{:e} has an exponent");
     let digits: String = mant.chars().filter(|c| *c != '.').collect();
     let k = digits.len() as i32;
@@ -285,7 +289,13 @@ fn stringify_into(v: &Value, out: &mut String) {
         }
         Value::Object(m) => {
             out.push('{');
-            for (i, (k, x)) in m.iter().enumerate() {
+            // A JavaScript object lists its array-index keys ("0", "17", ...) first, in numeric order, then the others
+            // in the order they were added.
+            let mut index: Vec<(u32, &String, &Value)> =
+                m.iter().filter_map(|(k, x)| array_index(k).map(|n| (n, k, x))).collect();
+            index.sort_by_key(|e| e.0);
+            let rest = m.iter().filter(|(k, _)| array_index(k).is_none());
+            for (i, (k, x)) in index.into_iter().map(|(_, k, x)| (k, x)).chain(rest).enumerate() {
                 if i > 0 {
                     out.push(',');
                 }
@@ -298,7 +308,16 @@ fn stringify_into(v: &Value, out: &mut String) {
     }
 }
 
-/// `JSON.stringify(v)`, keys in the order the map holds them (serde_json's preserve_order keeps insertion order).
+/// A key JavaScript treats as an array index: "0" or digits without a leading zero, below 2^32 - 1.
+fn array_index(k: &str) -> Option<u32> {
+    if k.is_empty() || k.len() > 10 || !k.bytes().all(|b| b.is_ascii_digit()) || (k.len() > 1 && k.starts_with('0')) {
+        return None;
+    }
+    k.parse::<u64>().ok().filter(|&n| n < u64::from(u32::MAX)).map(|n| n as u32)
+}
+
+/// `JSON.stringify(v)`, keys in the order a JavaScript object would hold them: array indexes first, then the rest in
+/// the order the map holds them (serde_json's preserve_order keeps insertion order, as JSON.parse does).
 pub fn stringify(v: &Value) -> String {
     let mut out = String::new();
     stringify_into(v, &mut out);
@@ -350,10 +369,26 @@ mod tests {
             (0.000001, "0.000001"),
             (1e-7, "1e-7"),
             (2.5e300, "2.5e+300"),
+            (2208545687094781.2, "2208545687094781.2"),
+            (5e-324, "5e-324"),
+            (1.7976931348623157e308, "1.7976931348623157e+308"),
+            (0.1 + 0.2, "0.30000000000000004"),
             (f64::INFINITY, "Infinity"),
             (f64::NAN, "NaN"),
         ] {
             assert_eq!(number_to_string(x), s, "{x}");
+        }
+    }
+
+    #[test]
+    fn numbers_match_javascript_for_thousands_of_doubles() {
+        let v = crate::tests::vectors("blobs.json");
+        let list = v["numbers"].as_array().unwrap();
+        assert!(list.len() > 2000);
+        for c in list {
+            let bits: [u8; 8] = hex::decode(c["x"].as_str().unwrap()).unwrap().try_into().unwrap();
+            let x = f64::from_le_bytes(bits);
+            assert_eq!(number_to_string(x), c["js"].as_str().unwrap(), "{x:e}");
         }
     }
 
@@ -394,6 +429,9 @@ mod tests {
     fn stringify_matches_json_stringify() {
         let v: Value = serde_json::from_str(r#"{"b":1.0,"a":"x\u0001\n\"\\/","c":[true,null,1e21,0.5]}"#).unwrap();
         assert_eq!(stringify(&v), r#"{"b":1,"a":"x\u0001\n\"\\/","c":[true,null,1e+21,0.5]}"#);
+        let v: Value =
+            serde_json::from_str(r#"{"b":1,"10":2,"a":3,"2":4,"01":5,"4294967295":6,"4294967294":7}"#).unwrap();
+        assert_eq!(stringify(&v), r#"{"2":4,"10":2,"4294967294":7,"b":1,"a":3,"01":5,"4294967295":6}"#);
         assert_eq!(parse_text(b"\xef\xbb\xbf{\"a\":\"\xff\"}  ").unwrap(), json!({"a": "\u{fffd}"}));
     }
 }
