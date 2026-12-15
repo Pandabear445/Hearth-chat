@@ -22,10 +22,30 @@ class SettingsView extends StatefulWidget {
 class _SettingsViewState extends State<SettingsView> {
   SettingsSection? _section;
 
+  bool _phoneLayout = false;
+  VoidCallback? _removeBack;
+
   @override
   void initState() {
     super.initState();
     _section = widget.initial;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Phones: Back from a section goes to the section list, through the Nav (the shell's one Back handler).
+    _removeBack ??= SessionScope.maybeOf(context)?.nav.addBackHandler(() {
+      if (!mounted || !_phoneLayout || _section == null) return false;
+      setState(() => _section = null);
+      return true;
+    });
+  }
+
+  @override
+  void dispose() {
+    _removeBack?.call();
+    super.dispose();
   }
 
   List<SettingsEntry> _entries(BuildContext context) {
@@ -39,7 +59,8 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   Widget build(BuildContext context) {
     final entries = _entries(context);
-    if (FormFactor.of(context).isPhone) return _phone(context, entries);
+    _phoneLayout = FormFactor.of(context).isPhone;
+    if (_phoneLayout) return _phone(context, entries);
     final current = entries.where((e) => e.section == _section).firstOrNull ?? entries.firstOrNull;
     final t = context.tokens;
     return Row(
@@ -93,19 +114,13 @@ class _SettingsViewState extends State<SettingsView> {
     final s = CindrlyText(t);
     final current = entries.where((e) => e.section == _section).firstOrNull;
     if (current != null) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (did, _) {
-          if (!did) setState(() => _section = null);
-        },
-        child: Column(
-          children: [
-            _PhoneHeader(title: current.title, onBack: () => setState(() => _section = null)),
-            Expanded(
-              child: _SectionPage(key: ValueKey(current.section), entry: current, showTitle: false),
-            ),
-          ],
-        ),
+      return Column(
+        children: [
+          _PhoneHeader(title: current.title, onBack: () => setState(() => _section = null)),
+          Expanded(
+            child: _SectionPage(key: ValueKey(current.section), entry: current, showTitle: false),
+          ),
+        ],
       );
     }
     return Column(

@@ -249,4 +249,9 @@ abstract class Nav {
 
   /// Closes [l] if it is open (a dialog closed by its own button).
   void closeOverlay(OverlayLocation l);
+
+  /// A back step a page takes itself (a settings section going back to the section list). [back] asks the latest
+  /// handler first; one that returns true took the step. Returns the function that removes [handler]. There is one
+  /// system Back handler on phones (the shell's), so a page never adds a PopScope of its own.
+  VoidCallback addBackHandler(bool Function() handler);
 }

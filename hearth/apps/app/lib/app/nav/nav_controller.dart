@@ -15,6 +15,7 @@ class NavController implements Nav {
   final _location = ValueNotifier<NavLocation>(const HomeLocation());
   final _overlays = ValueNotifier<List<OverlayLocation>>(const []);
   final _history = <NavLocation>[];
+  final _backHandlers = <bool Function()>[];
   Timer? _save;
 
   @override
@@ -63,7 +64,16 @@ class NavController implements Nav {
   }
 
   @override
+  VoidCallback addBackHandler(bool Function() handler) {
+    _backHandlers.add(handler);
+    return () => _backHandlers.remove(handler);
+  }
+
+  @override
   void back() {
+    for (final h in _backHandlers.reversed.toList()) {
+      if (h()) return;
+    }
     if (_overlays.value.isNotEmpty) {
       _overlays.value = _overlays.value.sublist(0, _overlays.value.length - 1);
       return;

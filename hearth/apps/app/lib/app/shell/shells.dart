@@ -307,11 +307,18 @@ class _PhoneShellState extends State<PhoneShell> {
         final reduce = MediaQuery.disableAnimationsOf(context) || ReduceMotion.of(context);
         return Material(
           color: t.bg,
-          child: PopScope(
-            canPop: !isConversation(l),
-            onPopInvokedWithResult: (did, _) {
-              if (!did) session.nav.back();
-            },
+          // The one system Back handler: Nav.back() closes the top overlay (or lets a page take the step), else
+          // leaves the conversation. Overlays and settings sections add no PopScope of their own, since every
+          // PopScope on the route would run for the same press.
+          child: ValueListenableBuilder<List<OverlayLocation>>(
+            valueListenable: session.nav.overlays,
+            builder: (context, overlays, child) => PopScope(
+              canPop: !isConversation(l) && overlays.isEmpty,
+              onPopInvokedWithResult: (did, _) {
+                if (!did) session.nav.back();
+              },
+              child: child!,
+            ),
             child: AnimatedSwitcher(
               duration: reduce ? Duration.zero : Motion.phoneStack,
               switchInCurve: Motion.phoneEase,
@@ -526,15 +533,10 @@ class OverlayLayer extends StatelessWidget {
     if (phone) {
       return Positioned.fill(
         key: ValueKey(o),
-        child: PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (did, _) {
-            if (!did) close();
-          },
-          child: Material(
-            color: t.bg,
-            child: SafeArea(child: content),
-          ),
+        // System Back reaches PhoneShell's PopScope, which closes the top overlay through the Nav.
+        child: Material(
+          color: t.bg,
+          child: SafeArea(child: content),
         ),
       );
     }

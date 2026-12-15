@@ -223,6 +223,40 @@ void main() {
       expect(s.nav.overlays.value, isEmpty);
     });
 
+    testWidgets('phone: one system Back press takes one step (section → list → closed; top overlay only)', (
+      tester,
+    ) async {
+      useWindow(tester, TestFF.phone.size);
+      final (_, s) = await pumpShell(tester);
+      s.nav.openOverlay(const SettingsLocation());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-appearance')));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.nav.overlays.value, [const SettingsLocation()], reason: 'Settings is still open');
+      expect(find.byKey(const Key('settings-myAccount')), findsOneWidget, reason: 'back on the section list');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.nav.overlays.value, isEmpty);
+      // Two overlays (a profile, then its safety number): Back closes only the top one.
+      s.nav.go(const DmLocation('d1'));
+      s.nav.openOverlay(const ProfileLocation('u2'));
+      s.nav.openOverlay(const SafetyLocation('u2'));
+      await tester.pumpAndSettle();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.nav.overlays.value, [const ProfileLocation('u2')]);
+      expect(s.nav.location.value, const DmLocation('d1'));
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.nav.overlays.value, isEmpty);
+      expect(s.nav.location.value, const DmLocation('d1'), reason: 'the conversation stays');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(s.nav.location.value, isNot(const DmLocation('d1')));
+    });
+
     testWidgets('an overlay no package registered says it isn’t available yet', (tester) async {
       useWindow(tester, TestFF.desktop.size);
       final (_, s) = await pumpShell(tester);
