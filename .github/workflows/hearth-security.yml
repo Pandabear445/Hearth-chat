@@ -25,6 +25,7 @@ on:
       - 'sitemap.xml'
       - 'robots.txt'
       - '_config.yml'
+      - '.gitleaks.toml'
   pull_request:
     paths:
       - 'hearth/**'
@@ -33,6 +34,7 @@ on:
       - 'sitemap.xml'
       - 'robots.txt'
       - '_config.yml'
+      - '.gitleaks.toml'
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
