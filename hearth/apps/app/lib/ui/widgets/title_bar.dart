@@ -161,3 +161,23 @@ class _CaptionButtonState extends State<_CaptionButton> {
     );
   }
 }
+
+/// macOS: the strip under the native traffic lights (transparent title bar over a full-size content view). It only
+/// drags and zooms; the window's own buttons stay the system's.
+class MacTitleStrip extends StatelessWidget {
+  const MacTitleStrip({super.key, required this.window});
+  final WindowControls window;
+  static const height = 28.0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const ValueKey('mac-titlebar-drag'),
+    behavior: HitTestBehavior.opaque,
+    onPanStart: (_) => window.startDrag(),
+    onDoubleTap: window.toggleMaximize,
+    child: SizedBox(
+      height: height,
+      child: ColoredBox(color: context.tokens.bg),
+    ),
+  );
+}

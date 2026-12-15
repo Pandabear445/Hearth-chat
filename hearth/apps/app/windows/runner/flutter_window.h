@@ -2,7 +2,9 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
 #include <memory>
 
@@ -28,6 +30,14 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // cindrly/window (M4 spec §3.2): the app draws its own title bar; this is its whole interface.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> window_channel_;
+  void SendWindowState();
+
+  // Our caption strip's height and caption button width in logical pixels (lib/ui/widgets/title_bar.dart).
+  static constexpr int kTitleBarHeight = 32;
+  static constexpr int kCaptionButtonWidth = 46;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
