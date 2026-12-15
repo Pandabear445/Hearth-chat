@@ -247,7 +247,10 @@ fn run(opts: Options, out: Receiver<Out>, ev: Sender<SioEvent>) {
                     attempt = 0;
                 }
                 let n = rules::on_disconnect(&reason, flooded, attempt, jitter());
-                attempt += 1;
+                // Only the backoff counts attempts (socket.io-client resets it on every successful connect).
+                if reason != "io server disconnect" {
+                    attempt += 1;
+                }
                 n
             }
         };
