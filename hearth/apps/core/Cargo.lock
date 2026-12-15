@@ -285,6 +285,7 @@ dependencies = [
  "aes-gcm",
  "base64",
  "cindrly-crypto",
+ "hex",
  "hkdf",
  "kem",
  "ml-kem",
