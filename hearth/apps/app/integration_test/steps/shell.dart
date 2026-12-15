@@ -22,6 +22,17 @@ Future<void> shellSignUp(FlowContext c) async {
   await waitFor(t, find.byType(AppShell), timeout: const Duration(minutes: 3));
   expect(find.byKey(const Key('form-error')), findsNothing);
   c.report('sign up', c.username);
+
+  // TRUST's A15 welcome card is a full-screen gate right after sign-up: close it before the packages' steps type or
+  // tap anything (trustSteps closes it too if it shows up later).
+  final welcome = find.byKey(const Key('welcome-done'));
+  for (var i = 0; i < 100 && welcome.evaluate().isEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 100));
+  }
+  if (welcome.evaluate().isNotEmpty) {
+    await tapKey(t, 'welcome-done');
+    c.report('welcome', 'dismissed');
+  }
 }
 
 Future<void> shellSignOutAndIn(FlowContext c) async {
