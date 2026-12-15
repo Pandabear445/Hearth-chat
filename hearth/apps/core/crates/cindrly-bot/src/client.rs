@@ -518,6 +518,44 @@ impl Client {
         Ok(json!({}))
     }
 
+    /// "Signed out from another device": a second sign-in to this account (its own session) revokes every other
+    /// session through the API (DELETE /me/sessions/:id), which emits session:revoked {reason: 'revoked'}. This
+    /// session's token is put back afterwards.
+    pub fn revoke_from_elsewhere(&mut self, username: &str, password: &str, totp_code: Option<&str>) -> Res<Value> {
+        let mine = self.rest.token.take();
+        let r = self.revoke_others(username, password, totp_code);
+        self.rest.token = mine;
+        r
+    }
+
+    fn revoke_others(&mut self, username: &str, password: &str, totp_code: Option<&str>) -> Res<Value> {
+        let params = self.rest.get(&format!("/auth/params?username={username}"))?;
+        let keys = crypto(p::account_keys(
+            username.into(),
+            password.into(),
+            params["kdf"].as_str().unwrap_or("argon2id").into(),
+            params["salt"].as_str().map(str::to_string),
+        ))?;
+        let mut body = json!({ "username": username, "authKey": keys.auth_key });
+        if let Some(code) = totp_code {
+            body["totp"] = json!(self.totp_code(username, code));
+        }
+        let res = self.with_captcha("login", "/auth/login", &body)?;
+        self.rest.token = res["token"].as_str().map(str::to_string);
+        let list = self.rest.get("/me/sessions")?;
+        let mut n = 0;
+        for x in list["active"].as_array().into_iter().flatten() {
+            if x["current"] != Value::Bool(true)
+                && let Some(id) = x["id"].as_str()
+            {
+                self.rest.call("DELETE", &format!("/me/sessions/{id}"), None)?;
+                n += 1;
+            }
+        }
+        let _ = self.rest.post("/auth/logout", &json!({}));
+        Ok(json!({ "revoked": n }))
+    }
+
     // ------------------------------------------------------------------------------------------------ realtime
 
     pub fn connect(&mut self, timeout: Duration) -> Res<Value> {

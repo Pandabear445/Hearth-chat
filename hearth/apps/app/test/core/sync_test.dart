@@ -277,13 +277,22 @@ void main() {
     await boot();
     final fetched = Completer<Map<String, dynamic>>();
     unawaited(sync.resync(() => fetched.future));
-    unawaited(sync.apply('user:update', {'id': 'bob', 'displayName': 'Bob (live)'}));
+    unawaited(
+      sync.apply('user:update', {
+        'id': 'bob',
+        // publicUser keeps the display name in the profile.
+        'profile': {'displayName': 'Bob (live)'},
+      }),
+    );
     // /bootstrap answers after the event came in.
     await Future<void>.delayed(const Duration(milliseconds: 30));
     fetched.complete({
       'me': user('me'),
       'users': {
-        'bob': {...user('bob'), 'displayName': 'Bob (bootstrap)'},
+        'bob': {
+          ...user('bob'),
+          'profile': {'displayName': 'Bob (bootstrap)'},
+        },
       },
     });
     await sync.idle;

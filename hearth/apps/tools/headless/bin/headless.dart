@@ -26,7 +26,7 @@ class Headless {
   final Uri server;
   final Map<String, String> headers;
 
-  late Account account = _newAccount();
+  late Account account;
   final totp = <String, TotpSource>{};
   final inbox = <ServerEvent>[];
   var connects = 0;
@@ -35,12 +35,40 @@ class Headless {
   StreamSubscription<RealtimeEvent>? _sub;
   final _changed = StreamController<void>.broadcast();
 
-  Account _newAccount() => Account(
-    api: ApiClient(server, solveCaptcha: rustCaptchaSolver, headers: headers),
-    db: CindrlyDatabase.memory(),
-    secure: InMemorySecureStore(),
-    socketHeaders: headers,
-  );
+  /// A fresh account on this "device": its own SecureStore, and a database keyed from it (SQLCipher, as the app's
+  /// file one; in memory here).
+  Future<Account> _newAccount() async {
+    final secure = InMemorySecureStore();
+    return Account(
+      api: ApiClient(server, solveCaptcha: rustCaptchaSolver, headers: headers),
+      db: CindrlyDatabase.memory(await secure.databaseKey()),
+      secure: secure,
+      socketHeaders: headers,
+    );
+  }
+
+  Future<void> init() async => account = await _newAccount();
+
+  /// What Sync stored for a message (the reducers' result, not the raw event): conversation, body, format and
+  /// whether it was trusted (verified and bound).
+  Future<Map<String, dynamic>?> _stored(String conversationId, String? text) async {
+    final db = account.db;
+    final rows = await (db.select(db.messages)..where((t) => t.conversationId.equals(conversationId))).get();
+    for (final m in rows) {
+      if (m.body == null || (text != null && m.body != text)) continue;
+      return {
+        'text': m.body,
+        'format': m.format,
+        // (The database keeps "trusted": the signature or pinned key checked out AND the binding matched.)
+        'verified': m.verified,
+        'bound': m.verified,
+        'authorId': m.authorId,
+        'messageId': m.id,
+        'epoch': m.epoch,
+      };
+    }
+    return null;
+  }
 
   Future<String> _code(String username, String? given) async {
     if (given != 'auto') return given!;
@@ -73,10 +101,11 @@ class Headless {
       case 'register':
         return {'userId': await account.register(s('username'), s('password'))};
       case 'register_legacy':
-        // An account as made before Argon2id (PBKDF2 keys salted with the username), left without its own keys;
-        // the driver marks it kdf = 'pbkdf2' in the database.
+        // An account as made before Argon2id and before the post-quantum key (PBKDF2 keys salted with the username,
+        // an envelope with no ML-KEM seed), left without its own keys; with twoFactor, two-factor is turned on first.
+        // The driver marks it kdf = 'pbkdf2' in the database.
         final keys = await p.accountKeys(username: s('username'), password: s('password'), kdf: 'pbkdf2');
-        final id = p.createIdentity(wrapKey: keys.wrapKey);
+        final id = p.createLegacyIdentity(wrapKey: keys.wrapKey);
         final r = await account.api.register({
           'username': s('username'),
           'authKey': keys.authKey,
@@ -86,8 +115,16 @@ class Headless {
           'code': '',
           'acceptTos': 1,
         });
+        String? secret;
+        if (c['twoFactor'] == true) {
+          final setup = await account.api.post('/me/2fa/setup', {'authKey': keys.authKey});
+          secret = (setup['secret'] as String).replaceAll(RegExp(r'\s'), '');
+          final src = TotpSource(secret);
+          totp[s('username').toLowerCase()] = src;
+          account.api.takeToken(await account.api.post('/me/2fa/enable', {'code': await src.next()}));
+        }
         await account.api.logout();
-        return {'userId': (r['user'] as Map)['id']};
+        return {'userId': (r['user'] as Map)['id'], 'secret': ?secret};
       case 'login':
         final code = opt('totp') == null ? null : await _code(s('username'), opt('totp'));
         final r = await account.login(s('username'), s('password'), totp: code);
@@ -96,13 +133,19 @@ class Headless {
         await _sub?.cancel();
         _sub = null;
         await account.logout();
-        // A fresh database per sign-in, as a device that signed out drops its local data.
+        // What logout left behind: no rows, and no secret but the database's own key.
+        var rows = 0;
+        for (final t in account.db.allTables) {
+          rows += (await account.db.select(t).get()).length;
+        }
+        final secrets = (account.secure as InMemorySecureStore).keys.where((k) => k != SecureKeys.databaseKey).toList();
+        // A fresh store and database per sign-in, as on another device.
         final old = account;
-        account = _newAccount();
+        account = await _newAccount();
         await old.db.close();
-        return {};
+        return {'rowsLeft': rows, 'secretsLeft': secrets};
       case 'enable_2fa':
-        final r = await account.enable2fa((secret) {
+        final r = await account.enable2fa(s('password'), (secret) {
           final src = TotpSource(secret);
           totp[account.username.toLowerCase()] = src;
           return src.next();
@@ -113,6 +156,7 @@ class Headless {
         final r = await account.stepUp(s('password'), totp: code);
         return {'opened': r.opened, 'ticket': r.ticket != null};
       case 'connect':
+        await _sub?.cancel();
         final sock = account.connect();
         _sub = sock.events.listen((e) {
           switch (e) {
@@ -149,29 +193,11 @@ class Headless {
         final r = await account.channelSend(s('channelId'), s('text'));
         return {'messageId': r.messageId, 'epoch': r.epoch};
       case 'wait_channel':
+        // What the reducers stored (Sync over the live events), not a fresh open of the raw event.
         return _until(
-          () async {
-            for (final e in List.of(inbox)) {
-              final m = e.data;
-              if (e.name != 'message:new' || m is! Map || m['channelId'] != s('channelId')) continue;
-              final msg = Map<String, dynamic>.from(m);
-              final o = await account.openChannel(msg);
-              if (o == null) continue;
-              if (opt('text') != null && o.text != opt('text')) continue;
-              inbox.remove(e);
-              return {
-                'text': o.text,
-                'verified': o.verified,
-                'bound': o.bound,
-                'authorId': msg['authorId'],
-                'messageId': msg['id'],
-                'epoch': msg['epoch'],
-              };
-            }
-            return null;
-          },
+          () => _stored(s('channelId'), opt('text')),
           timeout,
-          'no such channel message',
+          'no such channel message stored: ${account.log.join('; ')}',
         );
       case 'dm_open':
         return {'dmId': await account.dmOpen(s('userId'))};
@@ -179,30 +205,39 @@ class Headless {
         final r = await account.dmSend(s('dmId'), s('text'));
         return {'messageId': r.messageId, 'format': r.format};
       case 'wait_dm':
-        return _until(
-          () async {
-            for (final e in List.of(inbox)) {
-              final d = e.data;
-              if (e.name != 'dm:message' || d is! Map || (d['dm'] as Map?)?['id'] != s('dmId')) continue;
-              final msg = Map<String, dynamic>.from(d['message'] as Map);
-              final o = await account.openDm(msg);
-              if (o == null) continue;
-              if (opt('text') != null && o.text != opt('text')) continue;
-              inbox.remove(e);
-              return {
-                'text': o.text,
-                'format': o.format,
-                'verified': o.verified,
-                'bound': o.bound,
-                'authorId': msg['authorId'],
-                'messageId': msg['id'],
-              };
+        return _until(() => _stored(s('dmId'), opt('text')), timeout, 'no such DM stored: ${account.log.join('; ')}');
+      case 'db_user':
+        // The user row Sync stored (bootstrap, user:update).
+        final u = await (account.db.select(account.db.users)..where((t) => t.id.equals(s('userId')))).getSingleOrNull();
+        return {'displayName': u?.displayName, 'username': u?.username};
+      case 'revoke_from_elsewhere':
+        // "Signed out from another device": a second session of this account (its own sign-in) revokes this one
+        // through the server's API (DELETE /me/sessions/:id), which emits session:revoked {reason: 'revoked'}.
+        final other = ApiClient(server, solveCaptcha: rustCaptchaSolver, headers: headers);
+        try {
+          final username = account.username;
+          final params = await other.get('/auth/params?username=${Uri.encodeQueryComponent(username)}');
+          final keys = await p.accountKeys(
+            username: username,
+            password: s('password'),
+            kdf: params['kdf'] as String? ?? 'argon2id',
+            salt: params['salt'] as String?,
+          );
+          final code = opt('totp') == null ? null : await _code(username, opt('totp'));
+          await other.login(username, keys.authKey, totp: code);
+          final list = await other.get('/me/sessions');
+          var n = 0;
+          for (final x in (list['active'] as List? ?? const [])) {
+            if (x is Map && x['current'] != true) {
+              await other.delete('/me/sessions/${x['id']}');
+              n++;
             }
-            return null;
-          },
-          timeout,
-          'no such DM',
-        );
+          }
+          await other.logout();
+          return {'revoked': n};
+        } finally {
+          other.close();
+        }
       case 'emit_ack':
         final sock = account.socket ?? (throw AccountError('not_connected', 'connect first'));
         try {
@@ -264,6 +299,7 @@ Future<void> main(List<String> args) async {
   await initRustCore(libraryPath: lib);
   final ip = arg('--forwarded-for');
   final h = Headless(Uri.parse(server), {'x-forwarded-for': ?ip});
+  await h.init();
 
   final lines = stdin.transform(utf8.decoder).transform(const LineSplitter());
   await for (final line in lines) {

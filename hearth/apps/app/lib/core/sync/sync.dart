@@ -245,7 +245,8 @@ class Sync {
           UsersCompanion.insert(
             id: id,
             username: Value(_s(merged['username']) ?? ''),
-            displayName: Value(_s(merged['displayName'])),
+            // The server keeps it in the profile (publicUser: profile.displayName); a flat one is from older shapes.
+            displayName: Value(_s(_m(merged['profile'])['displayName']) ?? _s(merged['displayName'])),
             // What TrustPolicy believes, not what the server says (a refused key change keeps the pinned key).
             publicKey: Value(pinned?.publicKey ?? pk),
             signPublicKey: Value(pinned?.signPublicKey ?? _s(merged['signPublicKey'])),

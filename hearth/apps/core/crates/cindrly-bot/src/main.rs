@@ -9,7 +9,8 @@
 //!   register, register_legacy {twoFactor?}, login {totp?}, logout, enable_2fa {password}, step_up {totp?, password},
 //!   connect, join {code},
 //!   wait_key {serverId}, channel_send {channelId, text}, wait_channel {channelId, text?}, dm_open {userId},
-//!   dm_send {dmId, text}, wait_dm {dmId, text?}, summary, quit. Waits take timeoutMs (default 30000).
+//!   dm_send {dmId, text}, wait_dm {dmId, text?}, emit_ack, flood, wait_connects, wait_signed_out,
+//!   revoke_from_elsewhere {username, password, totp?}, summary, quit. Waits take timeoutMs (default 30000).
 //! It is a test tool: plain HTTP to a local server, X-Forwarded-For only to give each test account its own network.
 
 mod client;
@@ -92,6 +93,7 @@ fn run(c: &mut Client, cmd: &Value) -> Result<Value, Failure> {
         "flood" => c.flood(cmd["count"].as_u64().unwrap_or(400) as u32),
         "wait_connects" => c.wait_connects(cmd["count"].as_u64().unwrap_or(1) as u32, timeout),
         "wait_signed_out" => c.wait_signed_out(timeout),
+        "revoke_from_elsewhere" => c.revoke_from_elsewhere(&s("username"), &s("password"), opt("totp").as_deref()),
         "summary" => Ok(c.summary()),
         other => client::fail("unknown_command", format!("unknown command {other}")),
     }

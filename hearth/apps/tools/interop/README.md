@@ -10,11 +10,14 @@ each native client works against it:
 Each client signs up, joins the web user's server, takes its key, and exchanges c2 channel messages and d3 DMs with
 the web user in both directions. Then `sessions.mjs` checks against the same server:
 
-- the PBKDF2 → Argon2id upgrade
-- two-factor sign-in
-- step-up
-- the reconnect after a `flood` drop
-- the sign-out of a revoked session
+- an account from before Argon2id and the post-quantum key (PBKDF2 keys, an envelope with no ML-KEM seed), with
+  two-factor on: `need_2fa` without a code, then the upgrade to Argon2id and the post-quantum key at sign-in
+- sign-out leaving nothing behind (headless: no database rows, no secret but the database key)
+- step-up, with keys from the typed password
+- two-factor turned on, then sign-in with and without a code
+- the reconnect after a `flood` drop, and the reload of what was missed (headless: a display name changed in the
+  database with no event shows up after the reconnect's `/bootstrap`)
+- the sign-out when another device revokes the session (`DELETE /me/sessions/:id`, reason `revoked`)
 
 ```sh
 cd hearth && npm ci                                        # the server's packages
