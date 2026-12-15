@@ -54,6 +54,9 @@ impl std::fmt::Display for PushError {
 
 impl std::error::Error for PushError {}
 
+/// A decrypted push (wiped on drop).
+pub type Plaintext = Zeroizing<Vec<u8>>;
+
 /// A decrypted push is never longer than this (PushPolicy MAX_PAYLOAD_BYTES; UnifiedPush's limit for the whole message).
 pub const MAX_PAYLOAD_BYTES: usize = 4096;
 /// A ring older than this shows as a missed call (PushPolicy CALL_FRESH_MS).
@@ -635,6 +638,18 @@ impl PushPayload {
             missed_call: missed,
             public_text,
         }
+    }
+}
+
+impl PushDisplay {
+    /// The notification as compact JSON, for the iOS extension's C interface:
+    /// `{"title","body","tag","url","ring","missedCall","publicText"}`.
+    pub fn to_json(&self) -> String {
+        serde_json::json!({
+            "title": self.title, "body": self.body, "tag": self.tag, "url": self.url,
+            "ring": self.ring, "missedCall": self.missed_call, "publicText": self.public_text,
+        })
+        .to_string()
     }
 }
 
