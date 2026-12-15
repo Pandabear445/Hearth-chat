@@ -241,6 +241,23 @@ void main() {
       n.dispose();
     });
 
+    test('replace (Jump to present) adds no Back step; Back goes where it went before the jump', () {
+      final n = NavController();
+      n.go(const ServerHomeLocation('s1'));
+      n.go(const ChannelLocation('s1', 'c1'));
+      n.go(const MessageLocation(ChannelRef('s1', 'c1'), 'm1'));
+      n.replace(const ChannelLocation('s1', 'c1'));
+      expect(n.location.value, const ChannelLocation('s1', 'c1'));
+      n.back();
+      expect(n.location.value, const ServerHomeLocation('s1'), reason: 'not the channel again, nor the jump');
+      // From a link straight into a jump: replacing it keeps the step before the jump.
+      n.go(const MessageLocation(ChannelRef('s1', 'c2'), 'm2'));
+      n.replace(const ChannelLocation('s1', 'c2'));
+      n.back();
+      expect(n.location.value, const ServerHomeLocation('s1'));
+      n.dispose();
+    });
+
     test('locations round-trip through JSON (restore last place)', () {
       for (final l in <NavLocation>[
         const HomeLocation(),

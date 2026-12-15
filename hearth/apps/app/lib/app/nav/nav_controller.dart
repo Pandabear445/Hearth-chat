@@ -50,6 +50,21 @@ class NavController implements Nav {
   }
 
   @override
+  void replace(NavLocation l) {
+    if (l is OverlayLocation) return openOverlay(l);
+    if (l == _location.value) return;
+    if (_history.isNotEmpty && _history.last == l) _history.removeLast();
+    _location.value = l;
+    _overlays.value = const [];
+    if (l is! MessageLocation) {
+      _save?.cancel();
+      _save = Timer(const Duration(milliseconds: 300), () {
+        unawaited(db?.setMeta('nav.last', jsonEncode(l.toJson())));
+      });
+    }
+  }
+
+  @override
   void openOverlay(OverlayLocation l) {
     if (_overlays.value.isNotEmpty && _overlays.value.last == l) return;
     _overlays.value = [..._overlays.value, l];

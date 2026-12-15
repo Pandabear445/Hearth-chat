@@ -269,7 +269,8 @@ class _MessageListState extends State<MessageList> {
     });
     _subscribe();
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    if (widget.jumpTo != null) s.nav.go(_base(c.ref));
+    // Leaving a jump for the present replaces it: Back then goes where it went before the jump, not into it again.
+    if (widget.jumpTo != null) s.nav.replace(_base(c.ref));
     if (c.svc.history.state(c.ref).value.hasNewer) unawaited(c.svc.history.latest(c.ref));
   }
 

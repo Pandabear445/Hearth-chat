@@ -243,6 +243,10 @@ abstract class Nav {
 
   void go(NavLocation l);
 
+  /// Moves to [l] in place of where the app is, adding no step to Back (leaving a jump for the present). When the
+  /// step before was [l] itself, that step is used up, so Back goes where it would have gone from there.
+  void replace(NavLocation l);
+
   /// Closes the top overlay, else goes up one level (phone: pops the stack).
   void back();
   void openOverlay(OverlayLocation l);
