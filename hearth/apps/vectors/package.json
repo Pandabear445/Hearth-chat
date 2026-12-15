@@ -10,7 +10,10 @@
   "scripts": {
     "gen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs",
     "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs --check",
-    "roundtrip": "./roundtrip.sh"
+    "roundtrip": "./roundtrip.sh",
+    "gen:group": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-group.mjs",
+    "check:group": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-group.mjs --check",
+    "reverse:group": "./group-reverse.sh"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"
