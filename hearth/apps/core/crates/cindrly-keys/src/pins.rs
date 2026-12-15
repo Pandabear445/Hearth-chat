@@ -14,8 +14,9 @@
 //! The web client keeps pins in localStorage; a native app starts with none (the plan's "known gap": first use
 //! pins again, safety numbers and key-change warnings as on a new browser).
 
-use crate::group::{self, canonical_key, PqPublicKey, Unwrapped, WrapFormat, BAD_SIGNATURE, NO_PQ};
-use crate::Error;
+use cindrly_crypto::group::{self, canonical_key, PqPublicKey, Unwrapped, WrapFormat, BAD_SIGNATURE, NO_PQ};
+use cindrly_crypto::Error;
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// How far this device's clock may be off against the server's dates (e2ee.js PIN_SKEW), ms.
@@ -25,66 +26,9 @@ pub const MAX_OLD: usize = 10;
 
 // ---------------------------------------------------------------- records
 
-/// A key field as the server's record of someone gives it: left out entirely, or given (None: null, not a string).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub enum KeyField {
-    #[default]
-    Absent,
-    Given(Option<String>),
-}
-
-impl KeyField {
-    /// The field as written (JavaScript `user.publicKey`): None when absent, null or not a string.
-    pub fn raw(&self) -> Option<&str> {
-        match self {
-            KeyField::Given(Some(s)) => Some(s),
-            _ => None,
-        }
-    }
-    /// e2ee.js keyIn(): the key when it is spelled the one way a key is, else None.
-    pub fn key(&self) -> Option<&str> {
-        self.raw().filter(|k| canonical_key(k))
-    }
-    fn present(&self) -> bool {
-        matches!(self, KeyField::Given(_))
-    }
-}
-
-/// A key the server lists as someone's before a password reset (user.pastKeys).
-#[derive(Debug, Clone, PartialEq)]
-pub struct PastKey {
-    pub public_key: Option<String>,
-    pub sign_public_key: Option<String>,
-    /// JavaScript's Number(retiredAt) (NaN when not a number).
-    pub retired_at: f64,
-}
-
-/// What the server says about someone (the fields the trust rules read).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct UserRecord {
-    pub id: String,
-    pub public_key: KeyField,
-    pub sign_public_key: KeyField,
-    pub deleted: bool,
-    /// The post-quantum key's fingerprint the server lists (user.pq), when it is a string.
-    pub pq: Option<String>,
-    pub past_keys: Vec<PastKey>,
-}
+pub use crate::records::{KeyField, PastKey, UserRecord};
 
 impl UserRecord {
-    /// secure.js cleanKeys(): a key not spelled the one way a key is counts as none listed (null). Every record goes
-    /// through this as it comes in, before any rule here looks at it.
-    pub fn clean_keys(mut self) -> Self {
-        for f in [&mut self.public_key, &mut self.sign_public_key] {
-            if let KeyField::Given(Some(k)) = f
-                && !k.is_empty()
-                && !canonical_key(k)
-            {
-                *f = KeyField::Given(None);
-            }
-        }
-        self
-    }
     fn field(&self, which: Which) -> Option<&str> {
         match which {
             Which::E => self.public_key.raw(),
@@ -101,7 +45,7 @@ pub enum Which {
 }
 
 /// A key someone had before, as the pin keeps it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OldPin {
     pub e: String,
     pub s: Option<String>,
@@ -112,7 +56,7 @@ pub struct OldPin {
 }
 
 /// What this device pinned for someone.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Pin {
     pub e: String,
     pub s: Option<String>,
@@ -125,14 +69,14 @@ pub struct Pin {
 }
 
 /// When this device first saw someone's keys listed as changed (kept for the identity key it pinned).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Seen {
     pub e: String,
     pub t: f64,
 }
 
 /// All pins of one account on this device (e2ee.js hearth.pins.<me> and hearth.pinseen.<me>).
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PinStore {
     pub pins: BTreeMap<String, Pin>,
     pub seen: BTreeMap<String, Seen>,
@@ -768,67 +712,20 @@ pub fn keep_for_myself(accepted: &AcceptedKey, own: bool, can_keep: bool, have_p
     own && have_pq && w1 && !stale_recovery
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tests::vectors;
-    use serde_json::{json, Value};
-
-    fn field(u: &Value, k: &str) -> KeyField {
-        match u.get(k) {
-            None => KeyField::Absent,
-            Some(v) => KeyField::Given(v.as_str().map(str::to_owned)),
-        }
+/// A JSON number as JavaScript writes it (integers without a fraction).
+fn js_num(f: f64) -> serde_json::Value {
+    if f.fract() == 0.0 && f.abs() < 9e15 {
+        serde_json::json!(f as i64)
+    } else {
+        serde_json::json!(f)
     }
+}
 
-    /// JavaScript's Number(x).
-    fn js_number(v: &Value) -> f64 {
-        match v {
-            Value::Number(n) => n.as_f64().unwrap(),
-            Value::Null => 0.0,
-            Value::String(s) if s.trim().is_empty() => 0.0,
-            Value::String(s) => s.trim().parse().unwrap_or(f64::NAN),
-            Value::Bool(b) => f64::from(u8::from(*b)),
-            _ => f64::NAN,
-        }
-    }
-
-    pub fn user(u: &Value) -> UserRecord {
-        UserRecord {
-            id: u["id"].as_str().unwrap().into(),
-            public_key: field(u, "publicKey"),
-            sign_public_key: field(u, "signPublicKey"),
-            deleted: u["deleted"] == true,
-            pq: u["pq"].as_str().map(str::to_owned),
-            past_keys: u["pastKeys"]
-                .as_array()
-                .map(|a| {
-                    a.iter()
-                        .map(|k| PastKey {
-                            public_key: k["publicKey"].as_str().map(str::to_owned),
-                            sign_public_key: k["signPublicKey"].as_str().map(str::to_owned),
-                            retired_at: k.get("retiredAt").map_or(f64::NAN, js_number),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
-        }
-    }
-
-    fn num(f: f64) -> Value {
-        if f.fract() == 0.0 && f.abs() < 9e15 {
-            json!(f as i64)
-        } else {
-            json!(f)
-        }
-    }
-
-    fn pair(k: &KeyPair) -> Value {
-        json!({ "e": k.0, "s": k.1 })
-    }
-
-    fn snapshot(st: &PinStore) -> Value {
-        let pins: serde_json::Map<String, Value> = st
+impl PinStore {
+    /// The store as e2ee.js keeps it in localStorage: { pins: hearth.pins.<me>, seen: hearth.pinseen.<me> }.
+    pub fn to_js(&self) -> serde_json::Value {
+        use serde_json::{json, Value};
+        let pins: serde_json::Map<String, Value> = self
             .pins
             .iter()
             .map(|(id, p)| {
@@ -844,7 +741,7 @@ mod tests {
                         .old
                         .iter()
                         .map(|k| {
-                            let mut x = json!({ "e": k.e, "s": k.s, "until": num(k.until) });
+                            let mut x = json!({ "e": k.e, "s": k.s, "until": js_num(k.until) });
                             if k.clock {
                                 x["clock"] = json!(1);
                             }
@@ -856,8 +753,31 @@ mod tests {
             })
             .collect();
         let seen: serde_json::Map<String, Value> =
-            st.seen.iter().map(|(id, x)| (id.clone(), json!({ "e": x.e, "t": num(x.t) }))).collect();
+            self.seen.iter().map(|(id, x)| (id.clone(), json!({ "e": x.e, "t": js_num(x.t) }))).collect();
         json!({ "pins": pins, "seen": seen })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::vectors;
+    use serde_json::{json, Value};
+
+    pub fn user(u: &Value) -> UserRecord {
+        UserRecord::from_json(u.as_object().unwrap())
+    }
+
+    fn num(f: f64) -> Value {
+        js_num(f)
+    }
+
+    fn pair(k: &KeyPair) -> Value {
+        json!({ "e": k.0, "s": k.1 })
+    }
+
+    fn snapshot(st: &PinStore) -> Value {
+        st.to_js()
     }
 
     #[test]
@@ -933,8 +853,9 @@ mod tests {
 #[cfg(test)]
 mod group_key_tests {
     use super::*;
-    use crate::group::tests::{person, s, Person};
-    use crate::tests::vectors;
+    use crate::fixtures::vectors;
+    use crate::fixtures::{person, s, Person};
+    use cindrly_crypto::group;
     use serde_json::Value;
 
     struct Fixture {
@@ -1014,7 +935,7 @@ mod group_key_tests {
         let got = offer(&f, &mut store, &st, Some(&members()), &alice, 0.0, None, true).unwrap();
         assert!(!got.read_only);
         assert_eq!(got.key.format, WrapFormat::W2);
-        assert_eq!(s(&f.v["wraps"][0], "raw"), crate::b64(&got.key.raw[..]));
+        assert_eq!(s(&f.v["wraps"][0], "raw"), cindrly_crypto::b64(&got.key.raw[..]));
         assert!(store.pins.contains_key("alice"), "the sharer is pinned on first sight (secure.js trust)");
         assert!(keep_for_myself(&got, false, true, true, false), "handed over by someone else: kept for myself");
         assert!(!keep_for_myself(&got, false, false, true, false), "not on a device that can't write for me");

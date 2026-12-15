@@ -11,6 +11,7 @@ npm run check          # CI: reruns every generator and fails if any byte differ
 npm run drift          # only the source-hash part of check (fast; no Argon2)
 ./reverse.sh 200       # Rust makes 200 cases per format, the real e2ee.js must open/verify every one
 ./roundtrip.sh 10      # the M0 spike's round trip (fresh random keys, JS -> Rust -> JS)
+./keys-diff.sh 500     # M2: the Rust key manager decides as the real secure.js (targeted + 500 random sequences)
 ```
 
 ## The convention every package follows
@@ -118,3 +119,13 @@ CI runs it on every change to `hearth/apps/**`, `public/js/e2ee.js`, `secure.js`
 - `selftest.mjs` (`npm run selftest`): the seeded mode is reproducible and its signatures verify.
 - `reverse.sh`, `reverse-<area>.mjs`: the reverse harness.
 - `roundtrip*.{sh,mjs}`: the M0 spike round trip.
+- `keys-diff.mjs`, `keys-diff.sh` (milestone M2; `npm run gen:keys-diff`, `check:keys-diff`, `diff:keys`): the real
+  secure.js (with e2ee.js) driven through event sequences against a fake server and fake timers, recording what it
+  decides at each event (requests, warnings, key states, ready() results, DM, channel and call verdicts). The
+  targeted sequences are committed as `out/keys-diff.json`; `keys-diff.sh N` also makes N seeded random sequences.
+  `core/crates/cindrly-keys/tests/diff.rs` replays both against the Rust key manager, event by event.
+- `reverse-keys.mjs` (`./reverse.sh N keys`, `npm run reverse:keys`): the M2 exit criterion. Rust rotates a server's
+  key after a kick (new epoch, w2 wraps for the remaining members, signed); the real secure.js, as each remaining
+  member (the rotator's own copy included), must take the new epoch as the key to write with and open and verify a
+  message written with it; it must refuse the same copy offered as another member's or with a wrong key check, and
+  the kicked member must have got nothing.

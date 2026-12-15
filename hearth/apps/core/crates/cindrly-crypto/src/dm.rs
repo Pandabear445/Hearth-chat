@@ -24,8 +24,6 @@ pub const PQ_PUBLIC_BYTES: usize = 1184;
 pub const PQ_CT_BYTES: usize = 1088;
 /// A d3 wrap: IV (12) + the 32-byte message key + GCM tag (16).
 const D3_WRAP_BYTES: usize = 12 + 32 + 16;
-/// secure.js PQ_SKEW: how far a d2 from the peer may be dated after the DM went post-quantum before it is flagged.
-pub const PQ_SKEW_MS: i64 = 10 * 60 * 1000;
 
 // ---------------------------------------------------------------------------------------------------------- ML-KEM
 
@@ -463,48 +461,6 @@ fn satellite_open(
     gcm_open(&hkdf32(bits.as_ref(), &salt, info.as_bytes()), &iv, &ct, aad)
 }
 
-// ---------------------------------------------------------------------------------------- post-quantum DM policy
-
-/// Which format a new DM is written in (secure.js encryptDm), or why nothing may be written.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DmWrite {
-    D2,
-    D3,
-}
-
-/// Why a DM may not be written (secure.js encryptDm's errors).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DmWriteRefused {
-    /// The DM is post-quantum, and this device does not have the account's seed: ask for the password.
-    NeedPassword,
-    /// The DM is post-quantum, and the peer's verified PQ key is not available: refuse rather than go P-256 only.
-    PeerPqMissing,
-}
-
-/// secure.js encryptDm's choice: d3 once both sides have a verified PQ key; and once a DM has been seen post-quantum
-/// on this device (`dm_seen_pq`, e2ee.js dmPqSeen), never d2 again, whatever the server lists.
-pub fn dm_write_format(peer_pq_verified: bool, own_pq_seed: bool, dm_seen_pq: bool) -> Result<DmWrite, DmWriteRefused> {
-    if !peer_pq_verified && !dm_seen_pq {
-        return Ok(DmWrite::D2);
-    }
-    if !own_pq_seed && !dm_seen_pq {
-        return Ok(DmWrite::D2);
-    }
-    if !own_pq_seed {
-        return Err(DmWriteRefused::NeedPassword);
-    }
-    if !peer_pq_verified {
-        return Err(DmWriteRefused::PeerPqMissing);
-    }
-    Ok(DmWrite::D3)
-}
-
-/// secure.js d2AfterPq(): a d2 from the peer dated (by its own authenticated `ts`) more than 10 minutes after this DM
-/// went post-quantum (`first_pq_at`, e2ee.js dmFirstAt; 0 if never) is a downgrade and is flagged.
-pub fn d2_after_pq(first_pq_at: i64, payload_ts: i64) -> bool {
-    first_pq_at > 0 && payload_ts > 0 && payload_ts > first_pq_at.saturating_add(PQ_SKEW_MS)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -912,24 +868,5 @@ mod tests {
             let _ = crate::sign::verify(s(a, "signPublicKey"), "x", &t);
             let _ = crate::sign::verify(&t, "x", &t);
         }
-    }
-
-    #[test]
-    fn downgrade_policy() {
-        // secure.js encryptDm, branch by branch.
-        assert_eq!(dm_write_format(false, true, false), Ok(DmWrite::D2));
-        assert_eq!(dm_write_format(true, false, false), Ok(DmWrite::D2));
-        assert_eq!(dm_write_format(true, true, false), Ok(DmWrite::D3));
-        assert_eq!(dm_write_format(true, true, true), Ok(DmWrite::D3));
-        assert_eq!(dm_write_format(false, true, true), Err(DmWriteRefused::PeerPqMissing));
-        assert_eq!(dm_write_format(true, false, true), Err(DmWriteRefused::NeedPassword));
-        assert_eq!(dm_write_format(false, false, true), Err(DmWriteRefused::NeedPassword));
-        // secure.js d2AfterPq.
-        let first = 1_765_700_000_000;
-        assert!(!d2_after_pq(0, first));
-        assert!(!d2_after_pq(first, 0));
-        assert!(!d2_after_pq(first, first + PQ_SKEW_MS));
-        assert!(d2_after_pq(first, first + PQ_SKEW_MS + 1));
-        assert!(!d2_after_pq(i64::MAX, i64::MAX));
     }
 }

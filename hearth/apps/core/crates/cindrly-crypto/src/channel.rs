@@ -103,7 +103,7 @@ pub struct GroupMessage {
 }
 
 /// e2ee.js decryptGroup(). `raw` is the key for the message's epoch (group_epoch); `author_sign_pubs` the author's
-/// signing keys, best first (trust::keys_of). Fails if it does not decrypt; a bad signature is `signed_by: None`.
+/// signing keys, best first (cindrly_keys::pins::PinStore::keys_of). Fails if it does not decrypt; a bad signature is `signed_by: None`.
 /// Stricter than e2ee.js where no Cindrly app's output differs: exactly six parts, and a plain decimal epoch.
 pub fn decrypt_group(
     raw: &[u8; 32],

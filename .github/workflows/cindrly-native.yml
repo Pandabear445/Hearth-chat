@@ -114,9 +114,16 @@ jobs:
       - name: Vectors still match the web client (drift alarm)
         working-directory: hearth/apps/vectors
         run: npm run check
-      - name: Reverse harness (200 Rust-made cases per format, opened by the real e2ee.js)
+      - name: Reverse harness (200 Rust-made cases per format, opened by the real e2ee.js; keys: by the real secure.js)
         working-directory: hearth/apps/vectors
         run: ./reverse.sh 200
+      # Milestone M2: the Rust key manager (cindrly-keys) against the web client's real secure.js. The committed
+      # targeted trace must still be what secure.js decides, and 500 seeded random event sequences must replay the
+      # same, event by event. (The exit criterion, a Rust rotation after a kick taken by the real secure.js, is the
+      # keys area of reverse.sh above: reverse-keys.mjs.)
+      - name: Key manager decides as the real secure.js (differential, 500 seeded random sequences)
+        working-directory: hearth/apps/vectors
+        run: ./keys-diff.sh 500
       - name: Reverse harness, group keys and channel messages (w1, w2, c2)
         working-directory: hearth/apps/vectors
         run: ./group-reverse.sh 200

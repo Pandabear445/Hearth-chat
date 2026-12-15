@@ -282,12 +282,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "cindrly-keys"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "cindrly-crypto",
+ "p256",
+ "rand_core 0.6.4",
+ "serde",
+ "serde_json",
+ "zeroize",
+]
+
+[[package]]
 name = "cindrly-vec"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
  "base64",
  "cindrly-crypto",
+ "cindrly-keys",
  "hex",
  "hkdf",
  "kem",
@@ -303,7 +317,11 @@ name = "cindrly_ffi"
 version = "0.1.0"
 dependencies = [
  "cindrly-crypto",
+ "cindrly-keys",
  "flutter_rust_bridge",
+ "p256",
+ "rand_core 0.6.4",
+ "serde_json",
  "zeroize",
 ]
 
