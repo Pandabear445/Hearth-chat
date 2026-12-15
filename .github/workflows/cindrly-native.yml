@@ -270,6 +270,55 @@ jobs:
         run: |
           { echo "### Interop (M3)"; grep -h -e '^  PASS' -e '^FAILED' -e '^Interop passed' "$RUNNER_TEMP/interop.log" | sed 's/^ */- /' || true; } >> "$GITHUB_STEP_SUMMARY"
 
+  # M4 flow test (docs/native-design/m4-ui-spec.md §7.3): the real Flutter app's screens against the real server, the
+  # web client (Playwright) on the other side. After interop, so one server suite runs at a time.
+  app-flow:
+    needs: interop
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Linux build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev xvfb pulseaudio
+      - name: Flutter
+        working-directory: hearth/apps/app
+        run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
+      - name: Rust (cargokit builds the core with the stable toolchain)
+        run: rustup toolchain install stable --profile minimal
+      - name: flutter pub get
+        working-directory: hearth/apps/app
+        run: flutter pub get --enforce-lockfile
+      - name: npm ci (server)
+        working-directory: hearth
+        run: npm ci --no-audit --no-fund
+      - name: Playwright and Chromium (locked in tools/interop/package-lock.json)
+        working-directory: hearth/apps/tools/interop
+        run: |
+          npm ci --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$PWD/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      # flutter_webrtc is linked: libwebrtc needs a sound server (see the linux job).
+      - name: Sound server
+        run: |
+          pulseaudio -D --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+      - name: App flow (sign up, packages' steps, sign out, sign in)
+        working-directory: hearth/apps/tools/interop
+        run: |
+          set -o pipefail
+          node app-flow.mjs 2>&1 | tee "$RUNNER_TEMP/app-flow.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### App flow (M4)"; grep -h -e '^  PASS' -e '^  | FLOW' -e '^FAILED' "$RUNNER_TEMP/app-flow.log" | sed 's/^ *|* */- /' || true; } >> "$GITHUB_STEP_SUMMARY"
+
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 45
