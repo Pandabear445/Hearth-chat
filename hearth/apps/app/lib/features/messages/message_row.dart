@@ -353,13 +353,14 @@ class _MessageRowState extends State<MessageRow> {
       out.add(_LinkCardView(card: l, onTap: () => tapLink(context, s, l.url)));
     }
     final flags = _flags(context, s, text);
-    if (flags.isNotEmpty)
+    if (flags.isNotEmpty) {
       out.add(
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Wrap(spacing: 10, children: flags),
         ),
       );
+    }
     final reactions = m.reactions;
     if (reactions.isNotEmpty && m.state == MessageState.ok) {
       out.add(_Reactions(m: m, reactions: reactions, controller: c));
