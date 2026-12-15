@@ -20,8 +20,12 @@ proptest! {
 
     #[test]
     fn base64_any_text(text in ".{0,200}") {
+        // Decoding is atob's (jscompat::atob): whitespace, missing padding and leftover bits are accepted, so the
+        // text need not be canonical. What it decodes to must survive a canonical round trip.
         if let Ok(bytes) = unb64(&text) {
-            prop_assert_eq!(b64(&bytes), text);
+            let canonical = b64(&bytes);
+            prop_assert_eq!(unb64(&canonical).unwrap(), bytes);
+            prop_assert_eq!(b64(&unb64(&canonical).unwrap()), canonical);
         }
     }
 
