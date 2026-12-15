@@ -32,7 +32,8 @@ Messages and Notifications phone tabs, the user panel, two Settings sections, th
 - `test/lists/logic_test.dart`: notification rules, invite parsing, times, the queries over a database filled by the
   real reducers, `ListsService` requests against a scripted server, and the idle timer.
 - `test/lists/screens_test.dart`: each screen inside the real shells (desktop and phone).
-- `test/lists/goldens_test.dart`: golden matrices (desktop, tablet, phone; dark and light; 1.5× text).
+- `test/lists/goldens_test.dart`: 77 goldens in `test/lists/goldens/` (desktop, tablet, phone; dark and light;
+  1.5× text for the main screens).
 - `integration_test/steps/lists.dart`: joins the flow's server by its invite link through the UI against the real
   server.
 
@@ -48,7 +49,12 @@ For SHELL:
    relationships are right after sign-in, not only after a block in this session.
 2. Multipart (or raw bytes) in `ApiClient`, for avatar and server icon upload (`/me/media/avatar`, server icon), and
    an authenticated image loader for avatars and icons. Until then the lists show initials.
-3. `intl` (or another date formatter) if localised times are wanted; the lists format times in English.
+3. The Toaster sits in `MaterialApp.builder`, above the Navigator, so its close button's tooltip finds no Overlay
+   and throws when a toast is shown inside `CindrlyApp` (seen from a LISTS widget test). LISTS's success messages
+   are shown inline for now; error toasts from `runAction` and "Invite link copied." still go through the Toaster.
+4. The phone shell keeps Friends in the Home tab (only conversations are pushed), so LISTS registers the Home tab
+   to show Friends there. If SHELL prefers to push Friends as a page, LISTS's Home tab can go back to the default.
+5. `intl` (or another date formatter) if localised times are wanted; the lists format times in English.
 
 Open items in LISTS:
 
@@ -56,3 +62,5 @@ Open items in LISTS:
 - The quick switcher (P1) is a filter field for now.
 - Channel mention counts come only from the server (`/me/unread`, `read:update`); local counting covers unread only.
 - Templates for new servers are LATER.
+- In widget tests, a database write made on the fake clock reaches drift's watchers only with the next real write;
+  `test/lists/support.dart` (`settleLists`) and one screen test account for it. The app is not affected.
