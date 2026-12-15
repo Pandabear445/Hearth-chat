@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { E, seeded, unseeded, fileSha256, HEARTH, cryptoShim } from '../shim.mjs';
+import { sourceSha256 } from './snippets.mjs';
 
 export { E, seeded, unseeded, fileSha256, HEARTH, cryptoShim };
 
@@ -15,7 +16,8 @@ export const CHECK = process.argv.includes('--check');
 /** The web-client files a vector file depends on by default (plan section 4, drift alarm). */
 export const DEFAULT_SOURCES = ['public/js/e2ee.js', 'public/vendor/ml-kem.js', 'public/js/binding.js', 'public/js/secure.js'];
 
-export const sourceHashes = (list = DEFAULT_SOURCES) => Object.fromEntries(list.map((p) => [p, fileSha256(p)]));
+// ("file#piece": the SHA-256 of one piece of the file, lib/snippets.mjs.)
+export const sourceHashes = (list = DEFAULT_SOURCES) => Object.fromEntries(list.map((p) => [p, p.includes('#') ? sourceSha256(HEARTH, p) : fileSha256(p)]));
 
 export const hex = (b) => Buffer.from(b).toString('hex');
 export const unhex = (s) => new Uint8Array(Buffer.from(s, 'hex'));
