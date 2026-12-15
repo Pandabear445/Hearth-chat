@@ -8,6 +8,7 @@
 //! - [`dm`]: the DM format and downgrade rules.
 //! - [`manager`]: the state machine ([`KeyManager`]): group-key epochs, held members, rotations and shares after a
 //!   leave or kick, DM peers, calls.
+//! - [`run`]: the request loops the app drives: a key job ([`run::JobRun`]) and ready() ([`run::ReadyRun`]).
 //! - [`state`]: what is persisted between runs ([`Persisted`], schema [`SCHEMA_VERSION`]).
 //!
 //! No I/O, no clock (`now` is passed in, in ms), no async. All cryptography is cindrly-crypto's.
@@ -17,6 +18,7 @@ pub mod manager;
 pub mod own;
 pub mod pins;
 pub mod records;
+pub mod run;
 pub mod state;
 
 #[cfg(test)]

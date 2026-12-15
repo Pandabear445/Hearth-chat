@@ -14,6 +14,9 @@ use zeroize::Zeroizing;
 /// meaning changes; adding a field with a default is not a schema change.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// The records of [`Persisted`] that hold trust: a stored state without one of them is refused, never read as empty.
+pub const TRUST_FIELDS: [&str; 5] = ["pins", "own_pq_pin", "dm_pq", "dm_peers", "deferred"];
+
 /// How many (server, epoch) entries the record of deferred members keeps (e2ee.js noteDeferred: 200).
 pub const MAX_DEFERRED: usize = 200;
 
@@ -51,12 +54,12 @@ impl<'de> Deserialize<'de> for KeyBytes {
 pub struct ServerKeys {
     pub keys: BTreeMap<u64, KeyBytes>,
     /// Epochs only a key the server lists as the sharer's past key vouched for: read history with them, never write
-    /// (secure.js `unverified`). Kept with the keys, so a restart never turns one into a key to write with.
+    /// (secure.js `unverified`).
     #[serde(default)]
     pub read_only: BTreeSet<u64>,
     /// Epochs accepted from someone else (or own w1 copies to upgrade) whose copy for yourself wasn't stored back yet
-    /// (secure.js keepForMyself). secure.js keeps keys in memory, so it retries at the next start; the app keeps
-    /// them, so they are retried from here.
+    /// (secure.js keepForMyself), retried at the next key state. Like the keys, session state: after a restart the
+    /// key is accepted again from the sharer's copy (checked again) and kept from there, as in secure.js.
     /// (epoch -> whether the copy accepted was a w1.)
     #[serde(default)]
     pub to_keep: BTreeMap<u64, bool>,
@@ -68,29 +71,29 @@ pub struct ServerKeys {
 pub struct Persisted {
     pub schema: u32,
     pub my_id: String,
-    #[serde(default)]
     pub pins: PinStore,
     /// O-5: your own post-quantum key's fingerprint, once this device saw it published by you (hearth.pqself).
-    #[serde(default)]
     pub own_pq_pin: Option<String>,
     /// O-6: per DM, whether it went post-quantum here and since when (hearth.dmpq).
-    #[serde(default)]
     pub dm_pq: BTreeMap<String, DmPq>,
     /// L-1: who each DM is with, as this device first saw it (hearth.dmpeers).
-    #[serde(default)]
     pub dm_peers: BTreeMap<String, String>,
     /// O-9: whom this device's own rotations left out, per "server|epoch", oldest first (hearth.deferred).
-    #[serde(default)]
     pub deferred: Vec<(String, Vec<String>)>,
-    /// Group keys per server.
-    #[serde(default)]
+    /// Group keys per server, for this session only: never written by [`Self::to_json`] and never read back, as
+    /// secure.js keeps them in memory (groupKeys). After a restart every key comes again from the server's key state
+    /// and is checked again (membership F-6, a current signing key F-9, an accepted key change F-10), so a key taken
+    /// in an earlier session is never written with once its sharer's keys changed. (The stored state thus holds no
+    /// secrets.)
+    #[serde(skip)]
     pub servers: BTreeMap<String, ServerKeys>,
 }
 
-/// Why stored state can't be read back.
+/// Why stored state can't be read back. Every one means the trust records (pins, who each DM is with, your own
+/// post-quantum pin) are gone: the app starts from nothing for trust, as on a new device, and must say so.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StateError {
-    /// Not JSON of this shape.
+    /// Not JSON of this shape (a record missing, a field of the wrong type), or no valid schema number.
     Malformed(String),
     /// Written by a newer version of the app (a schema this one doesn't know).
     TooNew(u32),
@@ -109,11 +112,23 @@ impl Persisted {
     /// trust, as on a new device, and says so) and state stored for another account.
     pub fn from_json(text: &str, my_id: &str) -> Result<Persisted, StateError> {
         let v: Value = serde_json::from_str(text).map_err(|e| StateError::Malformed(e.to_string()))?;
-        let schema = v.get("schema").and_then(Value::as_u64).unwrap_or(0) as u32;
+        let raw = v.get("schema").ok_or_else(|| StateError::Malformed("no schema".into()))?;
+        let schema = raw
+            .as_u64()
+            .ok_or_else(|| StateError::Malformed(format!("schema {raw} is not a whole number")))
+            .and_then(|n| u32::try_from(n).map_err(|_| StateError::TooNew(u32::MAX)))?;
         if schema > SCHEMA_VERSION {
             return Err(StateError::TooNew(schema));
         }
-        // (schema 0 / 1: the same shape.)
+        if schema == 0 {
+            return Err(StateError::Malformed("schema 0".into()));
+        }
+        // The trust records must all be there: a truncated or hand-made state never loads as "nothing trusted".
+        for f in TRUST_FIELDS {
+            if v.get(f).is_none() {
+                return Err(StateError::Malformed(format!("no {f}")));
+            }
+        }
         let mut p: Persisted = serde_json::from_value(v).map_err(|e| StateError::Malformed(e.to_string()))?;
         if p.my_id != my_id {
             return Err(StateError::OtherAccount);
@@ -200,8 +215,12 @@ pub struct OfferedKeyOwned {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ServerKeyState {
     pub server_id: String,
-    /// The epoch everyone writes with now (0: none yet).
+    /// The epoch everyone writes with now (0: none yet, or not a valid epoch: see `key_epoch_bad`).
     pub key_epoch: u64,
+    /// F-1: a keyEpoch that is set (truthy) but not a positive safe integer (negative, fractional, too big, text):
+    /// Some(Number(keyEpoch)). Never "no key yet": no rotation is planned for it, nothing is written with it, and it
+    /// reads as a rollback when it is below an epoch held (as secure.js compares the raw value).
+    pub key_epoch_bad: Option<f64>,
     pub needs_rotation: bool,
     pub keys: Vec<OfferedKeyOwned>,
     /// The member the server names to do the work (keyLead), and its backups in order (keyBackups).
@@ -218,12 +237,13 @@ pub struct ServerKeyState {
 }
 
 fn epoch_of(v: Option<&Value>) -> u64 {
+    valid_epoch(v).unwrap_or(0)
+}
+
+/// A positive safe integer epoch, or None.
+fn valid_epoch(v: Option<&Value>) -> Option<u64> {
     let n = v.map_or(0.0, js_number);
-    if n.is_finite() && n > 0.0 && n.fract() == 0.0 && n <= 9_007_199_254_740_991.0 {
-        n as u64
-    } else {
-        0
-    }
+    (n.is_finite() && n > 0.0 && n.fract() == 0.0 && n <= 9_007_199_254_740_991.0).then_some(n as u64)
 }
 
 fn strings(v: Option<&Value>) -> Vec<String> {
@@ -238,8 +258,10 @@ impl ServerKeyState {
             .and_then(Value::as_array)
             .map(|a| {
                 a.iter()
-                    .map(|k| OfferedKeyOwned {
-                        epoch: epoch_of(k.get("epoch")),
+                    // (An entry whose epoch isn't a valid one names no key: dropped, never read as epoch 0.)
+                    .filter_map(|k| Some((valid_epoch(k.get("epoch"))?, k)))
+                    .map(|(epoch, k)| OfferedKeyOwned {
+                        epoch,
                         wrapped: k.get("wrapped").and_then(Value::as_str).unwrap_or_default().to_owned(),
                         wrapper_id: k.get("wrapperId").and_then(Value::as_str).unwrap_or_default().to_owned(),
                         check: k.get("check").and_then(Value::as_str).unwrap_or_default().to_owned(),
@@ -258,6 +280,10 @@ impl ServerKeyState {
         ServerKeyState {
             server_id: v.get("serverId").and_then(Value::as_str).unwrap_or_default().to_owned(),
             key_epoch: epoch_of(v.get("keyEpoch")),
+            key_epoch_bad: match v.get("keyEpoch") {
+                k @ Some(_) if truthy(k) && valid_epoch(k).is_none() => Some(k.map_or(f64::NAN, js_number)),
+                _ => None,
+            },
             needs_rotation: truthy(v.get("needsRotation")),
             keys,
             key_lead: v.get("keyLead").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned),
@@ -340,13 +366,51 @@ mod tests {
         p.note_deferred("s", 3, &["a".into()]);
         let text = p.to_json();
         assert!(text.contains("\"schema\":1"));
-        assert_eq!(Persisted::from_json(&text, "me").unwrap(), p);
+        assert!(!text.contains("servers"), "group keys are never stored");
+        let back = Persisted::from_json(&text, "me").unwrap();
+        assert!(back.servers.is_empty());
+        p.servers.clear();
+        assert_eq!(back, p);
         assert_eq!(Persisted::from_json(&text, "you").unwrap_err(), StateError::OtherAccount);
         let newer = text.replace("\"schema\":1", "\"schema\":2");
         assert_eq!(Persisted::from_json(&newer, "me").unwrap_err(), StateError::TooNew(2));
         assert!(matches!(Persisted::from_json("[]", "me"), Err(StateError::Malformed(_))));
-        let bad_key = r#"{"schema":1,"my_id":"me","servers":{"s":{"keys":{"1":"AAAA"}}}}"#;
-        assert!(matches!(Persisted::from_json(bad_key, "me"), Err(StateError::Malformed(_))));
+        // Keys a state of an earlier build stored are ignored, not read.
+        let with_keys = text.replacen('{', r#"{"servers":{"s":{"keys":{"1":"AAAA"}}},"#, 1);
+        assert!(Persisted::from_json(&with_keys, "me").unwrap().servers.is_empty());
+    }
+
+    #[test]
+    fn a_state_without_its_schema_or_its_trust_records_is_refused() {
+        let text = Persisted::new("me").to_json();
+        let v: Value = serde_json::from_str(&text).unwrap();
+        let without = |k: &str| {
+            let mut w = v.clone();
+            w.as_object_mut().unwrap().remove(k);
+            w.to_string()
+        };
+        let with = |k: &str, x: Value| {
+            let mut w = v.clone();
+            w[k] = x;
+            w.to_string()
+        };
+        assert!(matches!(Persisted::from_json(r#"{"my_id":"me"}"#, "me"), Err(StateError::Malformed(_))));
+        assert!(matches!(Persisted::from_json(&without("schema"), "me"), Err(StateError::Malformed(_))));
+        for bad in [serde_json::json!(0), serde_json::json!("1"), serde_json::json!(1.5), serde_json::json!(-1)] {
+            assert!(
+                matches!(Persisted::from_json(&with("schema", bad.clone()), "me"), Err(StateError::Malformed(_))),
+                "{bad}"
+            );
+        }
+        // 4294967297 as u32 would be 1: refused as too new, never wrapped round.
+        assert!(matches!(
+            Persisted::from_json(&with("schema", serde_json::json!(4_294_967_297u64)), "me"),
+            Err(StateError::TooNew(_))
+        ));
+        for f in TRUST_FIELDS {
+            assert!(matches!(Persisted::from_json(&without(f), "me"), Err(StateError::Malformed(_))), "no {f}");
+        }
+        assert!(Persisted::from_json(&text, "me").is_ok());
     }
 
     #[test]

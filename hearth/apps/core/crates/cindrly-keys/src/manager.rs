@@ -38,6 +38,8 @@ pub const KEEP_BATCH: usize = 100;
 pub const NEWS_BOT_ID: &str = "newsbot00000000000001";
 /// Errors after which secure.js stays quiet and waits (rotate_too_soon, rate_limited).
 pub const LIMITED: [&str; 2] = ["rotate_too_soon", "rate_limited"];
+/// app.js OWN_KEYS: your own keys, never taken from a record the server pushes (see [`KeyManager::own_update`]).
+pub const OWN_KEYS: [&str; 4] = ["publicKey", "signPublicKey", "pqPublicKey", "pqSig"];
 
 /// The app's answers to lookups secure.js makes while deciding (from what the app fetched). None: the lookup failed.
 pub trait Directory {
@@ -405,19 +407,46 @@ impl KeyManager {
 
     // ---------------------------------------------------------------- what the app tells the manager
 
-    /// S.me: your own record (only ever from proven keys for the key fields: see [`Self::prove_own_keys`]). Other
-    /// fields (pqPublicKey, pqSig, hasRecovery, recoveryStale, keysReset) are taken as given.
+    /// S.me at start-up: your own record (only ever from proven keys for the key fields: see
+    /// [`Self::prove_own_keys`]). Other fields (pqPublicKey, pqSig, hasRecovery, recoveryStale, keysReset) are taken
+    /// as given. A record the server pushes later goes through [`Self::own_update`], never here.
     pub fn set_me(&mut self, me: Json) {
         self.s.me = me;
     }
     pub fn me(&self) -> &Json {
         &self.s.me
     }
+    /// A-5, app.js setUser() for your own id: a record the server pushed about you (user:update, a member list). Your
+    /// own keys are never taken from one: publicKey, signPublicKey, pqPublicKey and pqSig are dropped, the rest is
+    /// merged into S.me (fields it leaves out stay, so the sticky marks hasRecovery, recoveryStale and keysReset
+    /// are only changed by a push that names them), and your entry in S.users keeps the keys S.me has. A new
+    /// post-quantum key of yours is taken only through a fetch checked with your proven signing key (ownPqChanged).
+    pub fn own_update(&mut self, x: &Json) {
+        let me = self.my_id().to_owned();
+        if id_of(x) != me {
+            return;
+        }
+        let mut rest = x.clone();
+        for k in OWN_KEYS {
+            rest.remove(k);
+        }
+        let mut for_users = rest.clone();
+        for k in ["publicKey", "signPublicKey"] {
+            for_users.insert(k.to_owned(), self.s.me.get(k).cloned().unwrap_or(Value::Null));
+        }
+        let merged = merge_user(self.s.users.get(&me), &for_users);
+        self.s.users.insert(me, merged);
+        self.s.me = merge_user(Some(&self.s.me), &rest);
+    }
     /// A record of someone from a push or a list (app.js setUser/loadBootstrap): merged as secure.js mergeUser does.
+    /// Your own record goes through [`Self::own_update`], as app.js setUser does.
     pub fn user_update(&mut self, x: &Json) {
         let id = id_of(x).to_owned();
         if id.is_empty() {
             return;
+        }
+        if id == self.my_id() {
+            return self.own_update(x);
         }
         let merged = merge_user(self.s.users.get(&id), x);
         self.s.users.insert(id, merged);
@@ -834,6 +863,10 @@ impl KeyManager {
     /// F-1, secure.js rolledBack().
     pub fn rolled_back(&self, server_id: &str) -> bool {
         let Some(st) = self.s.states.get(server_id) else { return false };
+        if let Some(bad) = st.key_epoch_bad {
+            // (secure.js compares the raw value: -1 or 2.5 below an epoch held is a rollback.)
+            return self.held_set(server_id).last().is_some_and(|m| bad < *m as f64);
+        }
         pins::rolled_back(
             &pins::KeyState { key_epoch: st.key_epoch, needs_rotation: st.needs_rotation },
             &self.held_set(server_id),
@@ -842,6 +875,9 @@ impl KeyManager {
     /// F-2, secure.js currentKey(): the epoch and key to write with.
     pub fn current_key(&self, server_id: &str) -> Option<(u64, &[u8; 32])> {
         let st = self.s.states.get(server_id)?;
+        if st.key_epoch_bad.is_some() {
+            return None;
+        }
         let e = pins::current_epoch(
             &pins::KeyState { key_epoch: st.key_epoch, needs_rotation: st.needs_rotation },
             &self.held_set(server_id),
@@ -1107,8 +1143,7 @@ impl KeyManager {
         let Some(server) = self.s.servers.get(sid).cloned() else { return out };
         let me = self.my_id().to_owned();
         let wait_for_lead = !late && st.key_lead.as_deref().is_some_and(|l| l != me);
-        let rotate_due =
-            (st.needs_rotation || st.key_epoch == 0) && !self.holding(sid, now) && self.may_make_key(&server);
+        let rotate_due = Self::rotation_asked(&st) && !self.holding(sid, now) && self.may_make_key(&server);
         let share_with: Vec<String> =
             st.missing.iter().filter(|id| **id != me && !self.held_back(sid, id)).cloned().collect();
         let share_due =
@@ -1175,6 +1210,12 @@ impl KeyManager {
         }
         out.push(Action::Job { server_id: sid.to_owned(), steps });
         out
+    }
+
+    /// secure.js `st.needsRotation || !st.keyEpoch`, except that a keyEpoch that isn't a valid epoch never asks for
+    /// one (secure.js would rotate to keyEpoch + 1 = 0 for -1; F-1: it reads as a rollback or "no key" instead).
+    fn rotation_asked(st: &ServerKeyState) -> bool {
+        st.key_epoch_bad.is_none() && (st.needs_rotation || st.key_epoch == 0)
     }
 
     /// H-6, secure.js backUp().
@@ -1379,8 +1420,13 @@ impl KeyManager {
         dir: &mut dyn Directory,
     ) -> Vec<Action> {
         if let Some(p) = self.s.pending.remove(sid) {
-            self.state.servers.entry(sid.to_owned()).or_default().keys.insert(p.epoch, KeyBytes(p.raw));
-            self.state.note_deferred(sid, p.epoch, &p.deferred);
+            let keys = &mut self.state.servers.entry(sid.to_owned()).or_default().keys;
+            // An epoch already held is never replaced (a server that took a rotation to an epoch it had handed out
+            // before is rolling back): the key held stays, and the state that follows says what is current.
+            if let std::collections::btree_map::Entry::Vacant(e) = keys.entry(p.epoch) {
+                e.insert(KeyBytes(p.raw));
+                self.state.note_deferred(sid, p.epoch, &p.deferred);
+            }
         }
         match next {
             Some(st) => self.apply_state(st, now, dir),
@@ -1429,7 +1475,7 @@ impl KeyManager {
     /// J-2: whether ready() makes the key itself now.
     pub fn ready_rotate_due(&self, sid: &str, now: f64) -> bool {
         let Some(st) = self.s.states.get(sid) else { return false };
-        (st.needs_rotation || st.key_epoch == 0)
+        Self::rotation_asked(st)
             && !self.s.busy.contains(sid)
             && !self.holding(sid, now)
             && self.s.servers.get(sid).is_none_or(|s| self.may_make_key(s))
@@ -1514,8 +1560,15 @@ impl KeyManager {
         }
     }
 
-    /// K-3, secure.js openLegacy(): whether a plaintext channel message may be shown (never as verified).
-    pub fn legacy_allowed(&self, author_id: &str, bot: bool, created_at: f64) -> bool {
+    /// K-3, secure.js loadBotAuthor() + openLegacy(): whether a plaintext channel message (or the plaintext message
+    /// a reply quotes) may be shown (never as verified). A post marked as a bot's whose author this device hasn't
+    /// loaded (a channel webhook's account, a bot removed since) has the author looked up first (K-7), so it is
+    /// judged as a bot's instead of being hidden as one only the server could have written.
+    pub fn legacy_allowed(&mut self, author_id: &str, bot: bool, created_at: f64, dir: &mut dyn Directory) -> bool {
+        if bot && !author_id.is_empty() && !self.s.users.contains_key(author_id) {
+            // (A failed lookup leaves the author unknown.)
+            let _ = self.user_with_keys(author_id, dir);
+        }
         let author_bot = self.s.users.get(author_id).is_some_and(|u| truthy(u.get("bot")));
         let is_bot = bot && (author_id == NEWS_BOT_ID || author_bot);
         is_bot || !(self.s.e2ee_since != 0.0 && created_at > self.s.e2ee_since)

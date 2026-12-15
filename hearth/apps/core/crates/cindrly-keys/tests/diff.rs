@@ -9,12 +9,14 @@
 mod common;
 
 use cindrly_keys::dm::{DmWrite, DmWriteRefused};
-use cindrly_keys::manager::{DmOpened, GroupOpened, ReadyError};
+use cindrly_keys::manager::{DmOpened, GroupOpened};
+use cindrly_keys::own::DeviceAccounts;
 use cindrly_keys::own::PqNeed;
 use cindrly_keys::pins::PqKeyRecord;
 use cindrly_keys::pins::Trust;
+use cindrly_keys::run::{JobRun, ReadyRun, ReadyStep, RotateAnswer};
 use cindrly_keys::state::ServerKeyState;
-use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Server, Step};
+use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Persisted, Server, Step};
 use common::{manager_for, obj, person};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
@@ -38,6 +40,10 @@ struct Replay {
     warnings: Vec<String>,
     keys_changed: Vec<Value>,
     need_password: Vec<Value>,
+    // What the app knows and hands the manager again after a restart.
+    servers: Vec<Server>,
+    dms: Vec<Dm>,
+    e2ee_since: f64,
 }
 
 fn fmt(w: &str) -> &str {
@@ -134,12 +140,21 @@ impl Replay {
                     self.km.keep_done(&server_id, &epochs);
                 }
                 Action::Job { server_id, steps } => {
-                    for step in steps {
-                        if !self.step(&server_id, step) {
-                            break;
-                        }
+                    let mut job = JobRun::new(&server_id, steps);
+                    while let Some(step) = job.next_step() {
+                        let more = match step {
+                            Step::Rotate(p) => {
+                                let a = self.post_rotate(&server_id, &p);
+                                job.rotated(&mut self.km, a, self.now, &mut self.dir)
+                            }
+                            Step::Share(p) => {
+                                let stale = self.post_share(&server_id, &p);
+                                job.shared(&mut self.km, Ok(stale))
+                            }
+                        };
+                        self.run(more);
                     }
-                    let more = self.km.job_done(&server_id, self.now, &mut self.dir);
+                    let more = job.finish(&mut self.km, self.now, &mut self.dir);
                     self.run(more);
                 }
                 Action::ScheduleBackup { server_id, delay_ms, .. } => {
@@ -162,25 +177,17 @@ impl Replay {
         }
     }
 
-    /// One request of a job; false: it failed (the job stops).
-    fn step(&mut self, sid: &str, step: Step) -> bool {
-        match step {
-            Step::Rotate(p) => self.rotate(sid, p).is_ok(),
-            Step::Share(p) => {
-                self.reqs.push(json!({ "req": "share", "sid": sid, "epoch": p.epoch, "to": fmts(&p.wraps), "pubs": p.pubs, "pqs": p.pqs }));
-                let a = self.answer(&format!("POST /servers/{sid}/keys/share"));
-                let stale: Vec<String> = a["stale"]
-                    .as_array()
-                    .map_or(vec![], |x| x.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect());
-                let more = self.km.share_done(sid, &stale);
-                self.run(more);
-                true
-            }
-        }
+    /// POST keys/share: the members the server said were stale.
+    fn post_share(&mut self, sid: &str, p: &cindrly_keys::manager::SharePlan) -> Vec<String> {
+        self.reqs.push(
+            json!({ "req": "share", "sid": sid, "epoch": p.epoch, "to": fmts(&p.wraps), "pubs": p.pubs, "pqs": p.pqs }),
+        );
+        let a = self.answer(&format!("POST /servers/{sid}/keys/share"));
+        a["stale"].as_array().map_or(vec![], |x| x.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect())
     }
 
-    /// Posts a rotation; Err(the server's error code).
-    fn rotate(&mut self, sid: &str, p: cindrly_keys::manager::RotatePlan) -> Result<(), String> {
+    /// POST keys/rotate: the server's answer.
+    fn post_rotate(&mut self, sid: &str, p: &cindrly_keys::manager::RotatePlan) -> RotateAnswer {
         let me = self.km.my_id().to_owned();
         let mut deferred = p.deferred.clone();
         deferred.sort();
@@ -191,14 +198,9 @@ impl Replay {
         self.checks.insert(format!("{sid}|{}", p.epoch), p.check.clone());
         let a = self.answer(&format!("POST /servers/{sid}/keys/rotate"));
         if let Some(code) = a.get("error").and_then(Value::as_str) {
-            let more = self.km.rotate_failed(sid, Some(code), self.now);
-            self.run(more);
-            return Err(code.to_owned());
+            return Err(Some(code.to_owned()));
         }
-        let st = self.state(&a["state"]);
-        let more = self.km.rotate_done(sid, Some(st), self.now, &mut self.dir);
-        self.run(more);
-        Ok(())
+        Ok(Some(self.state(&a["state"])))
     }
 
     /// GET /servers/:id/keys, applied (secure.js refresh).
@@ -210,43 +212,25 @@ impl Replay {
         self.run(more);
     }
 
-    /// secure.js ready(), driven by the manager's decisions (J-1..J-4).
+    /// secure.js ready(): the crate's ReadyRun, driven as the app drives it (J-1..J-4).
     fn ready(&mut self, sid: &str) -> Value {
-        if let Some(e) = self.km.ready_blocked(sid) {
-            return json!({ "error": e.code() });
-        }
-        for i in 0..4 {
-            if i > 0 && self.km.rolled_back(sid) {
-                break;
-            }
-            if let Some((e, _)) = self.km.current_key(sid) {
-                return json!({ "epoch": e });
-            }
-            if self.km.ready_rotate_due(sid, self.now) {
-                let mut out = vec![];
-                let plan = self.km.begin_rotate(sid, self.now, &mut self.dir, &mut out);
-                self.run(out);
-                let fail = match plan {
-                    Err(w) => Some(w.code().unwrap_or("error").to_owned()),
-                    Ok(None) => None,
-                    Ok(Some(p)) => self
-                        .rotate(sid, p)
-                        .err()
-                        .filter(|c| !["epoch", "members", "rotate_too_soon", "rate_limited"].contains(&c.as_str())),
-                };
-                let more = self.km.job_done(sid, self.now, &mut self.dir);
-                self.run(more);
-                if let Some(code) = fail {
-                    return json!({ "error": code });
+        let mut run = ReadyRun::new(sid);
+        loop {
+            let (acts, step) = run.next(&mut self.km, self.now, &mut self.dir);
+            self.run(acts);
+            match step {
+                ReadyStep::Done { epoch } => return json!({ "epoch": epoch }),
+                ReadyStep::Failed { code } => return json!({ "error": code }),
+                ReadyStep::Continue => {}
+                ReadyStep::Rotate(p) => {
+                    let a = self.post_rotate(sid, &p);
+                    let more = run.rotated(&mut self.km, a, self.now, &mut self.dir);
+                    self.run(more);
                 }
-                if let Some((e, _)) = self.km.current_key(sid) {
-                    return json!({ "epoch": e });
-                }
+                // (secure.js's 1.5 s wait fires at once in the trace: no state arrives meanwhile.)
+                ReadyStep::Refresh => self.refresh(sid),
             }
-            self.refresh(sid);
         }
-        let e: ReadyError = self.km.ready_error(sid);
-        json!({ "error": e.code() })
     }
 }
 
@@ -280,6 +264,9 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
         warnings: vec![],
         keys_changed: vec![],
         need_password: vec![],
+        servers: vec![],
+        dms: vec![],
+        e2ee_since: 0.0,
     };
     let events = seq["events"].as_array().unwrap();
     for (i, ev) in events.iter().enumerate() {
@@ -307,7 +294,7 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
         match ev["ev"].as_str().unwrap() {
             "start" | "directory" => {}
             "servers" => {
-                let servers = ev["servers"]
+                let servers: Vec<Server> = ev["servers"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -327,9 +314,47 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
                             .collect(),
                     })
                     .collect();
+                r.servers = servers.clone();
                 r.km.set_servers(servers);
             }
             "user" => r.km.user_update(&obj(&ev["user"])),
+            // app.js setUser for your own id.
+            "self" => r.km.own_update(&obj(&ev["user"])),
+            "e2ee" => {
+                r.e2ee_since = ev["at"].as_f64().unwrap();
+                r.km.set_e2ee_since(r.e2ee_since);
+            }
+            "restart" => {
+                // What the app stored, and S.me as it is; nothing of the session (keys, users, timers).
+                let me = r.km.me().clone();
+                let stored = Persisted::from_json(&r.km.export_state(), &bob.id).expect("the stored state reads back");
+                let mut km = KeyManager::new(&bob.id, bob.secret.clone(), Some(stored));
+                km.adopt_new_signing_key(
+                    &me,
+                    &bob.sign_public_key,
+                    bob.sign_key.clone(),
+                    &mut DeviceAccounts::default(),
+                )
+                .expect("own keys prove");
+                km.set_me(me);
+                if let Some(seed) = r.km.pq_seed().copied() {
+                    km.hold_pq_seed(Some(seed));
+                }
+                km.set_servers(r.servers.clone());
+                km.set_dms(r.dms.clone());
+                km.set_e2ee_since(r.e2ee_since);
+                r.km = km;
+                r.timers.clear();
+            }
+            "legacy" => {
+                let ok = r.km.legacy_allowed(
+                    ev["authorId"].as_str().unwrap(),
+                    ev["bot"].as_bool().unwrap(),
+                    ev["at"].as_f64().unwrap(),
+                    &mut r.dir,
+                );
+                out = json!({ "shown": ok });
+            }
             "accept" => out = json!(r.km.accept_keys(&obj(&ev["user"]), r.now)),
             "state" => {
                 let st = r.state(&ev["state"]);
@@ -347,7 +372,7 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
             }
             "ready" => out = r.ready(ev["sid"].as_str().unwrap()),
             "dms" => {
-                let dms = ev["dms"]
+                let dms: Vec<Dm> = ev["dms"]
                     .as_array()
                     .unwrap()
                     .iter()
@@ -356,6 +381,7 @@ fn replay(seq: &Value, bob: &common::Person) -> Result<usize, String> {
                         user_id: d["userId"].as_str().map(str::to_owned),
                     })
                     .collect();
+                r.dms = dms.clone();
                 r.km.set_dms(dms);
             }
             "dmWrite" => {

@@ -23,6 +23,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | A-1 | 51-56 `cleanKeys` | A publicKey/signPublicKey not spelled canonically (e2ee.js canonicalKey) counts as null. | `records::UserRecord::clean_keys` | trust.json, diff |
 | A-2 | 63-66 `mergeUser` | A record whose `id` differs from the one stored is ignored (the stored one is kept). | `records::merge_user` | unit `a2_record_for_another_id_is_ignored`, diff |
 | A-3 | 67-68 `mergeUser`, 59 | A whole record (has a `publicKey` field) that leaves out `keysReset`, `deleted` or `bot` clears that mark; a partial record keeps what was there. | `records::merge_user` | unit `a3_marks_only_while_set`, port (ported_held), diff |
+| A-5 | app.js 1570-1585 `setUser`/`OWN_KEYS`; secure.js 517-518 | A record of **you** the server pushes (user:update, a member list) never sets your keys: publicKey, signPublicKey, pqPublicKey and pqSig are dropped, the rest is merged into S.me (fields it leaves out, such as hasRecovery, recoveryStale and keysReset, stay as they were), and S.users[you] keeps S.me's keys. A new PQ key of yours comes only through a fetch checked with your proven signing key (ownPqChanged). | `KeyManager::own_update` (also what `user_update` does for your own id; FFI `KeyStore::own_update`). `set_me` is for the start-up record only. | units `a5_…`, diff (`self-push`, random `selfPush`) |
 | A-4 | 137, 590 `wrongAccount`/`sameAccount` | A fetched record for another id is never used (error `untrusted`). | `records::merge_user` + `KeyManager::lookup_user` (`LookupError::WrongAccount` → `untrusted`) | unit `a2_record_for_another_id_is_ignored`, port (ported_hardening) |
 
 ## B. People and trust
@@ -83,7 +84,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 
 | Id | secure.js | Rule | Rust | Tested |
 |---|---|---|---|---|
-| F-1 | 599-603 `rolledBack` | The server's current epoch is lower than one held: rolled back. | `pins::rolled_back` | unit `rollback_and_the_key_to_write_with`, port (ported_hardening), diff |
+| F-1 | 599-603 `rolledBack` | The server's current epoch is lower than one held: rolled back. A keyEpoch that is set but no valid epoch (-1, 2.5, text, above 2^53) is never "no key yet": compared raw (as secure.js does) it is a rollback when below an epoch held; nothing is written with it and no rotation is planned for it. Key entries with no valid epoch are dropped. | `pins::rolled_back`, `ServerKeyState::key_epoch_bad`, `KeyManager::rolled_back` | unit `rollback_and_the_key_to_write_with`, units `f1_…`, port (ported_hardening), diff (`rollback-negative`, random rollbacks to -1) |
 | F-2 | 604-609 `currentKey` | Write only with the current epoch, when no rotation is due, not rolled back, held, and not read-only (only a listed past key vouched for it). | `pins::current_epoch` | unit `rollback_and_the_key_to_write_with`, port (ported_hardening), diff |
 | F-3 | 614-616 | `held` list changes are reported (member list shields). | `Action::KeysChanged{held_changed}` | diff |
 | F-4 | 633 | A held epoch is skipped unless it is the current one and only read-only so far. | `KeyManager::apply_state` | diff |
@@ -100,6 +101,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | F-15 | 684 | `no_pq`: the server waits for the seed (looked at again when it arrives); PQ evidence. | `KeyManager::apply_state` | diff (no-seed sequences) |
 | F-16 | 689 | A current key that fails (not untrusted sharer) is reported once per session (`POST keys/bad`). | `pins::KeyRefusal::report_bad` + `Session::reported` | port (ported_hardening), diff |
 | F-17 | 692-696 | Then re-keeping, waiters, `onKeysChanged`, and maintain. | `KeyManager::apply_state` | diff |
+| F-18 | 116 `groupKeys` (in memory) | Group keys live for one session: after a restart every key comes again from the server and is checked again (F-6, F-9, F-10). The native app never stores them (`Persisted::servers` is `serde(skip)`). | `state::Persisted` | units `f6_f9_f10_…`, unit `schema_round_trip_and_refusals`, diff (`restart`, random `restart`) |
 
 ## G. Keeping copies for yourself (keepForMyself)
 
@@ -126,6 +128,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | H-9 | 780 | Failures are quiet for epoch/members/keys_unverified/limited. | `KeyManager::rotate_failed` | diff |
 | H-10 | 800 `mayMakeKey` | Held yourself: only in a server nobody else is in. | `KeyManager::may_make_key` | port (ported_held), diff |
 | H-11 | 803-805 | `rotate_too_soon`/`rate_limited` → no rotation from here for 60 s. | `Session::holds` | diff |
+| H-12 | 766-784 (maintain's job) | A key job's requests run in order and stop at the first that fails; then the job is over (job_done). | `run::JobRun` | diff (tests/diff.rs drives every `Action::Job` through `JobRun`) |
 
 ## I. Wrapping for members (wrapFor) and rotating
 
@@ -139,7 +142,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | I-6 | 851 | Not sent if the identity key listed for you is no longer the proven one. | `KeyManager::wrap_for` | port (ported_hardening) |
 | I-7 | 864-868 | Rotation: epoch = current + 1, a fresh key, to every member who isn't held back, with its key check. | `KeyManager::begin_rotate` | diff, port, exit criterion (reverse-keys) |
 | I-8 | 869-871 | `stale_keys` → refetch the others and try again in 500 ms; limited → hold 60 s. | `KeyManager::rotate_failed` | diff |
-| I-9 | 874-876 | Accepted: keep the key, note whom it deferred (local record, at most 200 entries), take the new state. | `KeyManager::rotate_done` | port (ported_pq), diff |
+| I-9 | 874-876 | Accepted: keep the key, note whom it deferred (local record, at most 200 entries), take the new state. **Native difference**: an epoch already held is never replaced (secure.js overwrites its in-memory copy; a server taking a rotation to an epoch it handed out before is rolling back). | `KeyManager::rotate_done` | port (ported_pq), units `i9_…`, diff |
 | I-10 | 879-888 `share` | Share the current key (or an owed one) with members not held back; nothing wrapped → nothing sent; `stale` → refetch and maintain in 500 ms. | `KeyManager::share_plan` / `share_done` | diff |
 
 ## J. Ready to write (ready)
@@ -147,7 +150,7 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | Id | secure.js | Rule | Rust | Tested |
 |---|---|---|---|---|
 | J-1 | 894-898 | No current key and you may not make one: `unverified`. | `KeyManager::ready_blocked` | port (ported_held), diff |
-| J-2 | 899-917 | Up to 4 tries: current key → done; rotation due and allowed → rotate now (limited/epoch/members errors wait); else refresh and wait for a state (1.5 s). A rollback after the first try stops. | `KeyManager::ready_rotate_due` / `begin_rotate` (the app runs the tries) | diff |
+| J-2 | 899-917 | Up to 4 tries: current key → done; rotation due and allowed → rotate now (limited/epoch/members errors wait); else refresh and wait for a state (1.5 s). A rollback after the first try stops. | `run::ReadyRun` (the loop itself, which the app drives; FFI `KeyStore::ready_next` / `ready_rotated` / `ready_wait_for_state`) over `KeyManager::ready_rotate_due` / `begin_rotate` | diff (tests/diff.rs drives `ReadyRun`), FFI unit |
 | J-3 | 918-935 | Then: waiting for the seed → `need_password`; rolled back → `rollback`; else `no-key` (a newcomer's key on its way when `since.epoch > keyEpoch`). | `KeyManager::ready_error` | diff, port (ported_hardening rollback, ported_held newcomer) |
 | J-4 | 940-944 `forceRotate` | Rotate now regardless of state. | `KeyManager::begin_rotate` | port (ported_hardening) |
 
@@ -157,7 +160,8 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 |---|---|---|---|---|
 | K-1 | 957-964 | No key for the epoch: pending; `pq` if this server waits for the seed; `before` if older than a held key (never arrives). | `KeyManager::group_key_for_reading` | diff |
 | K-2 | 966-976 | Signature checked against keysOf(author, 's', at); verified only for `now`/`pinned`; `keyNote` otherwise. | `KeyManager::open_group` | diff, port (ported_hardening) |
-| K-3 | 986-991 `openLegacy` | A plaintext message is shown only from the news bot or a bot account, or when dated before E2EE began; never verified. | `KeyManager::legacy_allowed` | units `k3_…` |
+| K-3 | 986-991 `openLegacy` | A plaintext message is shown only from the news bot or a bot account, or when dated before E2EE began; never verified. | `KeyManager::legacy_allowed` | units `k3_…`, diff (`legacy`, random `legacy`) |
+| K-7 | 1003-1007 `loadBotAuthor`, 1011-1013, 1022-1025 | A plaintext post marked as a bot's whose author this device hasn't loaded (a channel webhook's account, a bot removed since) has its author looked up first, so it is judged as a bot's; the same for the plaintext message a reply quotes (1012, 1024 `openLegacy(m.reply)`). A big quote (1024) is shown from the original, no decision. | `KeyManager::legacy_allowed` (takes the `Directory`; the caller uses it for a message and for a quoted reply alike) | units `k7_…`, diff (`legacy`, incl. a quoted reply) |
 | K-4 | 1017-1020 | A decrypt that raced a new key is retried (generation). | `KeyManager::generation` | units `k4_n1_…` |
 | K-5 | 1282-1296, 1342-1357 | Tags and backgrounds (group): same key lookup; only `now`/`pinned` signers count. | **not built** | **gap**: tags and backgrounds aren't opened by cindrly-keys yet (cindrly-crypto has the formats); the rule is the same signer test as K-2 |
 | K-6 | 1298-1302, 1359-1363 | Tags and backgrounds (DM): only in a DM this device has, only with `now`/`pinned` keys. | **not built** | **gap**: as K-5, for DMs (`dm_keys` is the key lookup they will use) |
@@ -217,18 +221,25 @@ Rule ids (P-xx) are used in the Rust doc comments and test names.
 | 20-46 `cleanPoll`, `cleanLook`, 99-115 `linksIn`/`bindIn`/`photoIn`, 974 `cleanFiles`/`cleanX` | Payload filters for display | Rendering/security filters: `cindrly-render` (M1/M4) and `cindrly-crypto::binding`. They don't decide trust. |
 | 74-89 `callRefusedText`, `noSafetyNumbersText` | UI text | App strings (M4); the reasons they map are M-5's `why` values. |
 | 543-554 `prefetchPq`, 856-858 `refreshUsers` | Batching requests | Network scheduling; the app answers the manager's lookups ahead of time (`Directory`; `Action::RefreshUsers`, `Action::CheckPqSoon`). |
-| 735-742 `waitForState`, timers | Waiting | The app's event loop; the manager returns `ScheduleBackup` / `ScheduleMaintain`, and the app runs ready()'s tries (`ready_blocked`, `ready_rotate_due`, `begin_rotate`, `ready_error`). |
+| 735-742 `waitForState`, timers | Waiting | The app's event loop; the manager returns `ScheduleBackup` / `ScheduleMaintain`, and ready()'s tries are `run::ReadyRun`, which says when to wait (`wait_for_state`). |
 | 1238-1248 `decryptAttachment` | Legacy DM file keys | Which keys to try is L-10 (`dm_keys`); the decryption is cindrly-crypto. |
 | 1372-1373 `sdpText`/`signSdp` | Signing an SDP | cindrly-crypto (`channel::voice_sdp_text`, `sign::sign`). |
 
 ## Coverage as built (M2)
 
-- **Differential**: 21 targeted sequences (261 events, one or more per rule group) and 500 seeded random sequences
-  (11 920 events) decide exactly as the real secure.js, event by event: every request, warning, key state, held epoch,
-  current key, ready() result, DM and channel verdict and call-handshake verdict. Breaking one rule on purpose (the
+- **Differential**: 25 targeted sequences (344 events, one or more per rule group) and 500 seeded random sequences
+  (12 336 events) decide exactly as the real secure.js, event by event: every request, warning, key state, held epoch,
+  current key, ready() result, DM and channel verdict, plaintext verdict and call-handshake verdict. The runs include
+  pushes of your own record (A-5), device restarts from the stored state (F-18) and keyEpoch -1 (F-1). ready() and
+  key jobs run through the crate's own `run::ReadyRun` and `run::JobRun`, the loops the app drives. Making
+  `own_update` replace S.me again fails the `self-push` sequence. Breaking one rule on purpose (the
   share wait, and the stale-recovery condition of F-14) made 166 random and 1 targeted sequence fail.
 - **Ported**: 42 tests in `tests/ported_*.rs` (call-handshake, crypto-hardening, keys-reset-hardening, join-history,
-  pq-keys, keys-lead), plus 6 in `tests/units.rs` and 24 unit tests in `src/`.
+  pq-keys, keys-lead), plus 11 in `tests/units.rs` and 25 unit tests in `src/`.
+- **Stored state** (`state::Persisted::from_json`): a schema that is missing, not a whole number in 1..=SCHEMA_VERSION
+  (checked, never wrapped round), or any trust record missing (pins, own_pq_pin, dm_pq, dm_peers, deferred) is refused
+  with an error, never loaded as "nothing trusted": the app has to tell the user trust was reset (unit
+  `a_state_without_its_schema_or_its_trust_records_is_refused`).
 - **Exit criterion**: `apps/vectors/reverse-keys.mjs` (run by `reverse.sh`).
 
 Rules or branches not covered, and why:

@@ -192,12 +192,15 @@ async function runSequence(name, seed, script) {
   const mePq = meMode !== 'none';
   await setPerson(ME, bob, { pq: mePq });
   for (const n of ['alice', 'carol', 'dave']) await setPerson(n, people[n]);
+  // A channel webhook's bot account (no keys), which this device never loads unless a post of it needs judging.
+  dir.hook = { id: 'hook', username: 'hook', bot: true };
   const me = { id: ME, username: ME, publicKey: bob.publicKey, signPublicKey: bob.signPublicKey,
     ...(mePq ? { pqPublicKey: bob.pqPublicKey, pqSig: pqDir[ME].pqSig } : {}), ...(meMode === 'stale' ? { hasRecovery: true, recoveryStale: true } : {}) };
   S.me = me;
   S.signKey = bob.sign;
   S.pqSeed = meMode === 'none' || meMode === 'noSeed' ? null : unb64(bob.pqSeed);
-  const sec = createSecure({ S, onKeyWarning: (u) => warnings.push(u.id), onKeysChanged: (sid, added, heldChanged) => keysChanged.push([sid, added, heldChanged]), onNeedPassword: (w) => pwNeeds.push(w) });
+  const hooks = { onKeyWarning: (u) => warnings.push(u.id), onKeysChanged: (sid, added, heldChanged) => keysChanged.push([sid, added, heldChanged]), onNeedPassword: (w) => pwNeeds.push(w) };
+  let sec = createSecure({ S, ...hooks });
 
   const trace = { name, seed, meMode, me, events: [] };
   const appServers = () => Object.values(servers).map((m) => ({ id: m.id, memberIds: [...m.appMembers], channels: [{ id: `v-${m.id}`, type: 'voice' }, { id: `c-${m.id}`, type: 'text' }] }));
@@ -317,10 +320,12 @@ async function runSequence(name, seed, script) {
       m.backups = r.chance(0.5) ? m.members.filter((u) => u !== x).slice(0, 2) : [];
       await push(sid);
     },
-    async rollback(sid) {
+    // F-1: an older epoch than one held, or one that is no epoch at all (-1: secure.js compares the raw value).
+    async rollback(sid, how = r.pick(['older', 'older', 'negative'])) {
       const m = servers[sid];
       if (m.keyEpoch < 2) return moves.state(sid);
-      await step({ ev: 'state', sid, state: { ...stateFor(sid, true), keyEpoch: m.keyEpoch - 1 } }, () => sec.applyState({ ...stateFor(sid, false), keyEpoch: m.keyEpoch - 1 }));
+      const over = how === 'negative' ? { keyEpoch: -1, needsRotation: false } : { keyEpoch: m.keyEpoch - 1 };
+      await step({ ev: 'state', sid, state: { ...stateFor(sid, true), ...over } }, () => sec.applyState({ ...stateFor(sid, false), ...over }));
     },
     async owedFor(sid, x = r.pick(others(sid))) {
       const m = servers[sid];
@@ -407,6 +412,44 @@ async function runSequence(name, seed, script) {
       const sig = how === 'none' ? '' : await E.sign(how === 'forged' ? people.mallory.sign : p.sign, `hearth-voice|${rm}|${from}|${ME}|${desc.type}|${desc.sdp}`);
       await step({ ev: 'sdp', room: rm, from, kind: desc.type, sdp: desc.sdp, sig }, () => sec.checkSdp(rm, from, desc, sig));
     },
+    // A-5: the server pushes a record of you (user:update): app.js setUser drops your keys from it and merges the
+    // rest into S.me. publicUser's shape has no pqPublicKey, pqSig, hasRecovery or recoveryStale; it may name keys
+    // the server chose ('swap'), or change the recovery marks ('marks').
+    async selfPush(how = r.pick(['plain', 'swap', 'marks'])) {
+      const u = { id: ME, username: 'bob', publicKey: bob.publicKey, signPublicKey: bob.signPublicKey, ...(dir[ME].pq ? { pq: dir[ME].pq } : {}) };
+      if (how === 'swap') { u.publicKey = people.mallory.publicKey; u.signPublicKey = people.mallory.signPublicKey; u.pqPublicKey = people.alice.pqPublicKey; u.pqSig = 'AAAA'; }
+      if (how === 'marks') { u.hasRecovery = true; u.recoveryStale = r.chance(0.5); }
+      await step({ ev: 'self', user: u }, async () => {
+        const rest = { ...u };
+        for (const k of ['publicKey', 'signPublicKey', 'pqPublicKey', 'pqSig']) delete rest[k];
+        S.users[ME] = mergeUser(S.users[ME], { ...rest, publicKey: S.me.publicKey, signPublicKey: S.me.signPublicKey });
+        S.me = mergeUser(S.me, rest);
+      });
+    },
+    // The app restarts: secure.js starts again with what localStorage kept (and S.me as it is), nothing in memory.
+    async restart() {
+      await step({ ev: 'restart' }, async () => {
+        timers = [];
+        S.users = {};
+        syncServers();
+        S.dms = dms.map((d) => ({ ...d }));
+        sec = createSecure({ S, ...hooks });
+      });
+    },
+    // K-3/K-7: a plaintext post (or one a reply quotes): from a webhook's bot account this device never loaded, a
+    // member who isn't a bot, or the news bot; marked as a bot's or not; dated before or after encryption began.
+    async legacy(sid, author = r.pick(['hook', 'hook', 'alice', 'newsbot00000000000001']), bot = r.chance(0.8), late = r.chance(0.7), reply = r.chance(0.3)) {
+      const at = late ? now : now - 3600000;
+      await step({ ev: 'legacy', authorId: author, bot, at }, async () => {
+        const plain = { authorId: author, bot, createdAt: at, content: 'plain', legacy: true };
+        const msg = reply
+          ? { serverId: sid, channelId: `c-${sid}`, authorId: 'alice', ciphertext: 'c2:x', createdAt: now, reply: { ...plain, legacy: undefined } }
+          : { serverId: sid, channelId: `c-${sid}`, ...plain };
+        await sec.decryptChannelMessage(msg);
+        const o = reply ? msg.reply.dec : msg.dec;
+        return { shown: !o.error };
+      });
+    },
     async wait(ms = r.pick([1000, 30000, 61000])) { now += ms; await step({ ev: 'tick' }, async () => { const t = timers; timers = []; for (const x of t) x.fn(); }); },
   };
 
@@ -416,6 +459,8 @@ async function runSequence(name, seed, script) {
   await pushServers();
   await pushDms();
   for (const id of script.known || ['alice', 'carol', 'dave']) await userPush(id);
+  // K-3: when this device first heard the server switched on end-to-end encryption.
+  await step({ ev: 'e2ee', at: now - 60000 }, async () => { S.e2eeSince = now - 60000; });
   if (script.moves) {
     for (const [mv, ...a] of script.moves) {
       if (typeof mv === 'function') await mv({ servers, dir, people, now: () => now, setNow: (t) => { now = t; } });
@@ -426,13 +471,13 @@ async function runSequence(name, seed, script) {
     if (r.chance(0.7)) for (const sid of sids) { const f = r.pick(others(sid)); if (f) await otherKey(sid, f, r.chance(0.8) ? 'ok' : 'w1'); }
     for (const sid of sids) await push(sid);
     const n = 8 + r.int(14);
-    const weights = [['otherRotate', 4], ['kick', 3], ['join', 3], ['hold', 2], ['lead', 2], ['rollback', 1], ['owedFor', 1], ['history', 1], ['keyChange', 2], ['pqBreak', 1], ['user', 2], ['accept', 2], ['tick', 3], ['ready', 3], ['refuse', 1], ['wait', 1], ['state', 1], ['dmWrite', 3], ['dmOpen', 3], ['dmRelabel', 1], ['msg', 3], ['sdp', 2]];
+    const weights = [['otherRotate', 4], ['kick', 3], ['join', 3], ['hold', 2], ['lead', 2], ['rollback', 1], ['owedFor', 1], ['history', 1], ['keyChange', 2], ['pqBreak', 1], ['user', 2], ['accept', 2], ['tick', 3], ['ready', 3], ['refuse', 1], ['wait', 1], ['state', 1], ['dmWrite', 3], ['dmOpen', 3], ['dmRelabel', 1], ['msg', 3], ['sdp', 2], ['selfPush', 1], ['restart', 1], ['legacy', 1]];
     const total = weights.reduce((a, [, w]) => a + w, 0);
     for (let i = 0; i < n; i++) {
       let x = r.int(total);
       const [mv] = weights.find(([, w]) => (x -= w) < 0);
       const sid = r.pick(sids);
-      if (['otherRotate', 'kick', 'join', 'hold', 'lead', 'rollback', 'owedFor', 'history', 'ready', 'state', 'msg'].includes(mv)) await moves[mv](sid);
+      if (['otherRotate', 'kick', 'join', 'hold', 'lead', 'rollback', 'owedFor', 'history', 'ready', 'state', 'msg', 'legacy'].includes(mv)) await moves[mv](sid);
       else await moves[mv]();
     }
   }
@@ -475,6 +520,16 @@ const T = [
   ['dm-no-seed', { meMode: 'noSeed', moves: [['dmWrite', 'alice', false], ['dmWrite', 'dave', false], ['dmOpen', 'alice', 'd3']] }],
   // K: channel messages: verified, by a key from before a reset, forged, or at an epoch never handed out.
   ['messages', { meMode: 'seed', moves: [['otherRotate', 's1', 'alice', 'ok'], ['msg', 's1', 'alice', 'ok'], ['msg', 's1', 'carol', 'forged'], ['msg', 's1', 'carol', 'unknown'], ['keyChange', 'alice', true], ['msg', 's1', 'alice', 'old'], ['msg', 's1', 'alice', 'ok'], ['accept', 'alice'], ['msg', 's1', 'alice', 'ok']] }],
+  // A-5: pushes of your own record never change your keys (a listed PQ key stays yours, a server-chosen identity key
+  // is ignored) and leave the sticky marks they don't name as they were.
+  ['self-push', { meMode: 'stale', moves: [['otherRotate', 's1', 'alice', 'w1'], ['selfPush', 'plain'], ['otherRotate', 's1', 'alice', 'ok'], ['selfPush', 'swap'], ['dmWrite', 'alice', false], ['kick', 's1', 'carol'], ['lead', 's1', 'bob'], ['ready', 's1'], ['selfPush', 'marks'], ['otherRotate', 's1', 'alice', 'w1']] }],
+  // Group keys live for one session: after a restart they come again from the server and are checked again (F-6,
+  // F-9, F-10): alice's unaccepted key change makes her an untrusted sharer of the very key held before.
+  ['restart', { meMode: 'stale', moves: [['otherRotate', 's1', 'alice', 'w1'], ['ready', 's1'], ['restart'], ['state', 's1'], ['ready', 's1'], ['keyChange', 'alice', true], ['restart'], ['state', 's1'], ['ready', 's1'], ['msg', 's1', 'alice', 'ok']] }],
+  // F-1: a keyEpoch of -1 below the epochs held: a rollback, never "no key yet".
+  ['rollback-negative', { meMode: 'seed', moves: [['otherRotate', 's1', 'alice', 'ok'], ['otherRotate', 's1', 'carol', 'ok'], ['rollback', 's1', 'negative'], ['ready', 's1'], ['tick']] }],
+  // K-3/K-7: plaintext posts: a webhook bot this device never loaded (and in a quoted reply), a member, the news bot.
+  ['legacy', { meMode: 'seed', moves: [['legacy', 's1', 'hook', true, true, false], ['legacy', 's1', 'alice', true, true, false], ['legacy', 's1', 'alice', false, false, false], ['legacy', 's1', 'newsbot00000000000001', true, true, false], ['legacy', 's1', 'hook', false, true, false], ['restart'], ['legacy', 's1', 'hook', true, true, true]] }],
   // M: call handshakes.
   ['calls', { meMode: 'seed', moves: [['sdp', 'alice', 'dm', 'ok'], ['sdp', 'alice', 'voice', 'ok'], ['sdp', 'alice', 'text', 'ok'], ['sdp', 'alice', 'voice', 'forged'], ['sdp', 'bob', 'voice', 'ok'], ['sdp', 'carol', 'voice', 'none'], ['sdp', 'carol', 'voice', 'ok'], ['keyChange', 'carol', true], ['sdp', 'carol', 'voice', 'ok'], ['sdp', 'dave', 'nowhere', 'ok']] }],
 ];
