@@ -9,6 +9,7 @@ pub mod channel;
 pub mod group;
 pub mod kdf;
 pub mod keys;
+pub mod trust;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 
