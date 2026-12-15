@@ -8,9 +8,10 @@
 //! `*_done` / `*_failed` calls. It persists [`KeyStore::export_state`] (no secrets in it) and hands it back to
 //! [`KeyStore::new`] on the next start.
 
+use cindrly_crypto::safety::{self, PersonKeys};
 use cindrly_keys::own::DeviceAccounts;
 use cindrly_keys::pins::PqKeyRecord;
-use cindrly_keys::records::{Json, UserRecord};
+use cindrly_keys::records::{self, Json, UserRecord};
 use cindrly_keys::run::{ReadyRun, ReadyStep};
 use cindrly_keys::state::ServerKeyState;
 use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Persisted, Server};
@@ -349,43 +350,242 @@ impl KeyStore {
         self.km.export_state()
     }
 
-    // M4 display queries (spec §8.3). SHELL phase A: final signatures with stub bodies; package TRUST fills them.
+    // M4 (spec §8.3, §8.6): display queries and the KeyRunner's extra entry points. Package TRUST.
 
     /// The 12 groups of 5 digits of the safety number with `user_id`, from this device's proven own keys and their
-    /// pinned keys. Err (the web's sentence) when own keys are not proven yet or nothing is pinned for them.
+    /// current record (yours with yourself). Err (the web's sentence) when own keys are not proven yet, when this
+    /// device has no record of them, or when the server lists no key for them.
     #[frb(sync)]
     pub fn safety_number(&self, user_id: String) -> Result<Vec<String>, String> {
-        let _ = user_id;
-        Err("not built yet".into())
+        let (e, s) = self.km.own_keys().ok_or_else(|| OWN_NOT_PROVEN.to_owned())?;
+        let own = PersonKeys { public_key: e, sign_public_key: Some(s) };
+        if user_id == self.km.my_id() {
+            return Ok(safety::safety_number(&own, &own).to_vec());
+        }
+        let u = self.km.user(&user_id).ok_or_else(|| NO_RECORD.to_owned())?;
+        if let Some(none) = no_safety_numbers_text(u, &user_id) {
+            return Err(none);
+        }
+        let theirs = PersonKeys {
+            public_key: str_of(u, "publicKey").unwrap_or_default(),
+            sign_public_key: str_of(u, "signPublicKey"),
+        };
+        Ok(safety::safety_number(&own, &theirs).to_vec())
+    }
+
+    /// Everything the safety-number screen (S1) shows about `user_id`, decided here: the numbers, whether their key
+    /// changed, whether you may vouch for them (app.js openSafetyNumber), and the notes it adds. Err as
+    /// [`Self::safety_number`].
+    #[frb(sync)]
+    pub fn safety_view(&mut self, user_id: String, now_ms: f64) -> Result<SafetyView, String> {
+        let groups = self.safety_number(user_id.clone())?;
+        let me = self.km.my_id().to_owned();
+        let me_awaiting = records::awaiting_verify(Some(self.km.me()));
+        if user_id == me {
+            return Ok(SafetyView { groups, changed: false, vouch: false, made_the_link: false, me_awaiting });
+        }
+        let u = self.km.user(&user_id).cloned().unwrap_or_default();
+        let changed = self.km.key_changed(&u, now_ms);
+        let awaiting = records::awaiting_verify(Some(&u));
+        let made_the_link = awaiting && str_of(&u, "keysResetBy") == Some(me.as_str());
+        let vouch = awaiting && !me_awaiting && !made_the_link;
+        Ok(SafetyView { groups, changed, vouch, made_the_link, me_awaiting })
+    }
+
+    /// "Numbers match" on the safety-number screen for `user_id`'s current record (secure.js acceptKeys). False when
+    /// there was nothing to accept. The servers you share with them should be maintained afterwards (app.js does).
+    #[frb(sync)]
+    pub fn accept_user(&mut self, user_id: String, now_ms: f64) -> bool {
+        let Some(u) = self.km.user(&user_id).cloned() else { return false };
+        self.km.accept_keys(&u, now_ms)
     }
 
     /// Their keys came from a reset without the recovery key and nobody vouched yet ("Not verified").
     #[frb(sync)]
     pub fn awaiting_verify(&self, user_id: String) -> bool {
-        let _ = user_id;
-        false
+        if user_id == self.km.my_id() {
+            return records::awaiting_verify(Some(self.km.me()));
+        }
+        records::awaiting_verify(self.km.user(&user_id))
     }
 
     /// This device holds back the server key from `user_id` in `server_id` until they are verified.
     #[frb(sync)]
     pub fn held_back(&self, server_id: String, user_id: String) -> bool {
-        let _ = (server_id, user_id);
-        false
+        self.km.held_back(&server_id, &user_id)
     }
 
     /// `user_id` is held (waiting for verification) in `server_id`.
     #[frb(sync)]
     pub fn is_held(&self, server_id: String, user_id: String) -> bool {
-        let _ = (server_id, user_id);
-        false
+        self.km.is_held(&server_id, &user_id)
     }
 
-    /// How this device stands with `user_id`'s keys.
+    /// How this device stands with `user_id`'s keys (yourself: always Ok).
     #[frb(sync)]
-    pub fn user_trust(&self, user_id: String) -> super::trust::UserTrust {
-        let _ = user_id;
-        super::trust::UserTrust::Unverified
+    pub fn user_trust(&mut self, user_id: String, now_ms: f64) -> super::trust::UserTrust {
+        use super::trust::UserTrust;
+        if user_id == self.km.my_id() {
+            return UserTrust::Ok;
+        }
+        let Some(u) = self.km.user(&user_id).cloned() else { return UserTrust::Unverified };
+        if self.km.key_changed(&u, now_ms) {
+            return UserTrust::KeyChanged;
+        }
+        if records::awaiting_verify(Some(&u)) {
+            return UserTrust::AwaitingVerify;
+        }
+        match self.km.state.pins.pins.get(&user_id) {
+            Some(p) if p.verified => UserTrust::Ok,
+            _ => UserTrust::Unverified,
+        }
     }
+
+    /// Own safety (S10): whether this device proved your keys, your key fingerprint, how many people are pinned and
+    /// who has a key change not accepted yet (among the people this session has records of).
+    #[frb(sync)]
+    pub fn trust_summary(&mut self, now_ms: f64) -> TrustSummary {
+        let own = self.km.own_keys().map(|(e, s)| (e.to_owned(), s.to_owned()));
+        let fingerprint =
+            own.as_ref().map(|(e, s)| safety::key_fingerprint(&PersonKeys { public_key: e, sign_public_key: Some(s) }));
+        let me = self.km.my_id().to_owned();
+        let pins = &self.km.state.pins.pins;
+        let pinned = pins.keys().filter(|id| **id != me).count() as u32;
+        let verified = pins.iter().filter(|(id, p)| **id != me && p.verified).count() as u32;
+        let ids: Vec<String> = pins.keys().filter(|id| **id != me).cloned().collect();
+        let mut changed = vec![];
+        for id in ids {
+            let Some(u) = self.km.user(&id).cloned() else { continue };
+            if self.km.key_changed(&u, now_ms) {
+                changed.push(id);
+            }
+        }
+        TrustSummary { own_proven: own.is_some(), fingerprint, pinned, verified, changed }
+    }
+
+    /// Takes this account's signing key (PKCS#8, as the secure store keeps it) for `me_json`, the start-up's record
+    /// of you, after proving it here: your identity key must own the listed identity key and the signing key must sign
+    /// for you (secure.js proveOwnKeys, C-9/C-10). Your record as it may be used (S.me) is set and returned.
+    #[frb(sync)]
+    pub fn adopt_signing_key(&mut self, me_json: String, sign_pkcs8: Vec<u8>) -> Result<String, String> {
+        let me = object(&me_json)?;
+        let key = cindrly_crypto::group::signing_key_from_pkcs8(&sign_pkcs8).map_err(|e| e.to_string())?;
+        let spk = cindrly_crypto::group::sign_public_key_b64(&key);
+        if str_of(&me, "signPublicKey").is_some_and(|s| s != spk) {
+            return Err("own_key_mismatch".into());
+        }
+        let mut accounts = DeviceAccounts::default();
+        let proven = self.km.adopt_new_signing_key(&me, &spk, key, &mut accounts).map_err(|e| match e {
+            cindrly_keys::own::OwnKeyError::Mismatch => "own_key_mismatch".to_owned(),
+            cindrly_keys::own::OwnKeyError::OtherAccount => "other_account".to_owned(),
+        })?;
+        self.km.set_me(proven.clone());
+        Ok(Value::Object(proven).to_string())
+    }
+
+    /// The key for reading (and writing) what was written in `epoch` of `server_id`, if this device holds it. Group
+    /// keys are session-only: never stored.
+    #[frb(sync)]
+    pub fn group_key(&self, server_id: String, epoch: u64) -> Option<Vec<u8>> {
+        match self.km.group_key_for_reading(&server_id, epoch) {
+            cindrly_keys::manager::Reading::Key(k) => Some(k.to_vec()),
+            _ => None,
+        }
+    }
+
+    /// The lookups the last calls needed and the app had not answered yet (GET /users/:id, the post-quantum key
+    /// lookups), cleared by this call: fetch them, answer with [`Self::serve_user`] / [`Self::serve_pq_key`], then
+    /// call again what needed them.
+    #[frb(sync)]
+    pub fn take_missing(&mut self) -> MissingLookups {
+        MissingLookups {
+            users: std::mem::take(&mut self.dir.missing_users).into_iter().collect(),
+            pq: std::mem::take(&mut self.dir.missing_pq).into_iter().collect(),
+        }
+    }
+
+    /// POST /users/pq-keys answered (`keys_json`: its `keys` object, by user id): whoever is not in it has no key
+    /// listed.
+    #[frb(sync)]
+    pub fn serve_pq_batch(&mut self, keys_json: String) -> Result<(), String> {
+        for (id, r) in object(&keys_json)? {
+            if let Value::Object(_) = r {
+                self.serve_pq_key(id, r.to_string())?;
+            }
+        }
+        self.dir.batch_answered = true;
+        Ok(())
+    }
+
+    /// A RefreshUsers action's answer (GET /users/:id): merged when it is the account asked for. False when the
+    /// record answered for another account.
+    #[frb(sync)]
+    pub fn user_fetched(&mut self, user_id: String, user_json: String) -> Result<bool, String> {
+        let u = object(&user_json)?;
+        self.dir.users.insert(user_id.clone(), u.clone());
+        Ok(self.km.user_fetched(&user_id, &u))
+    }
+
+    /// The servers whose member list includes `user_id` (to maintain after accepting their keys).
+    #[frb(sync)]
+    pub fn servers_with(&self, user_id: String) -> Vec<String> {
+        self.km.servers_with(&user_id)
+    }
+}
+
+/// The web's sentences for S1's errors.
+const OWN_NOT_PROVEN: &str = "Your own keys haven\u{2019}t been checked on this device yet, so there are no safety \
+                              numbers to compare. Reload the page.";
+const NO_RECORD: &str = "Couldn\u{2019}t load their keys. Try again in a moment.";
+
+fn str_of<'a>(u: &'a Json, k: &str) -> Option<&'a str> {
+    u.get(k).and_then(Value::as_str).filter(|s| !s.is_empty())
+}
+
+/// secure.js noSafetyNumbersText(user, name), with the name filled in by the app ({name}).
+fn no_safety_numbers_text(u: &Json, _id: &str) -> Option<String> {
+    if str_of(u, "publicKey").is_some() {
+        return None;
+    }
+    Some(if u.get("deleted").is_some_and(|d| d.as_bool() == Some(true)) {
+        "This account was deleted, so there are no safety numbers to compare.".to_owned()
+    } else {
+        "The server lists no security key for {name}, so there are no safety numbers to compare. Calls with them \
+         stay blocked until it lists their key again."
+            .to_owned()
+    })
+}
+
+/// [`KeyStore::safety_view`]'s answer.
+pub struct SafetyView {
+    /// The 12 groups of 5 digits.
+    pub groups: Vec<String>,
+    /// Their keys are not the ones pinned: "Security key changed", "Numbers match — trust new key".
+    pub changed: bool,
+    /// They wait to be verified and you may vouch: "Numbers match — verify and share keys" (then POST
+    /// /users/:id/keys/verify).
+    pub vouch: bool,
+    /// Their keys came from a reset link you made: someone else has to verify them.
+    pub made_the_link: bool,
+    /// You wait to be verified yourself.
+    pub me_awaiting: bool,
+}
+
+/// [`KeyStore::trust_summary`]'s answer.
+pub struct TrustSummary {
+    pub own_proven: bool,
+    /// Your key fingerprint (10 groups of 4 hex digits) when proven.
+    pub fingerprint: Option<String>,
+    pub pinned: u32,
+    pub verified: u32,
+    /// People whose key changed and isn't accepted.
+    pub changed: Vec<String>,
+}
+
+/// [`KeyStore::take_missing`]'s answer.
+pub struct MissingLookups {
+    pub users: Vec<String>,
+    pub pq: Vec<String>,
 }
 
 /// [`KeyStore::pinned_keys`]'s answer: base64 SPKI keys.
@@ -467,5 +667,103 @@ mod tests {
         assert_eq!(ks.km.me()["publicKey"], serde_json::json!(pk));
         assert_eq!(ks.km.me()["hasRecovery"], serde_json::json!(true));
         assert_eq!(ks.km.me()["username"], serde_json::json!("new"));
+    }
+
+    fn person() -> (SecretKey, p256::ecdsa::SigningKey) {
+        (SecretKey::random(&mut OsRng), p256::ecdsa::SigningKey::random(&mut OsRng))
+    }
+
+    fn record(id: &str, p: &(SecretKey, p256::ecdsa::SigningKey)) -> Value {
+        serde_json::json!({ "id": id, "username": id, "publicKey": public_key_b64(&p.0.public_key()),
+                            "signPublicKey": sign_public_key_b64(&p.1) })
+    }
+
+    #[test]
+    fn safety_numbers_need_proven_own_keys_and_follow_key_changes() {
+        use p256::pkcs8::EncodePrivateKey;
+        let me = person();
+        let der = cindrly_crypto::identity::pkcs8_der(&me.0);
+        let mut ks = KeyStore::new("ua".into(), der.to_vec(), None).unwrap();
+        let bob = person();
+        ks.user_update(record("ub", &bob).to_string(), 1.0).unwrap();
+        assert_eq!(ks.safety_number("ub".into()).unwrap_err(), OWN_NOT_PROVEN, "own keys not proven yet");
+        assert!(!ks.trust_summary(1.0).own_proven);
+        // A signing key that isn't the one listed is refused; the right one is proven here.
+        let wrong = p256::ecdsa::SigningKey::random(&mut OsRng);
+        let wrong_der = wrong.to_pkcs8_der().unwrap().as_bytes().to_vec();
+        assert!(ks.adopt_signing_key(record("ua", &me).to_string(), wrong_der).is_err());
+        let sign_der = me.1.to_pkcs8_der().unwrap().as_bytes().to_vec();
+        ks.adopt_signing_key(record("ua", &me).to_string(), sign_der).unwrap();
+        let groups = ks.safety_number("ub".into()).unwrap();
+        assert_eq!(groups.len(), 12);
+        assert!(groups.iter().all(|g| g.len() == 5 && g.chars().all(|c| c.is_ascii_digit())));
+        // Bob's side gives the same numbers.
+        let own = record("ua", &me);
+        let theirs = record("ub", &bob);
+        let k =
+            |v: &Value| (v["publicKey"].as_str().unwrap().to_owned(), v["signPublicKey"].as_str().unwrap().to_owned());
+        let (a, b) = (k(&own), k(&theirs));
+        let want = safety::safety_number(
+            &PersonKeys { public_key: &b.0, sign_public_key: Some(&b.1) },
+            &PersonKeys { public_key: &a.0, sign_public_key: Some(&a.1) },
+        );
+        assert_eq!(groups, want.to_vec());
+        let v = ks.safety_view("ub".into(), 1.0).unwrap();
+        assert!(!v.changed && !v.vouch && !v.me_awaiting);
+        assert_eq!(ks.user_trust("ub".into(), 1.0), crate::api::trust::UserTrust::Unverified);
+        // Accepting pins them as verified.
+        assert!(ks.accept_user("ub".into(), 2.0));
+        assert_eq!(ks.user_trust("ub".into(), 2.0), crate::api::trust::UserTrust::Ok);
+        // Their key changes: warned once, "Key changed" until accepted again.
+        let mallory = person();
+        let acts = ks.user_update(record("ub", &mallory).to_string(), 3.0).unwrap();
+        assert!(acts.contains("keyWarning"), "{acts}");
+        assert_eq!(ks.user_trust("ub".into(), 3.0), crate::api::trust::UserTrust::KeyChanged);
+        assert!(ks.safety_view("ub".into(), 3.0).unwrap().changed);
+        assert_eq!(ks.trust_summary(3.0).changed, vec!["ub".to_owned()]);
+        assert!(ks.accept_user("ub".into(), 4.0));
+        assert_eq!(ks.user_trust("ub".into(), 4.0), crate::api::trust::UserTrust::Ok);
+        let sum = ks.trust_summary(4.0);
+        assert!(sum.own_proven && sum.fingerprint.is_some() && sum.changed.is_empty());
+        assert_eq!((sum.pinned, sum.verified), (1, 1));
+        // Your own number, and someone this device has no record of.
+        assert_eq!(ks.safety_number("ua".into()).unwrap().len(), 12);
+        assert_eq!(ks.safety_number("uz".into()).unwrap_err(), NO_RECORD);
+        assert_eq!(ks.user_trust("ua".into(), 4.0), crate::api::trust::UserTrust::Ok);
+    }
+
+    #[test]
+    fn reset_keys_are_awaiting_verify_and_vouchable() {
+        let me = person();
+        let der = cindrly_crypto::identity::pkcs8_der(&me.0);
+        let mut ks = KeyStore::new("ua".into(), der.to_vec(), None).unwrap();
+        use p256::pkcs8::EncodePrivateKey;
+        ks.adopt_signing_key(record("ua", &me).to_string(), me.1.to_pkcs8_der().unwrap().as_bytes().to_vec()).unwrap();
+        let mut bob = record("ub", &person());
+        bob["keysReset"] = Value::Bool(true);
+        ks.user_update(bob.to_string(), 1.0).unwrap();
+        assert!(ks.awaiting_verify("ub".into()));
+        assert_eq!(ks.user_trust("ub".into(), 1.0), crate::api::trust::UserTrust::AwaitingVerify);
+        assert!(ks.safety_view("ub".into(), 1.0).unwrap().vouch);
+        ks.set_servers(r#"[{"id":"s1","memberIds":["ua","ub"],"channels":[]}]"#.into()).unwrap();
+        assert!(ks.is_held("s1".into(), "ub".into()) && ks.held_back("s1".into(), "ub".into()));
+        assert!(!ks.held_back("s1".into(), "ua".into()));
+        assert_eq!(ks.servers_with("ub".into()), vec!["s1".to_owned()]);
+        // A reset link this account made: someone else vouches.
+        bob["keysResetBy"] = Value::String("ua".into());
+        ks.user_update(bob.to_string(), 1.0).unwrap();
+        let v = ks.safety_view("ub".into(), 1.0).unwrap();
+        assert!(v.made_the_link && !v.vouch);
+        // No key listed at all.
+        ks.user_update(r#"{"id":"uc","publicKey":null}"#.into(), 1.0).unwrap();
+        assert!(ks.safety_number("uc".into()).unwrap_err().contains("{name}"));
+        ks.user_update(r#"{"id":"ud","publicKey":null,"deleted":true}"#.into(), 1.0).unwrap();
+        assert!(ks.safety_number("ud".into()).unwrap_err().contains("deleted"));
+        // Lookups: nothing asked yet; a batch answer marks the rest as having no key.
+        let m = ks.take_missing();
+        assert!(m.users.is_empty() && m.pq.is_empty());
+        ks.serve_pq_batch("{}".into()).unwrap();
+        assert!(ks.group_key("s1".into(), 1).is_none());
+        assert!(ks.user_fetched("ue".into(), r#"{"id":"ue","username":"e"}"#.into()).unwrap());
     }
 }

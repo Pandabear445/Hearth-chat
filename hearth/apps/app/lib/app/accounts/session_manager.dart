@@ -140,11 +140,19 @@ class SessionManager extends ChangeNotifier {
   Future<WsConnector> _connector(Uri origin) async =>
       env.connectorFor != null ? env.connectorFor!(origin) : ioConnector(client: await env.pins.clientFor(origin));
 
-  Account _account(ApiClient api, CindrlyDatabase db, SecureStore secure, WsConnector connector, String key) => Account(
+  Account _account(
+    ApiClient api,
+    CindrlyDatabase db,
+    SecureStore secure,
+    WsConnector connector,
+    String key, {
+    String? keysState,
+  }) => Account(
     api: api,
     db: db,
     secure: secure,
-    trust: env.trustPolicy?.call(),
+    // The key manager's state this device stored (TRUST's KeyRunner writes it): pins survive restarts.
+    trust: env.trustPolicy?.call() ?? KeysTrustPolicy(stateFor: (_) => keysState),
     connector: connector,
     onSignedOut: (reason) => _onSignedOut(key, reason),
   );
@@ -173,7 +181,14 @@ class SessionManager extends ChangeNotifier {
     final secure = _secureFor(e.accountKey);
     final db = await _openDb(e.accountKey, secure);
     final api = await _api(e.originUri);
-    final account = _account(api, db, secure, await _connector(e.originUri), e.accountKey);
+    final account = _account(
+      api,
+      db,
+      secure,
+      await _connector(e.originUri),
+      e.accountKey,
+      keysState: await db.getMeta('keys.state'),
+    );
     final s = AppSession(
       accountKey: e.accountKey,
       origin: e.originUri,

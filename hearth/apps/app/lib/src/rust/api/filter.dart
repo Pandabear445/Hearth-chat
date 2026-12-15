@@ -7,43 +7,96 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `fmt`
+// These functions are ignored because they are not marked as `pub`: `none`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 
-/// wordfilter.js check over the reader's enabled lists (JSON as wordfilter-app.js keeps them).
+/// wordfilter.js check over the reader's enabled lists, compiled for this one call ([`WordFilter`] keeps them).
 FilterVerdict filterCheck({required String listsJson, required String text}) =>
     RustLib.instance.api.crateApiFilterFilterCheck(
       listsJson: listsJson,
       text: text,
     );
 
-/// wordfilter.js validateEntry: Err with the web's sentence when an entry can't be added.
+/// wordfilter.js parseEntry: Err with the web's sentence when an entry can't be added.
 void filterValidateEntry({required String entry}) =>
     RustLib.instance.api.crateApiFilterFilterValidateEntry(entry: entry);
 
-/// Seals the own list with the vault key (cindrly-crypto vault, x1), as wordfilter-app.js.
-String filterSeal({required List<int> vaultKey, required String listsJson}) =>
-    RustLib.instance.api.crateApiFilterFilterSeal(
-      vaultKey: vaultKey,
-      listsJson: listsJson,
-    );
+/// wordfilter.js parseList over what was typed (one entry per line, or separated by commas).
+ParsedFilterList filterParseList({required String input}) =>
+    RustLib.instance.api.crateApiFilterFilterParseList(input: input);
 
-String filterUnseal({required List<int> vaultKey, required String sealed}) =>
-    RustLib.instance.api.crateApiFilterFilterUnseal(
-      vaultKey: vaultKey,
-      sealed: sealed,
-    );
+/// The list as typed against one text (the editor's "Try it"): the entry that matched, "…" (TOO_COSTLY), or None.
+String? filterTry({required List<String> entries, required String text}) =>
+    RustLib.instance.api.crateApiFilterFilterTry(entries: entries, text: text);
+
+/// Seals the own list (`body_json`: `{v, n, words, action, off}`; padded here) with the personal vault key derived
+/// from the identity key, bound to `my_id`, as wordfilter-app.js save().
+String filterSeal({
+  required List<int> identityPkcs8,
+  required String myId,
+  required String bodyJson,
+}) => RustLib.instance.api.crateApiFilterFilterSeal(
+  identityPkcs8: identityPkcs8,
+  myId: myId,
+  bodyJson: bodyJson,
+);
+
+/// Opens the own list sealed by [`filter_seal`] (or the web), cleaned as wordfilter-app.js clean() does:
+/// `{n, words, action, off}`.
+String filterUnseal({
+  required List<int> identityPkcs8,
+  required String myId,
+  required String sealed,
+}) => RustLib.instance.api.crateApiFilterFilterUnseal(
+  identityPkcs8: identityPkcs8,
+  myId: myId,
+  sealed: sealed,
+);
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<WordFilter>>
+abstract class WordFilter implements RustOpaqueInterface {
+  /// wordfilter-app.js check(): the message's text (textOfMessage) as typed and as shown.
+  FilterVerdict check({required String text});
+
+  /// Whether any list has entries (nothing to check otherwise).
+  bool isEmpty();
+
+  factory WordFilter({required String listsJson}) =>
+      RustLib.instance.api.crateApiFilterWordFilterNew(listsJson: listsJson);
+}
 
 enum FilterAction { none, hide_, blur }
 
-/// What the filter says about one message: the action and which list matched ("me" or a server id).
+/// One entry the list editor refused, and why (wordfilter.js parseList).
+class FilterEntryError {
+  final String entry;
+  final String error;
+
+  const FilterEntryError({required this.entry, required this.error});
+
+  @override
+  int get hashCode => entry.hashCode ^ error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FilterEntryError &&
+          runtimeType == other.runtimeType &&
+          entry == other.entry &&
+          error == other.error;
+}
+
+/// What the filter says about one message: the action and which list matched ("me" or a server id), and the entry
+/// that matched (None for TOO_COSTLY: the text would take too long to check, so it counts as matching).
 class FilterVerdict {
   final FilterAction action;
   final String? by;
+  final String? entry;
 
-  const FilterVerdict({required this.action, this.by});
+  const FilterVerdict({required this.action, this.by, this.entry});
 
   @override
-  int get hashCode => action.hashCode ^ by.hashCode;
+  int get hashCode => action.hashCode ^ by.hashCode ^ entry.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -51,5 +104,25 @@ class FilterVerdict {
       other is FilterVerdict &&
           runtimeType == other.runtimeType &&
           action == other.action &&
-          by == other.by;
+          by == other.by &&
+          entry == other.entry;
+}
+
+/// wordfilter.js parseList: the entries to keep and what was wrong with the others.
+class ParsedFilterList {
+  final List<String> entries;
+  final List<FilterEntryError> errors;
+
+  const ParsedFilterList({required this.entries, required this.errors});
+
+  @override
+  int get hashCode => entries.hashCode ^ errors.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ParsedFilterList &&
+          runtimeType == other.runtimeType &&
+          entries == other.entries &&
+          errors == other.errors;
 }

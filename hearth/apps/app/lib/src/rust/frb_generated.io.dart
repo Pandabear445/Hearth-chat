@@ -32,9 +32,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   get rust_arc_decrement_strong_count_KeyStorePtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStorePtr;
 
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_WordFilterPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilterPtr;
+
   @protected
   KeyStore
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  );
+
+  @protected
+  WordFilter
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
     dynamic raw,
   );
 
@@ -51,8 +61,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WordFilter
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    dynamic raw,
+  );
+
+  @protected
   KeyStore
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  );
+
+  @protected
+  WordFilter
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
     dynamic raw,
   );
 
@@ -117,6 +139,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FilterAction dco_decode_filter_action(dynamic raw);
 
   @protected
+  FilterEntryError dco_decode_filter_entry_error(dynamic raw);
+
+  @protected
   FilterVerdict dco_decode_filter_verdict(dynamic raw);
 
   @protected
@@ -144,6 +169,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Block> dco_decode_list_block(dynamic raw);
 
   @protected
+  List<FilterEntryError> dco_decode_list_filter_entry_error(dynamic raw);
+
+  @protected
   List<Node> dco_decode_list_node(dynamic raw);
 
   @protected
@@ -160,6 +188,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Token> dco_decode_list_token(dynamic raw);
+
+  @protected
+  MissingLookups dco_decode_missing_lookups(dynamic raw);
 
   @protected
   NewIdentity dco_decode_new_identity(dynamic raw);
@@ -204,6 +235,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  ParsedFilterList dco_decode_parsed_filter_list(dynamic raw);
+
+  @protected
   PayloadCtx dco_decode_payload_ctx(dynamic raw);
 
   @protected
@@ -225,6 +259,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RenderOpts dco_decode_render_opts(dynamic raw);
 
   @protected
+  SafetyView dco_decode_safety_view(dynamic raw);
+
+  @protected
   SealedFile dco_decode_sealed_file(dynamic raw);
 
   @protected
@@ -238,6 +275,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TokenKind dco_decode_token_kind(dynamic raw);
+
+  @protected
+  TrustSummary dco_decode_trust_summary(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -267,6 +307,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WordFilter
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   KeyStore
   sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
     SseDeserializer deserializer,
@@ -279,8 +325,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  WordFilter
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   KeyStore
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  WordFilter
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
     SseDeserializer deserializer,
   );
 
@@ -347,6 +405,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FilterAction sse_decode_filter_action(SseDeserializer deserializer);
 
   @protected
+  FilterEntryError sse_decode_filter_entry_error(SseDeserializer deserializer);
+
+  @protected
   FilterVerdict sse_decode_filter_verdict(SseDeserializer deserializer);
 
   @protected
@@ -374,6 +435,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Block> sse_decode_list_block(SseDeserializer deserializer);
 
   @protected
+  List<FilterEntryError> sse_decode_list_filter_entry_error(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<Node> sse_decode_list_node(SseDeserializer deserializer);
 
   @protected
@@ -390,6 +456,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Token> sse_decode_list_token(SseDeserializer deserializer);
+
+  @protected
+  MissingLookups sse_decode_missing_lookups(SseDeserializer deserializer);
 
   @protected
   NewIdentity sse_decode_new_identity(SseDeserializer deserializer);
@@ -438,6 +507,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  ParsedFilterList sse_decode_parsed_filter_list(SseDeserializer deserializer);
+
+  @protected
   PayloadCtx sse_decode_payload_ctx(SseDeserializer deserializer);
 
   @protected
@@ -459,6 +531,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RenderOpts sse_decode_render_opts(SseDeserializer deserializer);
 
   @protected
+  SafetyView sse_decode_safety_view(SseDeserializer deserializer);
+
+  @protected
   SealedFile sse_decode_sealed_file(SseDeserializer deserializer);
 
   @protected
@@ -472,6 +547,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TokenKind sse_decode_token_kind(SseDeserializer deserializer);
+
+  @protected
+  TrustSummary sse_decode_trust_summary(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -503,6 +581,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    WordFilter self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
     KeyStore self,
     SseSerializer serializer,
@@ -517,8 +602,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    WordFilter self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
     KeyStore self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    WordFilter self,
     SseSerializer serializer,
   );
 
@@ -604,6 +703,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_filter_action(FilterAction self, SseSerializer serializer);
 
   @protected
+  void sse_encode_filter_entry_error(
+    FilterEntryError self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_filter_verdict(FilterVerdict self, SseSerializer serializer);
 
   @protected
@@ -634,6 +739,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_block(List<Block> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_filter_entry_error(
+    List<FilterEntryError> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_node(List<Node> self, SseSerializer serializer);
 
   @protected
@@ -659,6 +770,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_token(List<Token> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_missing_lookups(
+    MissingLookups self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_new_identity(NewIdentity self, SseSerializer serializer);
@@ -718,6 +835,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_parsed_filter_list(
+    ParsedFilterList self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_payload_ctx(PayloadCtx self, SseSerializer serializer);
 
   @protected
@@ -739,6 +862,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_render_opts(RenderOpts self, SseSerializer serializer);
 
   @protected
+  void sse_encode_safety_view(SafetyView self, SseSerializer serializer);
+
+  @protected
   void sse_encode_sealed_file(SealedFile self, SseSerializer serializer);
 
   @protected
@@ -752,6 +878,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_token_kind(TokenKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_trust_summary(TrustSummary self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
@@ -821,5 +950,39 @@ class RustLibWire implements BaseWire {
       );
   late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore =
       _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStorePtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilterPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_cindrly_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilterPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilterPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_cindrly_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilter =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWordFilterPtr
           .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 }

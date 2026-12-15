@@ -463,6 +463,10 @@ impl KeyManager {
     pub fn user(&self, id: &str) -> Option<&Json> {
         self.s.users.get(id)
     }
+    /// The servers (and group chats) whose member list includes `id` (app.js maintains them after acceptKeys).
+    pub fn servers_with(&self, id: &str) -> Vec<String> {
+        self.s.servers.values().filter(|s| s.member_ids.iter().any(|m| m == id)).map(|s| s.id.clone()).collect()
+    }
     pub fn set_servers(&mut self, servers: Vec<Server>) {
         self.s.servers = servers.into_iter().map(|s| (s.id.clone(), s)).collect();
     }

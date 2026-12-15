@@ -9,12 +9,24 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'trust.dart';
 
-// These functions are ignored because they are not marked as `pub`: `actions`, `object`, `value`
+// These functions are ignored because they are not marked as `pub`: `actions`, `no_safety_numbers_text`, `object`, `str_of`, `value`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<KeyStore>>
 abstract class KeyStore implements RustOpaqueInterface {
   /// "Numbers match": pin their current keys as verified. False when there is nothing to accept.
   bool acceptKeys({required String userJson, required double nowMs});
+
+  /// "Numbers match" on the safety-number screen for `user_id`'s current record (secure.js acceptKeys). False when
+  /// there was nothing to accept. The servers you share with them should be maintained afterwards (app.js does).
+  bool acceptUser({required String userId, required double nowMs});
+
+  /// Takes this account's signing key (PKCS#8, as the secure store keeps it) for `me_json`, the start-up's record
+  /// of you, after proving it here: your identity key must own the listed identity key and the signing key must sign
+  /// for you (secure.js proveOwnKeys, C-9/C-10). Your record as it may be used (S.me) is set and returned.
+  String adoptSigningKey({
+    required String meJson,
+    required List<int> signPkcs8,
+  });
 
   /// A server's key state (GET /servers/:id/keys, keys:state): the keys it hands this device are checked and
   /// taken or refused. Returns the actions.
@@ -42,6 +54,10 @@ abstract class KeyStore implements RustOpaqueInterface {
 
   /// The state to store (pins, who each DM is with, deferred members, held keys' epochs…; no secrets).
   String exportState();
+
+  /// The key for reading (and writing) what was written in `epoch` of `server_id`, if this device holds it. Group
+  /// keys are session-only: never stored.
+  Uint8List? groupKey({required String serverId, required BigInt epoch});
 
   /// This device holds back the server key from `user_id` in `server_id` until they are verified.
   bool heldBack({required String serverId, required String userId});
@@ -140,14 +156,27 @@ abstract class KeyStore implements RustOpaqueInterface {
   });
 
   /// The 12 groups of 5 digits of the safety number with `user_id`, from this device's proven own keys and their
-  /// pinned keys. Err (the web's sentence) when own keys are not proven yet or nothing is pinned for them.
+  /// current record (yours with yourself). Err (the web's sentence) when own keys are not proven yet, when this
+  /// device has no record of them, or when the server lists no key for them.
   List<String> safetyNumber({required String userId});
+
+  /// Everything the safety-number screen (S1) shows about `user_id`, decided here: the numbers, whether their key
+  /// changed, whether you may vouch for them (app.js openSafetyNumber), and the notes it adds. Err as
+  /// [`Self::safety_number`].
+  SafetyView safetyView({required String userId, required double nowMs});
+
+  /// POST /users/pq-keys answered (`keys_json`: its `keys` object, by user id): whoever is not in it has no key
+  /// listed.
+  void servePqBatch({required String keysJson});
 
   /// What the post-quantum key lookup answered for `user_id` ({publicKey, pqPublicKey, pqSig}).
   void servePqKey({required String userId, required String recordJson});
 
   /// What GET /users/:id answered for `user_id` (used when the manager needs a record it doesn't have).
   void serveUser({required String userId, required String userJson});
+
+  /// The servers whose member list includes `user_id` (to maintain after accepting their keys).
+  List<String> serversWith({required String userId});
 
   /// This account's DMs: `[{id, userId}]`.
   void setDms({required String dmsJson});
@@ -162,11 +191,43 @@ abstract class KeyStore implements RustOpaqueInterface {
   /// A share was stored; `stale` are the members the server said it refused a copy for.
   String shareDone({required String serverId, required List<String> stale});
 
-  /// How this device stands with `user_id`'s keys.
-  UserTrust userTrust({required String userId});
+  /// The lookups the last calls needed and the app had not answered yet (GET /users/:id, the post-quantum key
+  /// lookups), cleared by this call: fetch them, answer with [`Self::serve_user`] / [`Self::serve_pq_key`], then
+  /// call again what needed them.
+  MissingLookups takeMissing();
+
+  /// Own safety (S10): whether this device proved your keys, your key fingerprint, how many people are pinned and
+  /// who has a key change not accepted yet (among the people this session has records of).
+  TrustSummary trustSummary({required double nowMs});
+
+  /// A RefreshUsers action's answer (GET /users/:id): merged when it is the account asked for. False when the
+  /// record answered for another account.
+  bool userFetched({required String userId, required String userJson});
+
+  /// How this device stands with `user_id`'s keys (yourself: always Ok).
+  UserTrust userTrust({required String userId, required double nowMs});
 
   /// A record pushed by the server (user:update, a member list): merged, then checked against the pin (actions).
   String userUpdate({required String userJson, required double nowMs});
+}
+
+/// [`KeyStore::take_missing`]'s answer.
+class MissingLookups {
+  final List<String> users;
+  final List<String> pq;
+
+  const MissingLookups({required this.users, required this.pq});
+
+  @override
+  int get hashCode => users.hashCode ^ pq.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MissingLookups &&
+          runtimeType == other.runtimeType &&
+          users == other.users &&
+          pq == other.pq;
 }
 
 /// [`KeyStore::pinned_keys`]'s answer: base64 SPKI keys.
@@ -208,4 +269,90 @@ class ProvenMe {
           runtimeType == other.runtimeType &&
           meJson == other.meJson &&
           accountsJson == other.accountsJson;
+}
+
+/// [`KeyStore::safety_view`]'s answer.
+class SafetyView {
+  /// The 12 groups of 5 digits.
+  final List<String> groups;
+
+  /// Their keys are not the ones pinned: "Security key changed", "Numbers match — trust new key".
+  final bool changed;
+
+  /// They wait to be verified and you may vouch: "Numbers match — verify and share keys" (then POST
+  /// /users/:id/keys/verify).
+  final bool vouch;
+
+  /// Their keys came from a reset link you made: someone else has to verify them.
+  final bool madeTheLink;
+
+  /// You wait to be verified yourself.
+  final bool meAwaiting;
+
+  const SafetyView({
+    required this.groups,
+    required this.changed,
+    required this.vouch,
+    required this.madeTheLink,
+    required this.meAwaiting,
+  });
+
+  @override
+  int get hashCode =>
+      groups.hashCode ^
+      changed.hashCode ^
+      vouch.hashCode ^
+      madeTheLink.hashCode ^
+      meAwaiting.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SafetyView &&
+          runtimeType == other.runtimeType &&
+          groups == other.groups &&
+          changed == other.changed &&
+          vouch == other.vouch &&
+          madeTheLink == other.madeTheLink &&
+          meAwaiting == other.meAwaiting;
+}
+
+/// [`KeyStore::trust_summary`]'s answer.
+class TrustSummary {
+  final bool ownProven;
+
+  /// Your key fingerprint (10 groups of 4 hex digits) when proven.
+  final String? fingerprint;
+  final int pinned;
+  final int verified;
+
+  /// People whose key changed and isn't accepted.
+  final List<String> changed;
+
+  const TrustSummary({
+    required this.ownProven,
+    this.fingerprint,
+    required this.pinned,
+    required this.verified,
+    required this.changed,
+  });
+
+  @override
+  int get hashCode =>
+      ownProven.hashCode ^
+      fingerprint.hashCode ^
+      pinned.hashCode ^
+      verified.hashCode ^
+      changed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TrustSummary &&
+          runtimeType == other.runtimeType &&
+          ownProven == other.ownProven &&
+          fingerprint == other.fingerprint &&
+          pinned == other.pinned &&
+          verified == other.verified &&
+          changed == other.changed;
 }

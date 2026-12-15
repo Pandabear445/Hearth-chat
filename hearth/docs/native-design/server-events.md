@@ -76,8 +76,8 @@ grep -ohE "socket\.on\(\s*'[a-zA-Z:_-]+'" public/js/*.js | sort -u
 | `timeout:update` | handled | own timeout in a server | M4 LISTS |
 | `rail:update` | handled | server rail order and folders | M4 LISTS |
 | `personalnicks:changed` | deferred | personal nicknames (another device) | P2 |
-| `wordfilter:changed` | deferred | own word filter (another device) | M4 TRUST |
-| `server:wordfilter` | deferred | a server's suggested word list | M4 TRUST |
+| `wordfilter:changed` | handled | own word filter (another device): the filter reloads |  |
+| `server:wordfilter` | handled | a server's suggested word list: kept in its record |  |
 | `notify:update` | handled | notification preference for a conversation | M4 LISTS |
 | `notify:settings` | handled | notification settings | M4 LISTS |
 | `user:activity` | handled | activity status | M4 LISTS |
