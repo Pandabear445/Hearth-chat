@@ -53,7 +53,8 @@ class ListsQueries {
     }
     final out = <String, Unread>{};
     for (final rs in await db.select(db.readStates).get()) {
-      final count = rs.unread > (local[rs.conversationId] ?? 0) ? rs.unread : local[rs.conversationId]!;
+      final here = local[rs.conversationId] ?? 0;
+      final count = rs.unread > here ? rs.unread : here;
       final every = everyMessage.contains(rs.conversationId);
       out[rs.conversationId] = Unread(count: count, mentions: every && count > rs.mentions ? count : rs.mentions);
     }

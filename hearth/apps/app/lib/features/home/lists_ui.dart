@@ -11,6 +11,7 @@ import '../../ui/layout/form_factor.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
+import '../../ui/widgets/dialogs.dart';
 import '../../ui/widgets/toaster.dart';
 
 /// The session's LISTS service.
@@ -26,6 +27,24 @@ class ListsClockScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(ListsClockScope old) => old.clock != clock;
+}
+
+/// showCindrlyModal for LISTS's dialogs: they open on the app's root navigator, above the session, so the session
+/// (and the lists' clock) are carried into them.
+Future<T?> showListsModal<T>(BuildContext context, {required String title, required WidgetBuilder builder}) {
+  final session = SessionScope.of(context);
+  final clock = context.getInheritedWidgetOfExactType<ListsClockScope>()?.clock ?? DateTime.now;
+  return showCindrlyModal<T>(
+    context,
+    title: title,
+    builder: (c) => SessionScope(
+      session: session,
+      child: ListsClockScope(
+        clock: clock,
+        child: Builder(builder: builder),
+      ),
+    ),
+  );
 }
 
 /// Runs [f], showing its failure as an error toast in the server's (or the app's) words.
@@ -137,27 +156,30 @@ class ListRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       child: Row(
         children: [
-          if (leading != null) ...[leading!, const SizedBox(width: 10)],
+          if (leading != null) ...[ExcludeSemantics(child: leading!), const SizedBox(width: 10)],
           Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: s.rowLabelSmall.copyWith(
-                    color: colour,
-                    fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
-                    fontVariations: [FontVariation('wght', unread ? 700 : 600)],
+            child: ExcludeSemantics(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: s.rowLabelSmall.copyWith(
+                      color: colour,
+                      fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+                      fontVariations: [FontVariation('wght', unread ? 700 : 600)],
+                    ),
                   ),
-                ),
-                if (subtitle != null && subtitle!.isNotEmpty)
-                  Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: s.meta),
-              ],
+                  if (subtitle != null && subtitle!.isNotEmpty)
+                    Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: s.meta),
+                ],
+              ),
             ),
           ),
+          // The row's own buttons stay reachable by screen readers (the row's label covers the rest).
           ...trailing,
         ],
       ),
@@ -167,7 +189,6 @@ class ListRow extends StatelessWidget {
       selected: selected,
       enabled: enabled,
       label: semanticsLabel ?? label,
-      excludeSemantics: true,
       child: Opacity(
         opacity: muted || !enabled ? .55 : 1,
         child: Padding(
@@ -312,7 +333,8 @@ Future<void> showListMenu(BuildContext context, List<MenuItemSpec> items, {Offse
     title: Text(i.label, style: s.rowLabelSmall.copyWith(color: i.danger ? t.danger : t.text)),
     onTap: () {
       Navigator.of(c).pop();
-      unawaitedAction(c, i.onTap);
+      // The sheet's context is gone once it is popped: the action runs (and reports) from the caller's.
+      unawaitedAction(context, i.onTap);
     },
   );
   if (at == null || phone) {
@@ -422,13 +444,29 @@ class QueryBuilder<T> extends StatefulWidget {
 class _QueryBuilderState<T> extends State<QueryBuilder<T>> {
   Stream<T>? _stream;
   Object? _for;
+  T? _last;
+  Object? _reported;
 
   @override
   Widget build(BuildContext context) {
     if (_stream == null || _for != widget.id) {
       _stream = widget.query(listsOf(context));
       _for = widget.id;
+      _last = null;
     }
-    return StreamBuilder<T>(stream: _stream, builder: (context, snap) => widget.builder(context, snap.data));
+    return StreamBuilder<T>(
+      stream: _stream,
+      builder: (context, snap) {
+        if (snap.hasData) _last = snap.data;
+        if (snap.hasError && !identical(snap.error, _reported)) {
+          // A failed read keeps the last rows on screen; the failure is reported, not shown as an empty list.
+          _reported = snap.error;
+          FlutterError.reportError(
+            FlutterErrorDetails(exception: snap.error!, stack: snap.stackTrace, library: 'lists'),
+          );
+        }
+        return widget.builder(context, _last);
+      },
+    );
   }
 }

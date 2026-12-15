@@ -12,12 +12,11 @@ import '../../ui/icons/icons.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
-import '../../ui/widgets/dialogs.dart';
 import '../home/lists_ui.dart';
 import '../servers/rail.dart' show ServerInitials;
 
 /// Opens the join dialog, filled with [code] when given.
-Future<void> showJoinServer(BuildContext context, {String code = ''}) => showCindrlyModal<void>(
+Future<void> showJoinServer(BuildContext context, {String code = ''}) => showListsModal<void>(
   context,
   title: 'Join a server',
   builder: (c) => JoinServerForm(initialCode: code, onDone: () => Navigator.of(c).pop()),

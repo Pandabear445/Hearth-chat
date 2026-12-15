@@ -167,9 +167,24 @@ Future<(TestWorld, AppSession)> pumpLists(
       child: CindrlyApp(services: world.services, start: false, ownTitleBar: false, openExternal: (_) async {}),
     ),
   );
-  await settle(tester);
-  addTearDown(() => tester.runAsync(world.dispose));
+  await settleLists(tester);
+  addTearDown(() async {
+    // The lists hold database streams: take the screens down first, then close the session and its database.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(world.dispose);
+  });
   return (world, s);
+}
+
+/// Lets database work started from the UI finish: the lists' streams hop between fake time (timers, frames) and
+/// real time (the database) a few times before the screen shows the result.
+Future<void> settleLists(WidgetTester tester) async {
+  for (var i = 0; i < 4; i++) {
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 15)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await settle(tester);
 }
 
 /// The fixture's own answers for the refresh LISTS makes at start (so it changes nothing).

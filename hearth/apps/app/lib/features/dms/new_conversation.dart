@@ -8,10 +8,9 @@ import '../../core/lists/model.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
-import '../../ui/widgets/dialogs.dart';
 import '../home/lists_ui.dart';
 
-Future<void> showNewMessage(BuildContext context) => showCindrlyModal<void>(
+Future<void> showNewMessage(BuildContext context) => showListsModal<void>(
   context,
   title: 'New message',
   builder: (c) => PeoplePicker(
@@ -21,7 +20,7 @@ Future<void> showNewMessage(BuildContext context) => showCindrlyModal<void>(
   ),
 );
 
-Future<void> showNewGroup(BuildContext context) => showCindrlyModal<void>(
+Future<void> showNewGroup(BuildContext context) => showListsModal<void>(
   context,
   title: 'New group',
   builder: (c) => PeoplePicker(

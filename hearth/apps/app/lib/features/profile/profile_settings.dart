@@ -9,7 +9,6 @@ import '../../core/lists/model.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
-import '../../ui/widgets/toaster.dart';
 import '../friends/friends_page.dart' show statusLabel;
 import '../home/lists_ui.dart';
 import '../settings/settings_view.dart';
@@ -49,6 +48,7 @@ class _ProfileSettingsState extends State<ProfileSettings> {
   bool _loaded = false;
   bool _busy = false;
   String? _error;
+  bool _saved = false;
 
   @override
   void dispose() {
@@ -69,11 +69,12 @@ class _ProfileSettingsState extends State<ProfileSettings> {
     setState(() {
       _busy = true;
       _error = null;
+      _saved = false;
     });
     try {
       if (_name.text.trim() != (me.displayName ?? '')) await lists.updateProfile(displayName: _name.text);
       if (_custom.text.trim() != (me.customStatus ?? '')) await lists.setCustomStatus(text: _custom.text);
-      if (mounted) Toaster.maybeOf(context)?.show('Profile saved.');
+      if (mounted) setState(() => _saved = true);
     } catch (e) {
       if (mounted) setState(() => _error = describe(e));
     } finally {
@@ -162,6 +163,18 @@ class _ProfileSettingsState extends State<ProfileSettings> {
                           onPressed: () => _save(me),
                         ),
                       ),
+                      if (_saved)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              'Saved.',
+                              key: const Key('profile-saved'),
+                              style: s.small.copyWith(color: t.ok),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -154,6 +154,12 @@ void main() {
       expect(await q.sharedServers('u_ash').first, ['Ember Hall']);
     });
 
+    test('a conversation read to the end (unread 0, no newer messages) counts as read', () async {
+      await s.sync.applyRow('readState', {'conv': 'c:c_random', 'lastReadId': 'm9', 'unread': 0, 'mentions': 0});
+      final random = (await q.channelsOf('s_ember').first)[0].channels[1];
+      expect((random.badges.unread, random.badges.mentions), (false, 0));
+    });
+
     test('inbox: conversations and channels with mentions', () async {
       final i = await q.inbox().first;
       expect(i.map((x) => x.title).toSet(), containsAll(['Ash Kettle', '#general']));

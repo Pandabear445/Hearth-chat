@@ -7,11 +7,10 @@ import '../../app/errors.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
 import '../../ui/widgets/basics.dart';
-import '../../ui/widgets/dialogs.dart';
 import '../home/lists_ui.dart';
 import '../invites/join_dialog.dart';
 
-Future<void> showAddServer(BuildContext context) => showCindrlyModal<void>(
+Future<void> showAddServer(BuildContext context) => showListsModal<void>(
   context,
   title: 'Add a server',
   builder: (c) {
@@ -75,7 +74,7 @@ Future<void> showAddServer(BuildContext context) => showCindrlyModal<void>(
 
 Future<void> showCreateServer(BuildContext context) {
   final s = SessionScope.of(context);
-  return showCindrlyModal<void>(
+  return showListsModal<void>(
     context,
     title: 'Create a server',
     builder: (c) => CreateServerForm(defaultName: '${s.username}’s place', onDone: () => Navigator.of(c).pop()),

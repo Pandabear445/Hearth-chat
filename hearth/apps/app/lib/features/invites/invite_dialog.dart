@@ -8,12 +8,11 @@ import '../../app/errors.dart';
 import '../../core/lists/invites.dart';
 import '../../ui/theme/text.dart';
 import '../../ui/theme/tokens.dart';
-import '../../ui/widgets/dialogs.dart';
 import '../../ui/widgets/toaster.dart';
 import '../home/lists_ui.dart';
 
 Future<void> showInvite(BuildContext context, {required String serverId, required String serverName}) =>
-    showCindrlyModal<void>(
+    showListsModal<void>(
       context,
       title: 'Invite people to $serverName',
       builder: (c) => InviteForm(serverId: serverId, onDone: () => Navigator.of(c).pop()),
