@@ -330,8 +330,7 @@ class SessionManager extends ChangeNotifier {
       await p.db.close();
     } catch (_) {}
     await p.secure.clear();
-    final f = _dbFile(p.tempKey);
-    if (f != null && await f.parent.exists()) await f.parent.delete(recursive: true);
+    await _deleteFiles(p.tempKey);
   }
 
   // ----------------------------------------------------------------------------------------- switch, out
@@ -371,9 +370,21 @@ class SessionManager extends ChangeNotifier {
     final s = _sessions.remove(key);
     await s?.close();
     await _secureFor(key).clear();
-    final f = _dbFile(key);
-    if (f != null && await f.parent.exists()) await f.parent.delete(recursive: true);
+    await _deleteFiles(key);
     await registry.remove(key);
+  }
+
+  /// The account's folder (database, attachment cache, staged uploads) and, from earlier versions, its messages
+  /// folder outside it.
+  Future<void> _deleteFiles(String key) async {
+    final root = env.supportDir;
+    if (root == null) return;
+    for (final d in [
+      Directory('${root.path}/accounts/$key'),
+      Directory('${root.path}/messages/${key.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_')}'),
+    ]) {
+      if (await d.exists()) await d.delete(recursive: true);
+    }
   }
 
   void dismissSignedOut() => signedOut.value = null;

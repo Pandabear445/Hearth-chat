@@ -14,12 +14,11 @@ import '../../core/messages/service.dart';
 import 'conversation.dart';
 import 'links.dart';
 
-/// Where an account's encrypted outgoing blobs and download cache live. The app's support folder by default; tests
-/// set a temporary one.
+/// Where an account's encrypted outgoing blobs and download cache live: inside the account's own folder (next to its
+/// database), so signing out, a revoked session or a deleted account takes them with it. Tests set a temporary one.
 Future<Directory> Function(Session s) messagesDir = (s) async {
   final base = await getApplicationSupportDirectory();
-  final name = s.accountKey.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-  return Directory('${base.path}/messages/$name');
+  return Directory('${base.path}/accounts/${s.accountKey}/messages');
 };
 
 /// The byte transport for attachments. The session's own pinned client by default; tests hand a fake.
