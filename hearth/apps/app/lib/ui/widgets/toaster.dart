@@ -36,6 +36,9 @@ class ToasterController extends ChangeNotifier {
 }
 
 /// Puts the toasts over [child]; Toaster.of(context) reaches the controller.
+///
+/// The toasts sit in an Overlay of their own: the Toaster is above the app's Navigator (MaterialApp.builder), and a
+/// toast's Dismiss tooltip needs an Overlay to show in.
 class Toaster extends StatelessWidget {
   const Toaster({super.key, required this.controller, required this.child});
   final ToasterController controller;
@@ -55,17 +58,26 @@ class Toaster extends StatelessWidget {
       child: Stack(
         children: [
           child,
-          Positioned(
-            left: phone ? 12 : null,
-            right: 12,
-            top: phone ? MediaQuery.paddingOf(context).top + 60 : null,
-            bottom: phone ? null : 16,
-            child: ListenableBuilder(
-              listenable: controller,
-              builder: (c, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [for (final t in controller.toasts) _ToastView(t, () => controller.dismiss(t))],
+          Positioned.fill(
+            child: Overlay.wrap(
+              clipBehavior: Clip.none,
+              child: Stack(
+                children: [
+                  Positioned(
+                    left: phone ? 12 : null,
+                    right: 12,
+                    top: phone ? MediaQuery.paddingOf(context).top + 60 : null,
+                    bottom: phone ? null : 16,
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (c, _) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [for (final t in controller.toasts) _ToastView(t, () => controller.dismiss(t))],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

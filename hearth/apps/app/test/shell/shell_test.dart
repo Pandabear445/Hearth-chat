@@ -342,6 +342,26 @@ void main() {
     });
   });
 
+  group('toasts', () {
+    testWidgets('a toast inside the whole app shows its Dismiss tooltip and closes', (tester) async {
+      useWindow(tester, TestFF.desktop.size);
+      final world = TestWorld.create();
+      await tester.pumpWidget(CindrlyApp(services: world.services, start: false, ownTitleBar: false));
+      await tester.pumpAndSettle();
+      world.services.toaster.show('Invite link copied.');
+      await tester.pump();
+      expect(find.text('Invite link copied.'), findsOneWidget);
+      final close = find.byTooltip('Dismiss');
+      await tester.longPress(close);
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.text('Invite link copied.'), findsNothing);
+      await tester.pump(const Duration(seconds: 5)); // the toast's own timer
+    });
+  });
+
   group('A14 connection', () {
     testWidgets('the pill waits 1.5 s; maintenance shows at once', (tester) async {
       useWindow(tester, TestFF.desktop.size);
