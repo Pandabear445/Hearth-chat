@@ -166,9 +166,35 @@ pub enum Action {
     CheckPqSoon { user_id: String },
 }
 
+/// Why someone's record couldn't be had (secure.js userWithKeys' failures).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LookupError {
+    /// GET /users/:id failed.
+    Failed,
+    /// It answered with another account's record.
+    WrongAccount,
+}
+
+impl LookupError {
+    fn wrap_error(self) -> WrapError {
+        match self {
+            LookupError::Failed => WrapError::Lookup,
+            LookupError::WrongAccount => WrapError::WrongAccount,
+        }
+    }
+    fn dm_error(self) -> DmWriteRefused {
+        match self {
+            LookupError::Failed => DmWriteRefused::LookupFailed,
+            LookupError::WrongAccount => DmWriteRefused::Untrusted,
+        }
+    }
+}
+
 /// Why a batch of wraps (rotation or share) wasn't made (secure.js wrapFor's errors, by `code`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WrapError {
+    /// `untrusted`: the server answered a member's lookup with another account's record (secure.js wrongAccount).
+    WrongAccount,
     /// A member's record couldn't be looked up.
     Lookup,
     /// A member has no identity key ("Missing encryption key for a member").
@@ -187,7 +213,7 @@ impl WrapError {
     /// The error code secure.js throws with (None: a plain Error).
     pub fn code(&self) -> Option<&'static str> {
         match self {
-            WrapError::Untrusted(_) => Some("untrusted"),
+            WrapError::Untrusted(_) | WrapError::WrongAccount => Some("untrusted"),
             WrapError::OwnKeyMismatch => Some("own_key_mismatch"),
             WrapError::NeedPassword => Some("need_password"),
             _ => None,
@@ -514,6 +540,12 @@ impl KeyManager {
     /// B-1/B-2, secure.js userWithKeys(): your own record with the proven keys; someone else's from the cache when it
     /// lists a key or says deleted, else looked up (None: the lookup failed or answered for another account).
     pub fn user_with_keys(&mut self, id: &str, dir: &mut dyn Directory) -> Option<Json> {
+        self.lookup_user(id, dir).ok()
+    }
+
+    /// [`Self::user_with_keys`], telling a failed lookup from an answer for another account (secure.js throws
+    /// wrongAccount, code `untrusted`, for that).
+    pub fn lookup_user(&mut self, id: &str, dir: &mut dyn Directory) -> Result<Json, LookupError> {
         if id == self.my_id() {
             let mut u = self.s.users.get(id).cloned().unwrap_or_default();
             for (k, v) in &self.s.me {
@@ -523,18 +555,18 @@ impl KeyManager {
                 u.insert("publicKey".into(), Value::String(e.clone()));
                 u.insert("signPublicKey".into(), Value::String(s.clone()));
             }
-            return Some(u);
+            return Ok(u);
         }
         if let Some(u) = self.s.users.get(id)
             && (truthy(u.get("publicKey")) || truthy(u.get("deleted")))
         {
-            return Some(u.clone());
+            return Ok(u.clone());
         }
-        let x = dir.user(id)?;
+        let x = dir.user(id).ok_or(LookupError::Failed)?;
         if !self.user_fetched(id, &x) {
-            return None;
+            return Err(LookupError::WrongAccount);
         }
-        self.s.users.get(id).cloned()
+        self.s.users.get(id).cloned().ok_or(LookupError::Failed)
     }
 
     /// B-4, secure.js isHeld().
@@ -1192,8 +1224,8 @@ impl KeyManager {
         // Every record first (a failed lookup fails the batch).
         let mut users = vec![];
         for uid in user_ids {
-            let u = if *uid == me { Some(self.s.me.clone()) } else { self.user_with_keys(uid, dir) };
-            users.push(u.ok_or(WrapError::Lookup)?);
+            let u = if *uid == me { Ok(self.s.me.clone()) } else { self.lookup_user(uid, dir) };
+            users.push(u.map_err(LookupError::wrap_error)?);
         }
         let mut first_err: Option<WrapError> = None;
         let mut wraps = BTreeMap::new();
@@ -1523,7 +1555,7 @@ impl KeyManager {
     fn dm_peer(&mut self, dm_id: &str, dir: &mut dyn Directory) -> Result<Json, DmWriteRefused> {
         let d = self.s.dms.get(dm_id).cloned().ok_or(DmWriteRefused::MissingKey)?;
         let peer = self.bound_peer(&d.id, d.user_id.as_deref())?;
-        let u = self.user_with_keys(&peer, dir).ok_or(DmWriteRefused::LookupFailed)?;
+        let u = self.lookup_user(&peer, dir).map_err(LookupError::dm_error)?;
         if !truthy(u.get("publicKey")) {
             return Err(DmWriteRefused::MissingKey);
         }
@@ -1561,7 +1593,7 @@ impl KeyManager {
     ) -> Result<DmSealed, DmWriteRefused> {
         let peer = self.writable_peer(dm_id, now, dir, out)?;
         let peer_pq = self.pq_key_of(&peer, now, dir, false).map_err(|e| match e {
-            WrapError::Untrusted(_) => DmWriteRefused::Untrusted,
+            WrapError::Untrusted(_) | WrapError::WrongAccount => DmWriteRefused::Untrusted,
             WrapError::OwnKeyMismatch => DmWriteRefused::OwnKeyMismatch,
             WrapError::NeedPassword => DmWriteRefused::NeedPassword,
             _ => DmWriteRefused::LookupFailed,
@@ -1627,7 +1659,7 @@ impl KeyManager {
     ) -> Result<Vec<TrustedKey>, DmWriteRefused> {
         let d = self.s.dms.get(dm_id).cloned().ok_or(DmWriteRefused::MissingKey)?;
         let peer_id = self.bound_peer(&d.id, d.user_id.as_deref())?;
-        let peer = self.user_with_keys(&peer_id, dir).ok_or(DmWriteRefused::LookupFailed)?;
+        let peer = self.lookup_user(&peer_id, dir).map_err(LookupError::dm_error)?;
         if truthy(peer.get("publicKey")) {
             self.trust(&peer, now, out);
         }
