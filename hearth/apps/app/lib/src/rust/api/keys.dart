@@ -48,18 +48,33 @@ abstract class KeyStore implements RustOpaqueInterface {
   String jobDone({required String serverId, required double nowMs});
 
   /// A KeepForMyself request was stored (or not).
-  void keepDone({required String serverId, required Uint64List epochs, required bool ok});
+  void keepDone({
+    required String serverId,
+    required Uint64List epochs,
+    required bool ok,
+  });
 
   /// Whether someone's keys are not the ones pinned for them (until accepted).
   bool keyChanged({required String userJson, required double nowMs});
 
   /// secure.js maintain(): make or hand out keys if this device should (`late`: a backup stepping in).
-  String maintain({required String serverId, required bool late_, required double nowMs});
+  String maintain({
+    required String serverId,
+    required bool late_,
+    required double nowMs,
+  });
 
   /// Opens the key manager of `my_id` with its identity key (PKCS#8 DER) and the state this device stored for it
   /// (None the first time). A stored state of another account or an unknown schema is refused.
-  factory KeyStore({required String myId, required List<int> identityPkcs8, String? storedState}) =>
-      RustLib.instance.api.crateApiKeysKeyStoreNew(myId: myId, identityPkcs8: identityPkcs8, storedState: storedState);
+  factory KeyStore({
+    required String myId,
+    required List<int> identityPkcs8,
+    String? storedState,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreNew(
+    myId: myId,
+    identityPkcs8: identityPkcs8,
+    storedState: storedState,
+  );
 
   /// A record of you the server pushed (user:update for yourself, your entry in a member list), as app.js
   /// setUser takes it: your keys in it are ignored and the rest is merged into your record.
@@ -100,10 +115,18 @@ abstract class KeyStore implements RustOpaqueInterface {
   bool readyWaitForState({required String serverId});
 
   /// A rotation was stored; `state_json` is the state the server answered with.
-  String rotateDone({required String serverId, String? stateJson, required double nowMs});
+  String rotateDone({
+    required String serverId,
+    String? stateJson,
+    required double nowMs,
+  });
 
   /// A rotation was refused, with the server's error code if it gave one.
-  String rotateFailed({required String serverId, String? code, required double nowMs});
+  String rotateFailed({
+    required String serverId,
+    String? code,
+    required double nowMs,
+  });
 
   /// What the post-quantum key lookup answered for `user_id` ({publicKey, pqPublicKey, pqSig}).
   void servePqKey({required String userId, required String recordJson});

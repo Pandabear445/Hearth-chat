@@ -12,8 +12,13 @@ String coreVersion() => RustLib.instance.api.crateApiSmokeCoreVersion();
 
 /// Derives the account keys from a password and kdf salt (Argon2id, as e2ee.js deriveKeys()). It takes a moment, so
 /// flutter_rust_bridge runs it on a worker thread and Dart gets a Future. The wrapKey stays in Rust and is wiped.
-Future<DerivedKeys> deriveAccountKeys({required String password, required String saltB64}) =>
-    RustLib.instance.api.crateApiSmokeDeriveAccountKeys(password: password, saltB64: saltB64);
+Future<DerivedKeys> deriveAccountKeys({
+  required String password,
+  required String saltB64,
+}) => RustLib.instance.api.crateApiSmokeDeriveAccountKeys(
+  password: password,
+  saltB64: saltB64,
+);
 
 /// What deriving the account keys gave, for the hello screen and the tests.
 class DerivedKeys {
