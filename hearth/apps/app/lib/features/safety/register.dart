@@ -64,12 +64,8 @@ void registerTrust(Session s, {KeyEngine? engine, FilterCore? filterCore, Schedu
     api: s.api,
     db: s.db,
     openOverlay: s.nav.openOverlay,
-    afterDeleted: () async {
-      // The server signed every session out: the next request says account_deleted, which wipes this device.
-      try {
-        await s.api.get('/bootstrap');
-      } catch (_) {}
-    },
+    // The server deleted the account and signed every session out: this device wipes its copy straight away.
+    afterDeleted: a.deletedHere,
   );
   s.provide<ModerationService>(mod);
   s.provide<ModerationActions>(mod);

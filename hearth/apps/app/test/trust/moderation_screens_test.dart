@@ -370,10 +370,18 @@ void main() {
     expect(x.http.reqs.where((r) => r.method == 'DELETE'), isEmpty);
     await tester.enterText(find.byKey(const Key('delete-confirm-name')), 'robin');
     await tester.tap(find.byKey(const Key('delete-forever')));
-    await settle(tester);
+    // The wipe is real database work: let it run.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+    }
     final del = x.http.reqs.firstWhere((r) => r.method == 'DELETE');
     expect(del.url.path, '/api/me');
     expect(del.body, {'authKey': 'ak', 'stepUpTicket': 't', 'confirm': 'robin'});
+    // The device's copy goes at once, with no further request needed to learn the account is gone.
+    expect(x.http.reqs.where((r) => r.url.path.endsWith('/bootstrap')), isEmpty);
+    expect(x.s.api.token, isNull);
+    expect(x.world.services.registry.accounts.where((e) => e.accountKey == x.s.accountKey), isEmpty);
   });
 }
 

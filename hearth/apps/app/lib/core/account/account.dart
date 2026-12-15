@@ -474,6 +474,14 @@ class Account implements MessageOpener {
     }
   }
 
+  /// DELETE /me succeeded: this device's copy (keys, token, database) goes now, not when a later request happens to
+  /// answer account_deleted (the connection may drop, or the app be killed, before that).
+  Future<void> deletedHere() async {
+    await _stopSocket();
+    api.token = null;
+    await _wipe('account_deleted');
+  }
+
   /// The session ended without this device asking (a 401 / signed_out answer, or the realtime rules said so).
   Future<void> _signedOutHere(String reason) async {
     if (_me == null) return;
