@@ -1,5 +1,6 @@
 // MESSAGES' services against a fake server (M4 spec §7.2): reducers, history paging, the outbox, typing, attachments
 // and the disappearing sweep. cindrly-render and cindrly-image are the real Rust core.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -326,6 +327,32 @@ void main() {
       final o = await (w.s.db.select(w.s.db.outbox)..where((t) => t.nonce.equals(nonce))).getSingle();
       expect(o.state, 'queued');
       await w.svc.outbox.discard(nonce);
+    });
+
+    test('Cancel during an upload stops it before the next file and never posts the message', () async {
+      const ref = ChannelRef(MessagesWorld.serverId, MessagesWorld.channelId);
+      late String nonce;
+      var uploads = 0;
+      w.blobs.route = (r) {
+        uploads++;
+        unawaited(w.svc.outbox.discard(nonce)); // Cancel pressed while the first file goes up
+        return blobJson(200, {'url': '/uploads/a$uploads.bin'});
+      };
+      var posted = false;
+      w.http.route = (r) {
+        if (r.method == 'POST') posted = true;
+        return json(404, {});
+      };
+      PickedFile f(String n) => PickedFile(name: n, type: 'application/octet-stream', bytes: Uint8List(100));
+      nonce = await w.svc.outbox.send(ref, 'two files', files: [f('a.bin'), f('b.bin')]);
+      await w.svc.outbox.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(uploads, 1, reason: 'the second file never went up');
+      expect(posted, isFalse);
+      expect(await rows(w), isEmpty);
+      expect(await w.s.db.select(w.s.db.outbox).get(), isEmpty);
+      expect(await w.s.db.select(w.s.db.uploads).get(), isEmpty);
+      expect(w.svc.outbox.progress.value, isEmpty);
     });
 
     test('IoBlobTransport turns a dropped connection into a network error the outbox retries', () async {

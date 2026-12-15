@@ -152,8 +152,32 @@ class Outbox {
     } while (_again);
   }
 
+  /// The message being sent now, and those cancelled while it was (Cancel on an upload in progress).
+  String? _inFlight;
+  final _cancelled = <String>{};
+
+  /// Stops [nonce]'s send between steps once it was cancelled: no further upload, no POST.
+  void _checkCancelled(String nonce) {
+    if (_cancelled.contains(nonce)) throw const _Cancelled();
+  }
+
   /// One queued message. False when the rest should wait (offline, rate limited).
   Future<bool> _sendOne(OutboxData o) async {
+    _inFlight = o.nonce;
+    try {
+      final r = await _sendOneInner(o);
+      return r;
+    } on _Cancelled {
+      return true;
+    } finally {
+      _inFlight = null;
+      _cancelled.remove(o.nonce);
+      // Whatever happened (sent, waiting to go again, failed, cancelled), this attempt's progress is over.
+      _progress(o.nonce, null);
+    }
+  }
+
+  Future<bool> _sendOneInner(OutboxData o) async {
     final e = asMap(jsonDecode(o.payload));
     final pendingId = 'pending-${o.nonce}';
     try {
@@ -164,13 +188,18 @@ class Outbox {
       final staged = asList(e['files']).map(asMap).toList();
       for (var i = 0; i < staged.length; i++) {
         final x = staged[i];
+        _checkCancelled(o.nonce);
         final url = await files.upload(
           x['upload'] as String,
-          onProgress: (p) => _progress(o.nonce, (i + p) / staged.length),
+          onProgress: (p) {
+            _checkCancelled(o.nonce);
+            _progress(o.nonce, (i + p) / staged.length);
+          },
         );
         uploaded.add(x['upload'] as String);
         String? th;
         if (x['thumbUpload'] is String) {
+          _checkCancelled(o.nonce);
           th = await files.upload(x['thumbUpload'] as String);
           uploaded.add(x['thumbUpload'] as String);
         }
@@ -208,6 +237,7 @@ class Outbox {
         'ttl': ?ttl,
         if (urls.isNotEmpty) 'files': urls,
       };
+      _checkCancelled(o.nonce);
       final Map<String, dynamic> res;
       if (o.kind == 'd') {
         final sealed = await sealer.sealDm(o.conversationId, payload);
@@ -231,12 +261,15 @@ class Outbox {
       await files.forget(uploaded);
       _progress(o.nonce, null);
       return true;
+    } on _Cancelled {
+      rethrow;
     } on IOException {
       // A transport that let a dropped connection through as is: the same as offline.
       return _queueAgain(o.nonce, null);
     } on TimeoutException {
       return _queueAgain(o.nonce, null);
     } on ApiError catch (err) {
+      if (_cancelled.contains(o.nonce)) return true;
       if (err.status == 0 || err.status == 429 || err.status >= 500 && err.status != 507) {
         // Offline, busy or "too many": it waits and goes again (a reconnect, or the server's Retry-After).
         return _queueAgain(o.nonce, err.retryAfter);
@@ -247,6 +280,7 @@ class Outbox {
       await _fail(o.nonce, err.message);
       return true;
     } catch (err) {
+      if (_cancelled.contains(o.nonce)) return true;
       await _fail(o.nonce, 'Couldn’t send this message.');
       return true;
     }
@@ -260,6 +294,7 @@ class Outbox {
   }
 
   void _progress(String nonce, double? p) {
+    if (p == null && !progress.value.containsKey(nonce)) return;
     final m = Map<String, double>.of(progress.value);
     if (p == null) {
       m.remove(nonce);
@@ -296,8 +331,10 @@ class Outbox {
     unawaited(flush());
   }
 
-  /// "Delete" on a message that was never sent.
+  /// "Delete" on a message that was never sent, or "Cancel" on one whose files are uploading: a send in flight stops
+  /// before its next upload step and never posts.
   Future<void> discard(String nonce) async {
+    if (_inFlight == nonce) _cancelled.add(nonce);
     final o = await (s.db.select(s.db.outbox)..where((t) => t.nonce.equals(nonce))).getSingleOrNull();
     if (o != null) {
       final staged = asList(asMap(jsonDecode(o.payload))['files']).map(asMap);
@@ -382,4 +419,9 @@ class Outbox {
     _retry?.cancel();
     progress.dispose();
   }
+}
+
+/// Thrown inside a send that was cancelled, to stop it between steps.
+class _Cancelled implements Exception {
+  const _Cancelled();
 }

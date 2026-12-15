@@ -87,9 +87,15 @@ class IoBlobTransport implements BlobTransport {
       if (contentType != null) req.headers.set('content-type', contentType);
       req.contentLength = body.length;
       const step = 64 * 1024;
-      for (var i = 0; i < body.length; i += step) {
-        req.add(body.sublist(i, min(body.length, i + step)));
-        onSent?.call(min(body.length, i + step));
+      try {
+        for (var i = 0; i < body.length; i += step) {
+          req.add(body.sublist(i, min(body.length, i + step)));
+          onSent?.call(min(body.length, i + step));
+        }
+      } catch (e) {
+        // Stopped part-way (cancelled through onSent, or the connection went): the request is dropped, not left open.
+        req.abort(e);
+        rethrow;
       }
     }
     final res = await req.close().timeout(timeout);
