@@ -7,11 +7,11 @@ import 'dart:io';
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/platform/window.dart';
 import 'package:cindrly/core/messages/files.dart' show PickedFile;
-import 'package:cindrly/core/store/database.dart' show ChannelsCompanion, UsersCompanion;
+import 'package:cindrly/core/store/database.dart' show ChannelsCompanion, ReadStatesCompanion, UsersCompanion;
 import 'package:cindrly/features/composer/composer.dart' show composerRest;
 import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
 import 'package:cindrly/features/messages/conversation.dart';
-import 'package:cindrly/features/messages/message_list.dart' show dayLabel, timerWords;
+import 'package:cindrly/features/messages/message_list.dart' show dayLabel, timerWords, unreadBarWords;
 import 'package:cindrly/ui/theme/tokens.dart';
 import 'package:cindrly/ui/widgets/basics.dart' show IconBtn;
 import 'package:drift/drift.dart' show Value;
@@ -393,6 +393,42 @@ void main() {
     expect(find.byKey(const Key('composer-gate')), findsNothing);
   });
 
+  test('the unread bar counts what is new and says since when', () {
+    final now = DateTime(2025, 3, 4, 18);
+    expect(unreadBarWords(2, DateTime(2025, 3, 4, 9, 31), now), '2 new messages since 9:31 AM');
+    expect(unreadBarWords(1, DateTime(2025, 3, 3, 21, 5), now), '1 new message since yesterday at 9:05 PM');
+    expect(unreadBarWords(3, DateTime(2025, 2, 1, 8), now), '3 new messages since February 1 at 8:00 AM');
+    expect(unreadBarWords(120, null, now), '50+ new messages');
+    expect(unreadBarWords(0, null, now), 'You have new messages');
+  });
+
+  paneTest('the unread bar shows the count, and Mark as read marks the whole conversation read', (tester, h) async {
+    final read = _ReadLog();
+    h.w = await pumpPane(
+      tester,
+      history: sampleHistory(),
+      setup: (w) async {
+        w.s.provide<ListsActions>(read);
+        await w.s.db
+            .into(w.s.db.readStates)
+            .insert(
+              ReadStatesCompanion.insert(
+                conversationId: MessagesWorld.channelId,
+                lastReadId: Value(sid(day, 1)),
+                unread: const Value(2),
+              ),
+            );
+      },
+    );
+    expect(find.byKey(const Key('unread-bar')), findsOneWidget);
+    final words = tester.widget<Text>(find.byKey(const Key('unread-words'))).data!;
+    expect(words, '2 new messages since March 4, 2025 at 9:32 AM');
+    await tester.tap(find.descendant(of: find.byKey(const Key('unread-bar')), matching: find.text('Mark as read')));
+    await drain(tester);
+    expect(find.byKey(const Key('unread-bar')), findsNothing);
+    expect(read.whole, [channel], reason: 'the whole conversation (threads too), not just the newest row on screen');
+  });
+
   paneTest('a composer gate stops sending and says why', (tester, h) async {
     h.w = await pumpPane(
       tester,
@@ -581,4 +617,7 @@ class _ReadLog implements ListsActions {
   Future<void> openDm(String userId) async {}
   @override
   Future<void> markRead(ConversationRef c, String messageId) async => ids.add(messageId);
+  final whole = <ConversationRef>[];
+  @override
+  Future<void> markConversationRead(ConversationRef c) async => whole.add(c);
 }

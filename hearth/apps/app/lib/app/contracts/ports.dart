@@ -111,6 +111,9 @@ class StubContentFilter implements ContentFilterPort {
 abstract class ListsActions {
   Future<void> openDm(String userId);
   Future<void> markRead(ConversationRef c, String messageId);
+
+  /// "Mark as read" (the unread bar, the header menu): everything up to the newest message, threads included.
+  Future<void> markConversationRead(ConversationRef c);
 }
 
 class StubListsActions implements ListsActions {
@@ -119,6 +122,8 @@ class StubListsActions implements ListsActions {
   Future<void> openDm(String userId) async => throw const UserFacingError('This isn’t available in this version yet.');
   @override
   Future<void> markRead(ConversationRef c, String messageId) async {}
+  @override
+  Future<void> markConversationRead(ConversationRef c) async {}
 }
 
 /// A step-up that succeeded: the proof a sensitive request carries (password key, and a code or ticket).

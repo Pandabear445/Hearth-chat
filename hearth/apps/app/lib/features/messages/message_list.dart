@@ -162,6 +162,7 @@ class _MessageListState extends State<MessageList> {
   StreamSubscription<List<TimerChange>>? _timerSub;
   List<TimerChange> _timers = const [];
   String? _lastRead;
+  int _unreadCount = 0;
   bool _away = false;
   String? _markedRead;
   final _keys = <String, GlobalKey>{};
@@ -218,7 +219,12 @@ class _MessageListState extends State<MessageList> {
 
   Future<void> _open() async {
     final rs = await (s.db.select(s.db.readStates)..where((t) => t.conversationId.equals(c.ref.id))).getSingleOrNull();
-    if (mounted && rs != null && rs.unread > 0) setState(() => _lastRead = rs.lastReadId);
+    if (mounted && rs != null && rs.unread > 0) {
+      setState(() {
+        _lastRead = rs.lastReadId;
+        _unreadCount = rs.unread;
+      });
+    }
     final jump = widget.jumpTo;
     if (jump != null) {
       await c.svc.history.around(c.ref, jump);
@@ -291,6 +297,16 @@ class _MessageListState extends State<MessageList> {
     unawaited(s.service<ListsActions>().markRead(c.ref, last.id).catchError((_) {}));
     // A new message from someone ends their "typing…".
     c.svc.typing.stop(c.ref.id, last.authorId);
+  }
+
+  /// The oldest loaded message after the read line that someone else sent.
+  MessageView? _firstUnread(List<MessageView> msgs) {
+    final last = _lastRead;
+    if (last == null) return null;
+    for (final m in msgs) {
+      if (!m.row.pending && m.authorId != s.userId && m.id.compareTo(last) > 0) return m;
+    }
+    return null;
   }
 
   @override
@@ -387,7 +403,15 @@ class _MessageListState extends State<MessageList> {
                   };
                 },
               ),
-              if (_lastRead != null && !phone) _UnreadBar(onMarkRead: () => setState(() => _lastRead = null)),
+              if (_lastRead != null && !phone)
+                _UnreadBar(
+                  count: _unreadCount,
+                  since: _firstUnread(msgs)?.createdAt,
+                  onMarkRead: () {
+                    setState(() => _lastRead = null);
+                    unawaited(s.service<ListsActions>().markConversationRead(c.ref).catchError((Object _) {}));
+                  },
+                ),
               if (_away)
                 Positioned(
                   bottom: 12,
@@ -454,8 +478,25 @@ class _NewMessagesDivider extends StatelessWidget {
   }
 }
 
+/// The unread bar's words, as the web's: "5 new messages since 3:45 PM" (the day too when it was not today).
+String unreadBarWords(int count, DateTime? since, DateTime now) {
+  final n = count <= 0
+      ? 'New messages'
+      : (count >= 50 ? '50+ new messages' : '$count new message${count == 1 ? '' : 's'}');
+  if (since == null) return count <= 0 ? 'You have new messages' : n;
+  final day = dayLabel(since, now);
+  final when = switch (day) {
+    'Today' => clockTime(since),
+    'Yesterday' => 'yesterday at ${clockTime(since)}',
+    _ => '$day at ${clockTime(since)}',
+  };
+  return '$n since $when';
+}
+
 class _UnreadBar extends StatelessWidget {
-  const _UnreadBar({required this.onMarkRead});
+  const _UnreadBar({required this.count, required this.since, required this.onMarkRead});
+  final int count;
+  final DateTime? since;
   final VoidCallback onMarkRead;
   @override
   Widget build(BuildContext context) {
@@ -475,7 +516,13 @@ class _UnreadBar extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text('You have new messages', style: text.label.copyWith(color: t.onAccent)),
+              child: Text(
+                unreadBarWords(count, since, DateTime.now()),
+                key: const Key('unread-words'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.label.copyWith(color: t.onAccent),
+              ),
             ),
             TextButton(
               onPressed: onMarkRead,

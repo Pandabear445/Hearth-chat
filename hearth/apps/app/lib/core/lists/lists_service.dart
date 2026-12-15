@@ -89,6 +89,7 @@ class ListsService implements ListsActions {
   }
 
   /// "Mark as read" from a menu: up to the newest message stored, channels with their threads (app.js markConvRead).
+  @override
   Future<void> markConversationRead(ConversationRef c) async {
     final last = await _lastMessageId(c.id);
     final conv = convKey(c);

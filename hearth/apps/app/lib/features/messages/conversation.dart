@@ -2,7 +2,6 @@
 // so switching conversations starts a fresh controller (the draft is in the database).
 import 'dart:async';
 
-import 'package:drift/drift.dart' show BooleanExpressionOperators, OrderingTerm;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/contracts/contracts.dart';
@@ -175,7 +174,7 @@ class ConversationHeader extends StatelessWidget {
           icon: Icon(CindrlyIcons.more, color: t.text2),
           onSelected: (v) {
             if (v == 'read') {
-              unawaited(_markRead(s));
+              unawaited(s.service<ListsActions>().markConversationRead(conversation).catchError((Object _) {}));
             }
           },
           itemBuilder: (_) => const [PopupMenuItem(value: 'read', child: Text('Mark as read'))],
@@ -209,16 +208,6 @@ class ConversationHeader extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  Future<void> _markRead(Session s) async {
-    final last =
-        await (s.db.select(s.db.messages)
-              ..where((t) => t.conversationId.equals(conversation.id) & t.pending.equals(false))
-              ..orderBy([(t) => OrderingTerm.desc(t.id)])
-              ..limit(1))
-            .getSingleOrNull();
-    if (last != null) await s.service<ListsActions>().markRead(conversation, last.id);
   }
 }
 
