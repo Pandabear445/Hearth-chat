@@ -11,12 +11,17 @@ import 'events.dart';
 
 /// A message opened by the Rust core.
 class Opened {
-  const Opened(this.text, this.format, {required this.verified});
+  const Opened(this.text, this.format, {required this.verified, this.bound = true});
   final String? text;
   final String format;
 
-  /// Signature (channel) or pinned key (DM) and binding checked.
+  /// The author's signature (channel) or the pinned key it opened with (DM) checks out.
   final bool verified;
+
+  /// binding.js: the payload's id, reply and time match what the server says about the message.
+  final bool bound;
+
+  bool get trusted => verified && bound;
 }
 
 abstract class MessageOpener {
@@ -359,7 +364,7 @@ class Sync {
             threadId: Value(_s(m['threadId'])),
             body: Value(o?.text),
             format: Value(o?.format),
-            verified: Value(o?.verified ?? false),
+            verified: Value(o?.trusted ?? false),
           ),
         );
   }
@@ -387,7 +392,7 @@ class Sync {
             replyTo: Value(_s(m['replyTo'])),
             body: Value(o?.text),
             format: Value(o?.format),
-            verified: Value(o?.verified ?? false),
+            verified: Value(o?.trusted ?? false),
           ),
         );
   }

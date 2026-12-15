@@ -427,7 +427,7 @@ class Account implements MessageOpener {
         text: ct,
       );
       final payload = jsonDecode(o.json) as Map<String, dynamic>;
-      return Opened(payload['t'] as String?, 'c2', verified: o.signedBy != null && bound(payload, m));
+      return Opened(payload['t'] as String?, 'c2', verified: o.signedBy != null, bound: bound(payload, m));
     } catch (e) {
       log.add('open ${m['id']}: $e');
       return null;
@@ -528,7 +528,7 @@ class Account implements MessageOpener {
       );
       final payload = jsonDecode(o.json) as Map<String, dynamic>;
       // Opened with the pinned key: trusted, so the binding counts (binding.js trustedBinding).
-      return Opened(payload['t'] as String?, o.format, verified: bound(payload, m));
+      return Opened(payload['t'] as String?, o.format, verified: true, bound: bound(payload, m));
     } catch (e) {
       log.add('open dm ${m['id']}: $e');
       return null;
