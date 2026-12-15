@@ -72,15 +72,15 @@ grep -ohE "socket\.on\(\s*'[a-zA-Z:_-]+'" public/js/*.js | sort -u
 | `saved:update` | deferred | saved messages | P1 |
 | `scheduled:update` | deferred | scheduled messages | M4 MESSAGES |
 | `scheduled:remove` | deferred | scheduled message sent or removed | M4 MESSAGES |
-| `membership:update` | deferred | own roles / membership details | M4 LISTS |
-| `timeout:update` | deferred | own timeout in a server | M4 LISTS |
-| `rail:update` | deferred | server rail order and folders | M4 LISTS |
+| `membership:update` | handled | own roles / membership details | M4 LISTS |
+| `timeout:update` | handled | own timeout in a server | M4 LISTS |
+| `rail:update` | handled | server rail order and folders | M4 LISTS |
 | `personalnicks:changed` | deferred | personal nicknames (another device) | P2 |
 | `wordfilter:changed` | deferred | own word filter (another device) | M4 TRUST |
 | `server:wordfilter` | deferred | a server's suggested word list | M4 TRUST |
-| `notify:update` | deferred | notification preference for a conversation | M4 LISTS |
-| `notify:settings` | deferred | notification settings | M4 LISTS |
-| `user:activity` | deferred | activity status | M4 LISTS |
+| `notify:update` | handled | notification preference for a conversation | M4 LISTS |
+| `notify:settings` | handled | notification settings | M4 LISTS |
+| `user:activity` | handled | activity status | M4 LISTS |
 | `profile:comment` | deferred | profile comments | P2 |
 | `updates:new` | deferred | what-is-new posts | P2 |
 | `update-notes` | deferred | release notes | P2 |
