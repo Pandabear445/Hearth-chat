@@ -23,6 +23,17 @@ class RenderCache {
     return out;
   }
 
+  /// Drops what was rendered for these texts (disappearing messages that went).
+  void forget(Iterable<String> texts) {
+    final set = texts.where((t) => t.isNotEmpty).toSet();
+    if (set.isEmpty) return;
+    _nodes.removeWhere((k, _) => set.contains(k.substring(k.indexOf('\u0000') + 1)));
+    _jumbo.removeWhere((k, _) => set.contains(k));
+  }
+
+  /// Tests: how many rendered bodies are kept.
+  int get size => _nodes.length;
+
   bool jumbo(String text) {
     final have = _jumbo[text];
     if (have != null) return have;

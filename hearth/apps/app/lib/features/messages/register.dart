@@ -26,6 +26,13 @@ BlobTransport Function(Session s) messagesBlobs = (s) => blobTransportFor(s.api.
 
 void registerMessages(Session s) {
   final svc = MessagesService(s, blobs: messagesBlobs(s), dir: () => messagesDir(s));
+  // Decoded pictures of attachments that disappeared leave Flutter's image cache too (Image.memory keys them by the
+  // very buffer Files handed out).
+  svc.files.onDropped = (freed) {
+    for (final b in freed) {
+      PaintingBinding.instance.imageCache.evict(MemoryImage(b), includeLive: true);
+    }
+  };
   s.provide<MessagesService>(svc);
   s.provide<LinkOpener>(const SystemLinkOpener());
   svc.start();

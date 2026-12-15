@@ -441,6 +441,32 @@ class Files {
     }
   }
 
+  /// Called with the decrypted buffers [drop] let go of, so the screens can drop their decoded pictures too.
+  void Function(List<Uint8List> plain)? onDropped;
+
+  /// A disappearing message's attachments are gone: their decrypted bytes leave memory and their ciphertext the
+  /// download cache (file and row).
+  Future<void> drop(Iterable<String> urls) async {
+    final freed = <Uint8List>[];
+    for (final url in urls.toSet()) {
+      final p = _plain.remove(url);
+      if (p != null) {
+        _plainBytes -= p.length;
+        freed.add(p);
+      }
+      final c = await (s.db.select(s.db.fileCache)..where((t) => t.url.equals(url))).getSingleOrNull();
+      if (c == null) continue;
+      try {
+        await File(c.path).delete();
+      } catch (_) {}
+      await (s.db.delete(s.db.fileCache)..where((t) => t.url.equals(url))).go();
+    }
+    if (freed.isNotEmpty) onDropped?.call(freed);
+  }
+
+  /// Tests: whether the decrypted bytes of [url] are held in memory.
+  bool holdsPlain(String url) => _plain.containsKey(url);
+
   /// Full-size bytes for an attachment entry.
   Future<Uint8List> openFile(FileRef f, {void Function(double)? onProgress}) => f.key == null
       ? Future.error(ApiError(400, 'This file has no key.'))

@@ -10,6 +10,7 @@ import '../../app/contracts/session.dart';
 import '../sync/reducers/messages.dart' show offeredTimers;
 import 'files.dart';
 import 'history.dart';
+import 'models.dart';
 import 'outbox.dart';
 import 'queries.dart';
 import 'render.dart';
@@ -67,12 +68,18 @@ class MessagesService {
   /// Drops the messages whose deadline passed (the server deletes them too; this one hides them on time).
   Future<void> sweep() async {
     final now = s.clock.nowMs();
-    final gone = await (s.db.select(
-      s.db.messages,
-    )..where((t) => t.expiresAt.isSmallerOrEqualValue(now))).map((m) => m.id).get();
-    if (gone.isEmpty) return;
+    final rows = await (s.db.select(s.db.messages)..where((t) => t.expiresAt.isSmallerOrEqualValue(now))).get();
+    if (rows.isEmpty) return;
+    final gone = [for (final r in rows) r.id];
     s.sync.tombstone(gone);
     await (s.db.delete(s.db.messages)..where((t) => t.id.isIn(gone))).go();
+    // What was opened of them goes too: decrypted attachments, their cached ciphertext and the rendered text.
+    final views = rows.map(MessageView.new).toList();
+    await files.drop([
+      for (final v in views)
+        for (final f in v.files) ...[f.url, ?f.thumbUrl],
+    ]);
+    render.forget([for (final v in views) v.text]);
   }
 
   /// True once the session closed (its database with it).

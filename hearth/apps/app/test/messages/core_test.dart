@@ -479,6 +479,38 @@ void main() {
     expect((await w.s.db.select(w.s.db.messages).get()).map((m) => m.body), ['stays']);
   });
 
+  test('a disappearing message takes its opened attachment and rendered text with it', () async {
+    final sealed = await media.sealFile(plain: utf8.encode('the photo'));
+    w.blobs.route = (r) => r.url.path == '/uploads/f00d.bin' ? BlobReply(200, sealed.blob) : blobJson(404, {});
+    final now = w.s.clock.nowMs();
+    await w.s.sync.applyRow(
+      'channelMessage',
+      MessagesWorld.channelRow(
+        sid(now),
+        'a secret photo',
+        at: now,
+        expiresAt: now + 400,
+        files: [
+          {'url': '/uploads/f00d.bin', 'name': 'p.bin', 'type': 'application/octet-stream', 'size': 9, 'k': sealed.key},
+        ],
+      ),
+    );
+    final files = w.svc.files;
+    expect(utf8.decode(await files.open('/uploads/f00d.bin', sealed.key)), 'the photo');
+    w.svc.render.nodes('a secret photo', me: 'robin');
+    final cached = await w.s.db.select(w.s.db.fileCache).getSingle();
+    expect(files.holdsPlain('/uploads/f00d.bin'), isTrue);
+    final dropped = <int>[];
+    files.onDropped = (b) => dropped.addAll(b.map((x) => x.length));
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    expect(await w.s.db.select(w.s.db.messages).get(), isEmpty);
+    expect(files.holdsPlain('/uploads/f00d.bin'), isFalse);
+    expect(dropped, [9]);
+    expect(await w.s.db.select(w.s.db.fileCache).get(), isEmpty);
+    expect(File(cached.path).existsSync(), isFalse);
+    expect(w.svc.render.size, 0);
+  });
+
   test('drafts are kept per conversation', () async {
     await w.svc.queries.saveDraft('c1', 'half a thought', replyTo: 'x');
     expect((await w.svc.queries.getDraft('c1'))!.replyTo, 'x');
