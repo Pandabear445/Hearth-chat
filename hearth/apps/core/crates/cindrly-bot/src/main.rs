@@ -86,6 +86,7 @@ fn run(c: &mut Client, cmd: &Value) -> Result<Value, Failure> {
         "dm_send" => c.dm_send(&s("dmId"), &s("text")),
         "wait_dm" => c.wait_dm(&s("dmId"), opt("text").as_deref(), timeout),
         "emit_ack" => c.emit_ack(&s("event"), cmd["data"].clone(), timeout),
+        "flood" => c.flood(cmd["count"].as_u64().unwrap_or(400) as u32),
         "wait_connects" => c.wait_connects(cmd["count"].as_u64().unwrap_or(1) as u32, timeout),
         "wait_signed_out" => c.wait_signed_out(timeout),
         "summary" => Ok(c.summary()),

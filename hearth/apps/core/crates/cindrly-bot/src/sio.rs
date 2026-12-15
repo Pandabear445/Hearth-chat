@@ -116,6 +116,11 @@ impl Socket {
         Socket { out: out_tx, events: ev_rx }
     }
 
+    /// Emits an event without waiting.
+    pub fn emit(&self, name: &str, args: Vec<Value>) {
+        let _ = self.out.send(Out::Emit(name.to_string(), args, None));
+    }
+
     /// Emits an event and waits for the server's acknowledgement (the arguments it called back with).
     pub fn emit_ack(&self, name: &str, args: Vec<Value>, timeout: Duration) -> Option<Vec<Value>> {
         let (tx, rx) = channel();

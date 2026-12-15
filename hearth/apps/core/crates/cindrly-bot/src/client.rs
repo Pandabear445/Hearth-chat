@@ -835,6 +835,16 @@ impl Client {
         Ok(json!({ "ack": a }))
     }
 
+    /// Sends far more events than the server allows (40 per 4 s), so it drops the connection with 'flood' (the
+    /// reconnect test).
+    pub fn flood(&mut self, count: u32) -> Res<Value> {
+        let Some(s) = &self.socket else { return fail("not_connected", "connect first") };
+        for _ in 0..count {
+            s.emit("presence:idle", vec![json!({ "idle": false })]);
+        }
+        Ok(json!({ "sent": count }))
+    }
+
     /// Waits until the socket has connected `count` times in all (reconnect tests), or reports what happened.
     pub fn wait_connects(&mut self, count: u32, timeout: Duration) -> Res<Value> {
         let until = Instant::now() + timeout;
