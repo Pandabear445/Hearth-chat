@@ -33,36 +33,74 @@ class ListsQueries {
 
   /// Unread state by conversation id (channel or DM). [everyMessage]: ids where each message counts as a mention
   /// (DMs and group chats, as the server counts them).
+  ///
+  /// The server's counts (GET /me/unread at [ListsMeta.unreadSince], read:update) are raised by the messages stored
+  /// here that arrived after them, as app.js does between refreshes: each one not by this account adds to the count,
+  /// and a mention of this account or a reply to it adds to the mentions (app.js mentionKind's direct @name rule and
+  /// reply.authorId; @everyone and role pings need permissions this query doesn't have and wait for the next
+  /// refresh). Messages from blocked people never count as mentions. Before any refresh, the larger of the two counts.
   Future<Map<String, Unread>> _unread({Set<String> everyMessage = const {}}) async {
     final since = int.tryParse(await db.getMeta(ListsMeta.unreadSince) ?? '');
-    final local = <String, int>{};
+    final myId = me();
+    final myName = (await (db.select(db.users)..where((t) => t.id.equals(myId))).getSingleOrNull())?.username ?? '';
+    final named = myName.isEmpty ? null : RegExp('(^|\\s)@${RegExp.escape(myName)}(?![\\w.])', caseSensitive: false);
     final rows = await db
         .customSelect(
-          'SELECT m.conversation_id AS c, COUNT(*) AS n FROM messages m '
+          'SELECT m.conversation_id AS c, m.created_at AS at, m.body AS body, m.payload AS payload, '
+          '(SELECT r.author_id FROM messages r WHERE r.id = m.reply_to) AS reply_author, '
+          'EXISTS (SELECT 1 FROM relationships b WHERE b.user_id = m.author_id AND b.type = \'blocked\') AS blocked '
+          'FROM messages m '
           'LEFT JOIN read_states rs ON rs.conversation_id = m.conversation_id '
           'WHERE m.author_id != ? AND m.pending = 0 AND ('
           '(rs.last_read_id IS NOT NULL AND m.id > rs.last_read_id) OR '
-          '(rs.last_read_id IS NULL AND ? IS NOT NULL AND m.created_at > ?)) '
-          'GROUP BY m.conversation_id',
-          variables: [Variable.withString(me()), Variable<int>(since), Variable<int>(since)],
-          readsFrom: {db.messages, db.readStates},
+          '(rs.last_read_id IS NULL AND ? IS NOT NULL AND m.created_at > ?))',
+          variables: [Variable.withString(myId), Variable<int>(since), Variable<int>(since)],
+          readsFrom: {db.messages, db.readStates, db.relationships, db.users},
         )
         .get();
+    // All stored since the read marker / only those after the server's counts / of those, the mentions (and, for
+    // every-message conversations, those not from blocked people).
+    final all = <String, int>{}, fresh = <String, int>{}, pings = <String, int>{}, allPings = <String, int>{};
     for (final r in rows) {
-      local[r.read<String>('c')] = r.read<int>('n');
+      final c = r.read<String>('c');
+      all[c] = (all[c] ?? 0) + 1;
+      final isNew = since == null || r.read<int>('at') > since;
+      if (isNew) fresh[c] = (fresh[c] ?? 0) + 1;
+      if (r.read<bool>('blocked')) continue;
+      final ping =
+          everyMessage.contains(c) ||
+          r.readNullable<String>('reply_author') == myId ||
+          (named != null && named.hasMatch(_textOf(r.readNullable<String>('payload'), r.readNullable<String>('body'))));
+      if (!ping) continue;
+      allPings[c] = (allPings[c] ?? 0) + 1;
+      if (isNew) pings[c] = (pings[c] ?? 0) + 1;
     }
+    Unread combine(int serverCount, int serverMentions, String c) => since == null
+        ? Unread(
+            count: serverCount > (all[c] ?? 0) ? serverCount : (all[c] ?? 0),
+            mentions: serverMentions > (allPings[c] ?? 0) ? serverMentions : (allPings[c] ?? 0),
+          )
+        : Unread(count: serverCount + (fresh[c] ?? 0), mentions: serverMentions + (pings[c] ?? 0));
     final out = <String, Unread>{};
     for (final rs in await db.select(db.readStates).get()) {
-      final here = local[rs.conversationId] ?? 0;
-      final count = rs.unread > here ? rs.unread : here;
-      final every = everyMessage.contains(rs.conversationId);
-      out[rs.conversationId] = Unread(count: count, mentions: every && count > rs.mentions ? count : rs.mentions);
+      out[rs.conversationId] = combine(rs.unread, rs.mentions, rs.conversationId);
     }
-    for (final e in local.entries) {
-      if (out.containsKey(e.key)) continue;
-      out[e.key] = Unread(count: e.value, mentions: everyMessage.contains(e.key) ? e.value : 0);
+    for (final c in all.keys) {
+      out.putIfAbsent(c, () => combine(0, 0, c));
     }
     return out;
+  }
+
+  /// The unread state now, by conversation id (tests and diagnostics; the screens use the streams).
+  Future<Map<String, Unread>> unreadNow({Set<String> everyMessage = const {}}) => _unread(everyMessage: everyMessage);
+
+  /// A stored message's text: the opened payload's `t`, else the body.
+  static String _textOf(String? payload, String? body) {
+    if (payload != null) {
+      final t = _map(payload)['t'];
+      if (t is String) return t;
+    }
+    return body ?? '';
   }
 
   Person _person(User u) => Person(

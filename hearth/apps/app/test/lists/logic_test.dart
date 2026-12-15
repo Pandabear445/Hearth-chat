@@ -6,10 +6,13 @@ import 'package:cindrly/core/lists/invites.dart';
 import 'package:cindrly/core/lists/lists_service.dart';
 import 'package:cindrly/core/lists/model.dart';
 import 'package:cindrly/core/lists/queries.dart';
+import 'package:cindrly/core/store/database.dart' show MessagesCompanion, RelationshipsCompanion;
+import 'package:cindrly/core/sync/reducers/lists.dart' show ListsMeta;
 import 'package:cindrly/features/home/home_page.dart' show greeting;
 import 'package:cindrly/features/home/idle_watcher.dart';
 import 'package:cindrly/features/home/lists_ui.dart' show shortTime;
 import 'package:cindrly/features/home/register.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/harness.dart';
@@ -158,6 +161,46 @@ void main() {
       await s.sync.applyRow('readState', {'conv': 'c:c_random', 'lastReadId': 'm9', 'unread': 0, 'mentions': 0});
       final random = (await q.channelsOf('s_ember').first)[0].channels[1];
       expect((random.badges.unread, random.badges.mentions), (false, 0));
+    });
+
+    test('messages after the server’s counts raise them: live @mentions, replies to me, never blocked pings', () async {
+      final t0 = fixedNow.millisecondsSinceEpoch;
+      await s.db.setMeta(ListsMeta.unreadSince, '$t0');
+      Future<void> msg(String id, String conv, String author, String text, {String kind = 'c', String? reply}) => s.db
+          .into(s.db.messages)
+          .insert(
+            MessagesCompanion.insert(
+              id: id,
+              conversationId: conv,
+              kind: kind,
+              authorId: author,
+              ciphertext: 'x',
+              createdAt: t0 + int.parse(id.substring(1)),
+              body: Value(text),
+              replyTo: Value(reply),
+            ),
+          );
+      // Before the server's count (it already counts these): nothing added.
+      await s.db.setMeta(ListsMeta.unreadSince, '${t0 + 4}');
+      await msg('m3', 'c_general', 'u_ash', 'older, already in the server’s 3');
+      await msg('m4', 'c_general', me, 'mine');
+      await msg('m5', 'c_general', 'u_ash', 'hey @Robin, look'); // a live mention
+      await msg('m6', 'c_general', 'u_bea', 'agreed', reply: 'm4'); // a reply to me
+      await msg('m7', 'c_general', 'u_bea', 'mail @robin.smith'); // someone else
+      var u = (await q.unreadNow())['c_general']!;
+      expect((u.count, u.mentions), (3 + 3, 1 + 2));
+      // A DM the server counts 3 for (not paged in): a 4th adds to it rather than replacing it.
+      await s.sync.applyRow('readState', {'conv': 'd:d_bea', 'lastReadId': 'm1', 'unread': 3, 'mentions': 3});
+      await msg('m8', 'd_bea', 'u_bea', 'one more', kind: 'd');
+      u = (await q.unreadNow(everyMessage: {'d_bea', 'd_ash'}))['d_bea']!;
+      expect((u.count, u.mentions), (4, 4));
+      // A blocked person's new DM counts as unread but never as a mention.
+      await s.db
+          .into(s.db.relationships)
+          .insertOnConflictUpdate(RelationshipsCompanion.insert(userId: 'u_ash', type: 'blocked'));
+      await msg('m9', 'd_ash', 'u_ash', 'hello?', kind: 'd');
+      u = (await q.unreadNow(everyMessage: {'d_bea', 'd_ash'}))['d_ash']!;
+      expect((u.count, u.mentions), (3, 2));
     });
 
     test('inbox: conversations and channels with mentions', () async {
