@@ -8,9 +8,12 @@
     "node": ">=22"
   },
   "scripts": {
-    "gen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs",
-    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen.mjs --check",
-    "roundtrip": "./roundtrip.sh"
+    "gen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON run-gens.mjs",
+    "check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON run-gens.mjs --check",
+    "roundtrip": "./roundtrip.sh",
+    "drift": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON drift.mjs",
+    "selftest": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON selftest.mjs",
+    "reverse": "./reverse.sh"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"
