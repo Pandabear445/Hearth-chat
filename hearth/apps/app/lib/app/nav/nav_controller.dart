@@ -54,7 +54,7 @@ class NavController implements Nav {
     _overlays.value = [..._overlays.value, l];
   }
 
-  /// Closes [l] if it is open (a dialog closed by its own button).
+  @override
   void closeOverlay(OverlayLocation l) {
     _overlays.value = [
       for (final o in _overlays.value)

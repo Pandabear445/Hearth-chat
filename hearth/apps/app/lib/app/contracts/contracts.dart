@@ -3,3 +3,4 @@ export 'nav.dart';
 export 'ports.dart';
 export 'registries.dart';
 export 'session.dart';
+export 'shell.dart';

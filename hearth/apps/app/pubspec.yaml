@@ -77,6 +77,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # The font licences, shown in Settings → About → Licences (main.dart adds them to the LicenseRegistry).
+  assets:
+    - assets/fonts/licenses/
+
   # M4 spec §4.3: the web client's own fonts, converted losslessly from its woff2 files by tool/fonts.sh. Variable
   # fonts: every text style sets both fontWeight and the wght axis (lib/ui/theme/text.dart).
   fonts:

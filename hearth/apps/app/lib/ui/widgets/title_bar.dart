@@ -14,8 +14,9 @@ class TitleBar extends StatelessWidget {
   const TitleBar({super.key, required this.window, this.menu = const []});
   final WindowControls window;
 
-  /// The app menu's entries (the same as the macOS menu bar's).
-  final List<PopupMenuEntry<VoidCallback>> menu;
+  /// The app menu's entries (the same as the macOS menu bar's). A MenuAnchor, so the bar needs only an Overlay
+  /// above it, not a Navigator (it sits above the app's Navigator).
+  final List<TitleMenuItem> menu;
 
   @override
   Widget build(BuildContext context) {
@@ -59,31 +60,48 @@ class TitleBar extends StatelessWidget {
   }
 }
 
+/// One entry of the title bar's app menu.
+class TitleMenuItem {
+  const TitleMenuItem(this.label, this.onSelected, {this.shortcut});
+  final String label;
+  final VoidCallback onSelected;
+  final MenuSerializableShortcut? shortcut;
+}
+
 class _AppButton extends StatelessWidget {
   const _AppButton({required this.fg, required this.menu});
   final Color fg;
-  final List<PopupMenuEntry<VoidCallback>> menu;
+  final List<TitleMenuItem> menu;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tokens;
-    return PopupMenuButton<VoidCallback>(
-      tooltip: 'Menu',
-      position: PopupMenuPosition.under,
-      enabled: menu.isNotEmpty,
-      itemBuilder: (_) => menu,
-      onSelected: (f) => f(),
-      child: Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(4)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FlameMark(size: 16, color: t.accent),
-            const SizedBox(width: 6),
-            Text('Cindrly', style: cindrlyStyle(size: 12, weight: 600, color: fg)),
-          ],
+    return MenuAnchor(
+      menuChildren: [
+        for (final m in menu) MenuItemButton(shortcut: m.shortcut, onPressed: m.onSelected, child: Text(m.label)),
+      ],
+      builder: (context, c, _) => Semantics(
+        button: true,
+        label: 'Cindrly menu',
+        excludeSemantics: true,
+        child: InkWell(
+          key: const ValueKey('titlebar-menu'),
+          borderRadius: BorderRadius.circular(4),
+          hoverColor: fg.withValues(alpha: .06),
+          highlightColor: fg.withValues(alpha: .10),
+          onTap: menu.isEmpty ? null : () => c.isOpen ? c.close() : c.open(),
+          child: Container(
+            height: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FlameMark(size: 16, color: t.accent),
+                const SizedBox(width: 6),
+                Text('Cindrly', style: cindrlyStyle(size: 12, weight: 600, color: fg)),
+              ],
+            ),
+          ),
         ),
       ),
     );

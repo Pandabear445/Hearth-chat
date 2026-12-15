@@ -167,6 +167,8 @@ class Sync {
     final serverNow = asInt(boot['serverNow']);
     await db.transaction(() async {
       if (asStr(me['id']) != null) await db.setMeta('me', me['id'] as String);
+      // A8 asks for a two-factor code only when it is on (settings.js codeField).
+      if (me.containsKey('totpEnabled')) await db.setMeta('me.totp', me['totpEnabled'] == true ? '1' : '0');
       if (serverNow != null) {
         await db.setMeta('serverOffset', '${serverNow - DateTime.now().millisecondsSinceEpoch}');
       }

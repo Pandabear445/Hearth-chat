@@ -127,6 +127,9 @@ class PinnedClients {
   /// The last refused certificate for [origin] (the server picker reads it after a failed /config).
   CertificateProblem? lastProblem(Uri url) => _last[originOf(url)];
 
+  /// [lastProblem], cleared: the caller handles it now, so a later unrelated failure is not mistaken for it.
+  CertificateProblem? takeProblem(Uri url) => _last.remove(originOf(url));
+
   /// The client for [url]'s origin, with its pin loaded.
   Future<HttpClient> clientFor(Uri url) async {
     final origin = originOf(url);

@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/account/account.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/api_error.dart';
 import '../../core/api/transport.dart';
 import '../../core/net/pinning.dart';
 import '../../core/realtime/socket.dart';
@@ -202,6 +203,25 @@ class SessionManager extends ChangeNotifier {
   }
 
   // ---------------------------------------------------------------------------------------------- sign-in
+
+  /// A1: the server's public `/config`. A refused certificate comes back as its [CertificateProblem] (A2/A3).
+  Future<Map<String, dynamic>> probeConfig(Uri origin) async {
+    final api = await _api(origin);
+    final url = api.url('/config');
+    env.pins.takeProblem(url);
+    try {
+      return await api.get('/config');
+    } on ApiError catch (e) {
+      if (e.kind == ApiErrorKind.network) {
+        final p = env.pins.takeProblem(url);
+        if (p != null) throw p;
+      }
+      rethrow;
+    }
+  }
+
+  /// A2 "Trust this server".
+  Future<void> trustCertificate(CertificateProblem p) => env.pins.trust(Uri.parse(p.origin), p.presented);
 
   /// Starts a sign-in or sign-up against [origin] on a temporary key.
   Future<PendingSignIn> beginSignIn(Uri origin) async {

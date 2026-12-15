@@ -5,7 +5,8 @@
 import 'dart:io';
 
 import 'package:cindrly/checks.dart';
-import 'package:cindrly/main.dart';
+import 'package:cindrly/features/settings/diagnostics_page.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:cindrly/src/rust/api/smoke.dart';
 import 'package:cindrly/src/rust/frb_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,8 +51,8 @@ void main() {
     }
   }, skip: !(Platform.isWindows || Platform.isLinux));
 
-  testWidgets('the hello screen shows the Rust result', (tester) async {
-    await tester.pumpWidget(const CindrlyApp());
+  testWidgets('the diagnostics page shows the Rust result', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: DiagnosticsPage()));
     final found = find.textContaining('matches the web client');
     for (var i = 0; i < 600 && found.evaluate().isEmpty; i++) {
       await tester.pump(const Duration(milliseconds: 100));

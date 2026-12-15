@@ -239,4 +239,7 @@ abstract class Nav {
   /// Closes the top overlay, else goes up one level (phone: pops the stack).
   void back();
   void openOverlay(OverlayLocation l);
+
+  /// Closes [l] if it is open (a dialog closed by its own button).
+  void closeOverlay(OverlayLocation l);
 }
