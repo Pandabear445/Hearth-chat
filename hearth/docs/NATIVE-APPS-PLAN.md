@@ -396,6 +396,13 @@ real web client.
   - goldens on Linux and widget tests for each screen, and `tools/interop/app-flow.mjs` (CI job `app-flow`): the real
     app signs up, signs out and signs in again against the real server.
   Not verified here: the Windows and macOS runner code (no machine to build on); CI builds both.
+- M4 LISTS, MESSAGES and TRUST are built and merged (status, gaps and requests in
+  `docs/native-design/m4-status-{lists,messages,trust}.md`). The integrated flow test (sign up, join by invite,
+  friend request, send/receive/react/edit/delete, KeyRunner, sealed word filter, safety number, block, report, sign
+  out, sign in) passes against the real server. Fixed while integrating: the auth screen closing during
+  `completeSignIn` logged out the new session (the flow test's intermittent "session already closed"); toasts had no
+  Overlay for their tooltip; trust and block watches threw after sign-out. CI uploads unsigned test builds: Linux
+  tar.gz, Windows zip, macOS .app zip, Android debug APK, iOS simulator app.
 
 ## 7. Calls
 
