@@ -25,7 +25,8 @@ cd ../interop && node interop.mjs --clients=bot,headless   # --keep keeps the se
 
 Overrides:
 
-- Playwright comes from `PLAYWRIGHT_MODULE`, or from `playwright` if it is installed.
+- Playwright comes from `PLAYWRIGHT_MODULE`, or from `playwright` if it is installed. `npm ci` here installs the
+  version CI uses (locked in `package-lock.json`); then set `PLAYWRIGHT_MODULE=$PWD/node_modules/playwright/index.mjs`.
 - `CINDRLY_BOT` and `CINDRLY_HEADLESS` point at other client binaries.
 - `CINDRLY_FFI_LIB` points at the Rust library the headless client loads.
 

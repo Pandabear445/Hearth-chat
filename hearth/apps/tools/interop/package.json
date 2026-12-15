@@ -1,0 +1,12 @@
+{
+  "name": "cindrly-interop",
+  "private": true,
+  "description": "Interop run for the Cindrly native test clients: Playwright (pinned, locked) drives the real web client",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
