@@ -13,7 +13,10 @@
     "roundtrip": "./roundtrip.sh",
     "drift": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON drift.mjs",
     "selftest": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON selftest.mjs",
-    "reverse": "./reverse.sh"
+    "reverse": "./reverse.sh",
+    "gen:dm-identity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-dm-identity.mjs",
+    "check:dm-identity": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-dm-identity.mjs --check",
+    "reverse:dm-identity": "./reverse-dm-identity.sh"
   },
   "dependencies": {
     "hash-wasm": "4.12.0"

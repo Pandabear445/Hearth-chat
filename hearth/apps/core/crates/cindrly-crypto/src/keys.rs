@@ -25,24 +25,54 @@ pub struct Identity {
     pub pq_seed: Option<Zeroizing<[u8; 64]>>,
 }
 
-/// Seals bytes as base64(iv):base64(ct) (e2ee.js sealBytes() with no associated data). The caller picks the IV: a
-/// fresh random one every time, except in tests.
-pub fn seal_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> String {
-    let cipher = Aes256Gcm::new_from_slice(key).expect("32-byte key");
-    let ct = cipher.encrypt(Nonce::from_slice(iv), Payload { msg: plain, aad: b"" }).expect("AES-GCM seals any length");
+/// Seals bytes as base64(iv):base64(ct) with a fresh random IV (e2ee.js sealBytes() with no associated data).
+pub fn seal(key: &[u8; 32], plain: &[u8]) -> String {
+    seal_inner(key, &random_iv(), plain, b"")
+}
+
+/// e2ee.js sealBytes(key, bytes, aad): the same, with UTF-8 `aad` as AES-GCM associated data. An empty `aad` is the
+/// same as none (e2ee.js leaves a falsy aad out, and GCM treats no AAD and empty AAD alike).
+pub fn seal_aad(key: &[u8; 32], plain: &[u8], aad: &str) -> String {
+    seal_inner(key, &random_iv(), plain, aad.as_bytes())
+}
+
+/// Seals with a chosen IV. Only for tests (known-answer vectors): a reused IV under one key breaks AES-GCM.
+#[cfg(test)]
+pub(crate) fn seal_with_iv(key: &[u8; 32], iv: &[u8; 12], plain: &[u8]) -> String {
+    seal_inner(key, iv, plain, b"")
+}
+
+fn random_iv() -> [u8; 12] {
+    use rand_core::{OsRng, RngCore};
+    let mut iv = [0u8; 12];
+    OsRng.fill_bytes(&mut iv);
+    iv
+}
+
+pub(crate) fn seal_inner(key: &[u8; 32], iv: &[u8; 12], plain: &[u8], aad: &[u8]) -> String {
+    let cipher = Aes256Gcm::new(key.into());
+    let ct = cipher.encrypt(Nonce::from_slice(iv), Payload { msg: plain, aad }).expect("AES-GCM seals any length");
     format!("{}:{}", b64(iv), b64(&ct))
 }
 
 /// Opens base64(iv):base64(ct) with a 32-byte AES-GCM key (e2ee.js openBytes() with no associated data).
 pub fn open_sealed(key: &[u8; 32], sealed: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
+    open_sealed_aad(key, sealed, "")
+}
+
+/// e2ee.js openBytes(key, sealed, aad).
+pub fn open_sealed_aad(key: &[u8; 32], sealed: &str, aad: &str) -> Result<Zeroizing<Vec<u8>>, Error> {
     let (iv, ct) = sealed.split_once(':').ok_or(Error::Format("sealed: no ':'"))?;
     let iv = unb64(iv)?;
     if iv.len() != 12 {
         return Err(Error::Format("sealed: iv length"));
     }
     let ct = unb64(ct)?;
-    let cipher = Aes256Gcm::new_from_slice(key).expect("32-byte key");
-    cipher.decrypt(Nonce::from_slice(&iv), Payload { msg: &ct, aad: b"" }).map(Zeroizing::new).map_err(|_| Error::Auth)
+    let cipher = Aes256Gcm::new(key.into());
+    cipher
+        .decrypt(Nonce::from_slice(&iv), Payload { msg: &ct, aad: aad.as_bytes() })
+        .map(Zeroizing::new)
+        .map_err(|_| Error::Auth)
 }
 
 /// Opens the identity envelope with the wrapKey from kdf::derive_argon2id (or derive_pbkdf2).

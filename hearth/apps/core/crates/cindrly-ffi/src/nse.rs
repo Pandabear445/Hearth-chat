@@ -54,7 +54,7 @@ mod tests {
     #[test]
     fn open_sealed_round_trip_and_errors() {
         let key = [1u8; 32];
-        let sealed = CString::new(cindrly_crypto::keys::seal_with_iv(&key, &[2u8; 12], b"hi")).unwrap();
+        let sealed = CString::new(cindrly_crypto::keys::seal(&key, b"hi")).unwrap();
         let mut out = [0u8; 8];
         let n = unsafe { cindrly_open_sealed(key.as_ptr(), sealed.as_ptr(), out.as_mut_ptr(), out.len()) };
         assert_eq!(&out[..n as usize], b"hi");

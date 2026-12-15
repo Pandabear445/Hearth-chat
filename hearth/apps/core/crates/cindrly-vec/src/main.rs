@@ -11,6 +11,8 @@
 //! and then the reverse direction: produce d3 / w2 / c2 in Rust for the JS to open (verify.mjs).
 //! Usage: cindrly-vec <from-e2ee.json> <for-e2ee.json>
 
+mod dm_identity;
+
 use aes_gcm::{
     aead::{Aead, KeyInit, Payload},
     Aes256Gcm, Nonce,
@@ -367,6 +369,9 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("reverse") {
         std::process::exit(reverse::main(&args[2..]));
+    }
+    if args.get(1).map(String::as_str) == Some("dm-identity") {
+        return dm_identity::run(&args[2..]);
     }
     let v: Value = serde_json::from_str(&std::fs::read_to_string(&args[1]).unwrap()).unwrap();
     let mut pass = 0;

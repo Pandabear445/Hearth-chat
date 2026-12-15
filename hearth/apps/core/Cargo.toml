@@ -32,6 +32,9 @@ cindrly-crypto = { path = "crates/cindrly-crypto" }
 # ML-KEM-768: libcrux (formally verified) is what the core uses; RustCrypto ml-kem above is the cross-check in tests.
 libcrux-ml-kem = { version = "0.0.13", default-features = false, features = ["mlkem768"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+hmac = "0.12.1"
+subtle = "2.6.1"
+serde = "1.0.230"
 
 # Argon2id with 64 MiB is far too slow unoptimised (seconds per login in a debug build), so dependencies are always
 # built with optimisations, even in debug builds of the app.

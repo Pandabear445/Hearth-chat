@@ -265,6 +265,7 @@ dependencies = [
  "cindrly-crypto",
  "hex",
  "hkdf",
+ "hmac",
  "kem",
  "libcrux-ml-kem",
  "ml-kem",
@@ -272,8 +273,10 @@ dependencies = [
  "pbkdf2",
  "proptest",
  "rand_core 0.6.4",
+ "serde",
  "serde_json",
  "sha2",
+ "subtle",
  "unicode-normalization",
  "zeroize",
 ]
@@ -1040,6 +1043,7 @@ dependencies = [
  "kem",
  "rand_core 0.6.4",
  "sha3",
+ "zeroize",
 ]
 
 [[package]]

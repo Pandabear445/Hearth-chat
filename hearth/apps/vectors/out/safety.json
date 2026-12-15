@@ -1,0 +1,177 @@
+{
+ "numbers": [
+  {
+   "name": "alice and bob",
+   "a": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "b": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEimo1E+12Is/rsgf9nbmnzXSbD2ARtes8i1uUzC77EzbNwo70ZCzn36jZ8rFpd1f8iCQ/DzBZDnjuPxyepTQFPA==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOR/tRJo0BFVYri01/aYDklPZGkxQfUGatRqllbM9LzclW5yESu0YqzI+iBJK54+MEFpEe60UXExgCoB2jrYyLQ=="
+   },
+   "groups": [
+    "34014",
+    "60821",
+    "53487",
+    "21798",
+    "89988",
+    "27466",
+    "87461",
+    "66635",
+    "58958",
+    "35966",
+    "18697",
+    "27999"
+   ]
+  },
+  {
+   "name": "bob and alice",
+   "a": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEimo1E+12Is/rsgf9nbmnzXSbD2ARtes8i1uUzC77EzbNwo70ZCzn36jZ8rFpd1f8iCQ/DzBZDnjuPxyepTQFPA==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEOR/tRJo0BFVYri01/aYDklPZGkxQfUGatRqllbM9LzclW5yESu0YqzI+iBJK54+MEFpEe60UXExgCoB2jrYyLQ=="
+   },
+   "b": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "groups": [
+    "34014",
+    "60821",
+    "53487",
+    "21798",
+    "89988",
+    "27466",
+    "87461",
+    "66635",
+    "58958",
+    "35966",
+    "18697",
+    "27999"
+   ]
+  },
+  {
+   "name": "alice and herself",
+   "a": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "b": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "groups": [
+    "60026",
+    "32988",
+    "03880",
+    "95351",
+    "23302",
+    "48183",
+    "48086",
+    "20879",
+    "50519",
+    "64798",
+    "83854",
+    "48051"
+   ]
+  },
+  {
+   "name": "bob has no signing key",
+   "a": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "b": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEimo1E+12Is/rsgf9nbmnzXSbD2ARtes8i1uUzC77EzbNwo70ZCzn36jZ8rFpd1f8iCQ/DzBZDnjuPxyepTQFPA=="
+   },
+   "groups": [
+    "14237",
+    "12177",
+    "06150",
+    "66173",
+    "86207",
+    "87333",
+    "21536",
+    "28487",
+    "72865",
+    "52642",
+    "56221",
+    "32354"
+   ]
+  },
+  {
+   "name": "empty signing key",
+   "a": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "b": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEimo1E+12Is/rsgf9nbmnzXSbD2ARtes8i1uUzC77EzbNwo70ZCzn36jZ8rFpd1f8iCQ/DzBZDnjuPxyepTQFPA==",
+    "signPublicKey": ""
+   },
+   "groups": [
+    "14237",
+    "12177",
+    "06150",
+    "66173",
+    "86207",
+    "87333",
+    "21536",
+    "28487",
+    "72865",
+    "52642",
+    "56221",
+    "32354"
+   ]
+  },
+  {
+   "name": "UTF-16 order differs from UTF-8 order",
+   "a": {
+    "publicKey": "￿"
+   },
+   "b": {
+    "publicKey": "😀"
+   },
+   "groups": [
+    "14285",
+    "37539",
+    "12864",
+    "98330",
+    "15704",
+    "77433",
+    "81786",
+    "02590",
+    "60595",
+    "71655",
+    "99565",
+    "17718"
+   ]
+  }
+ ],
+ "fingerprints": [
+  {
+   "name": "alice",
+   "user": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAExxx2fZcQOcaUDDhMjIVdnYfXWdDb//+27/45NRYgu+D2L1n9t6D6WfrNQ9AtAd70JLiaaBcT8ucIn2mGnWmHdg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcTs9PKAcM2NDC9a0kk/8afq+zOzbRNN6hmstecmJLuAoDVBIjIEt5Wpdq1s2+ZF0jxE5JSCWLaX1sp70OLGVDg=="
+   },
+   "fingerprint": "4989 7af3 64fe 2c65 10cb d9a7 9e88 3edd 55bb 2235"
+  },
+  {
+   "name": "bob, no signing key",
+   "user": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEimo1E+12Is/rsgf9nbmnzXSbD2ARtes8i1uUzC77EzbNwo70ZCzn36jZ8rFpd1f8iCQ/DzBZDnjuPxyepTQFPA=="
+   },
+   "fingerprint": "3177 aa6f 9352 659c a60b 1781 a9a5 57f8 1af6 f794"
+  },
+  {
+   "name": "carol",
+   "user": {
+    "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAELMbf0o86tb2tFnvJByYlxdeQAdqbMgOukFGXcJ9ovQ2jr+m0TXeYbdDAUrNXT8adVHrMDEKoX85Om+3LYC+Dpg==",
+    "signPublicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE83TO2vtoI6EEZMX1NgynWRLBm5AkktPmnehubXJRYyXJ9nMTtKWSJAcMukNZUDKc0zIb98gDCZP1HPgnU1WttA=="
+   },
+   "fingerprint": "6d42 3fb4 f71c 5f33 8588 3fd7 3345 a8bb 1ecc 872a"
+  }
+ ],
+ "e2eeSha256": "37b6824a8a829bef3f0c8697ee0ece2e2f7c4f1b1026d80ae8ec51dea1d72807"
+}
