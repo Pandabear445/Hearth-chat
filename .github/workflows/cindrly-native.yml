@@ -8,6 +8,8 @@
 #            by the real e2ee.js) and a round trip with the real e2ee.js
 #   fuzz     every cargo-fuzz target for 1 minute (pinned nightly compiler)
 #   linux    analyze, unit tests, generated bindings up to date, integration test under Xvfb, release build
+#   interop  M3: the Rust bot and the Dart headless client (the app's lib/core) against the real server and the real
+#            web client in Chromium: sign-up, sign-in, step-up, c2 and d3 both ways, reconnect and session rules
 #   android  debug APK (signed with Flutter's throwaway debug key, like every debug build; no secrets)
 #   android-emulator  the integration test on an Android emulator
 #   ios      simulator build + integration test in the simulator, and the Notification Service Extension size probe
@@ -43,6 +45,7 @@ on:
       - 'hearth/package-lock.json'
       - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/PushPayload.swift'
       - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/WebPushDecrypt.swift'
+      - 'hearth/test/e2e/harness.mjs'
       - '.github/workflows/cindrly-native.yml'
   pull_request:
     paths:
@@ -62,6 +65,7 @@ on:
       - 'hearth/package-lock.json'
       - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/PushPayload.swift'
       - 'hearth/mobile/ios-native/HearthKit/Sources/HearthKit/WebPushDecrypt.swift'
+      - 'hearth/test/e2e/harness.mjs'
       - '.github/workflows/cindrly-native.yml'
   workflow_dispatch:
 
@@ -213,6 +217,50 @@ jobs:
             hearth/apps/app/build/linux/x64/release/bundle
             ${{ runner.temp }}/shots/*.png
           retention-days: 7
+
+  interop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Rust (the version in rust-toolchain.toml)
+        working-directory: hearth/apps/core
+        run: rustup toolchain install && rustc --version
+      - name: Build the bot and the Rust core library
+        working-directory: hearth/apps/core
+        run: cargo build --locked --release -p cindrly-bot -p cindrly_ffi
+      - name: Flutter (for Dart)
+        working-directory: hearth/apps/app
+        run: ../tool/install-flutter.sh linux "$RUNNER_TEMP/sdk"
+      - name: Headless client (analyze, unit tests)
+        working-directory: hearth/apps/tools/headless
+        run: |
+          flutter pub get --enforce-lockfile
+          dart analyze
+          dart test
+      # The real server (better-sqlite3 needs its install script) and the real web client.
+      - name: npm ci (server)
+        working-directory: hearth
+        run: npm ci --no-audit --no-fund
+      - name: Playwright and Chromium (pinned version, outside the repository)
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Interop (bot and headless against the web client)
+        working-directory: hearth/apps/tools/interop
+        run: |
+          set -o pipefail
+          node interop.mjs --clients=bot,headless 2>&1 | tee "$RUNNER_TEMP/interop.log"
+      - name: Results
+        if: always()
+        run: |
+          { echo "### Interop (M3)"; grep -h -e '^  PASS' -e '^FAILED' -e '^Interop passed' "$RUNNER_TEMP/interop.log" | sed 's/^ */- /' || true; } >> "$GITHUB_STEP_SUMMARY"
 
   android:
     runs-on: ubuntu-latest

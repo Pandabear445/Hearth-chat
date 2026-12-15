@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Milestone M3 interop: the native clients against the real web client, through the real server.
 //
-//   node interop.mjs [--clients bot,headless] [--keep]
+//   node interop.mjs [--clients=bot,headless] [--keep]
 //
 // Starts hearth/server on a temporary database and an unusual port (47000-48999), with the robot check on. The web
 // client runs in headless Chromium (Playwright), driven through its own forms exactly as hearth/test/e2e does: it
