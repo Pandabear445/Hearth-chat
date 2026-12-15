@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cindrly/app/contracts/contracts.dart';
+import 'package:cindrly/core/api/api_error.dart';
 import 'package:cindrly/core/messages/files.dart';
 import 'package:cindrly/core/messages/models.dart';
 import 'package:cindrly/core/messages/queries.dart';
@@ -313,6 +314,34 @@ void main() {
       await w.svc.outbox.flush();
       await w.svc.outbox.discard(again);
       expect((await rows(w)).map((m) => m.text), ['nope']);
+    });
+
+    test('a connection lost mid-upload leaves the message queued, not failed', () async {
+      w.blobs.route = (r) => throw const SocketException('Connection reset by peer');
+      const ref = ChannelRef(MessagesWorld.serverId, MessagesWorld.channelId);
+      final big = PickedFile(name: 'clip.bin', type: 'application/octet-stream', bytes: Uint8List(1000));
+      final nonce = await w.svc.outbox.send(ref, 'the clip', files: [big]);
+      await w.svc.outbox.flush();
+      expect((await rows(w)).single.state, MessageState.sending);
+      final o = await (w.s.db.select(w.s.db.outbox)..where((t) => t.nonce.equals(nonce))).getSingle();
+      expect(o.state, 'queued');
+      await w.svc.outbox.discard(nonce);
+    });
+
+    test('IoBlobTransport turns a dropped connection into a network error the outbox retries', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((sock) => sock.destroy());
+      addTearDown(server.close);
+      final t = IoBlobTransport(HttpClient(), timeout: const Duration(seconds: 5));
+      await expectLater(
+        t.send(
+          'PUT',
+          Uri.parse('http://127.0.0.1:${server.port}/api/uploads/x'),
+          const {},
+          body: Uint8List(256 * 1024),
+        ),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 0).having((e) => e.code, 'code', 'network')),
+      );
     });
 
     test('edit keeps the binding and raises its version; delete and react', () async {

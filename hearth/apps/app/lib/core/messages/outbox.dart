@@ -5,6 +5,7 @@
 // failed for good leaves the row "Couldn't send. Retry · Delete".
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:drift/drift.dart';
@@ -230,13 +231,15 @@ class Outbox {
       await files.forget(uploaded);
       _progress(o.nonce, null);
       return true;
+    } on IOException {
+      // A transport that let a dropped connection through as is: the same as offline.
+      return _queueAgain(o.nonce, null);
+    } on TimeoutException {
+      return _queueAgain(o.nonce, null);
     } on ApiError catch (err) {
       if (err.status == 0 || err.status == 429 || err.status >= 500 && err.status != 507) {
         // Offline, busy or "too many": it waits and goes again (a reconnect, or the server's Retry-After).
-        await _mark(o.nonce, 'queued');
-        _retry?.cancel();
-        _retry = Timer(Duration(seconds: err.retryAfter ?? 15), () => unawaited(flush()));
-        return false;
+        return _queueAgain(o.nonce, err.retryAfter);
       }
       await _fail(o.nonce, err.message);
       return true;
@@ -247,6 +250,13 @@ class Outbox {
       await _fail(o.nonce, 'Couldn’t send this message.');
       return true;
     }
+  }
+
+  Future<bool> _queueAgain(String nonce, int? retryAfter) async {
+    await _mark(nonce, 'queued');
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: retryAfter ?? 15), () => unawaited(flush()));
+    return false;
   }
 
   void _progress(String nonce, double? p) {

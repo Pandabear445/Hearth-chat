@@ -62,6 +62,25 @@ class IoBlobTransport implements BlobTransport {
     String? contentType,
     void Function(int sent)? onSent,
   }) async {
+    try {
+      return await _send(method, url, headers, body: body, contentType: contentType, onSent: onSent);
+    } on IOException catch (_) {
+      // A dropped connection (socket, HTTP, TLS) or a stall: the outbox keeps the message queued and goes again on
+      // reconnect, as for any other request that never reached the server.
+      throw ApiError(0, 'The connection dropped.', code: 'network');
+    } on TimeoutException catch (_) {
+      throw ApiError(0, 'The connection timed out.', code: 'network');
+    }
+  }
+
+  Future<BlobReply> _send(
+    String method,
+    Uri url,
+    Map<String, String> headers, {
+    List<int>? body,
+    String? contentType,
+    void Function(int sent)? onSent,
+  }) async {
     final req = await client.openUrl(method, url).timeout(timeout);
     headers.forEach(req.headers.set);
     if (body != null) {
