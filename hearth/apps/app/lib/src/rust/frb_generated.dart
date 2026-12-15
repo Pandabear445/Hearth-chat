@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/keys.dart';
 import 'api/proto.dart';
 import 'api/smoke.dart';
 
@@ -70,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 571430032;
+  int get rustContentHash => 315476791;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -82,6 +83,149 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 }
 
 abstract class RustLibApi extends BaseApi {
+  bool crateApiKeysKeyStoreAcceptKeys({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  });
+
+  String crateApiKeysKeyStoreApplyState({
+    required KeyStore that,
+    required String stateJson,
+    required double nowMs,
+  });
+
+  String crateApiKeysKeyStoreBackupFired({
+    required KeyStore that,
+    required String serverId,
+    required double nowMs,
+  });
+
+  String? crateApiKeysKeyStoreCheckSdp({
+    required KeyStore that,
+    required String room,
+    required String fromUserId,
+    required String kind,
+    required String sdp,
+    required String sig,
+    required double nowMs,
+  });
+
+  BigInt? crateApiKeysKeyStoreCurrentEpoch({
+    required KeyStore that,
+    required String serverId,
+  });
+
+  String crateApiKeysKeyStoreExportState({required KeyStore that});
+
+  Uint64List crateApiKeysKeyStoreHeldEpochs({
+    required KeyStore that,
+    required String serverId,
+  });
+
+  void crateApiKeysKeyStoreHoldPqSeed({
+    required KeyStore that,
+    Uint8List? seed,
+  });
+
+  String crateApiKeysKeyStoreJobDone({
+    required KeyStore that,
+    required String serverId,
+    required double nowMs,
+  });
+
+  void crateApiKeysKeyStoreKeepDone({
+    required KeyStore that,
+    required String serverId,
+    required Uint64List epochs,
+    required bool ok,
+  });
+
+  bool crateApiKeysKeyStoreKeyChanged({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  });
+
+  String crateApiKeysKeyStoreMaintain({
+    required KeyStore that,
+    required String serverId,
+    required bool late_,
+    required double nowMs,
+  });
+
+  KeyStore crateApiKeysKeyStoreNew({
+    required String myId,
+    required List<int> identityPkcs8,
+    String? storedState,
+  });
+
+  PinnedPair? crateApiKeysKeyStorePinnedKeys({
+    required KeyStore that,
+    required String userId,
+  });
+
+  ProvenMe crateApiKeysKeyStoreProveOwnKeys({
+    required KeyStore that,
+    required String meJson,
+    String? encSignPrivateKey,
+    String? account,
+    required String accountsJson,
+  });
+
+  String crateApiKeysKeyStoreRotateDone({
+    required KeyStore that,
+    required String serverId,
+    String? stateJson,
+    required double nowMs,
+  });
+
+  String crateApiKeysKeyStoreRotateFailed({
+    required KeyStore that,
+    required String serverId,
+    String? code,
+    required double nowMs,
+  });
+
+  void crateApiKeysKeyStoreServePqKey({
+    required KeyStore that,
+    required String userId,
+    required String recordJson,
+  });
+
+  void crateApiKeysKeyStoreServeUser({
+    required KeyStore that,
+    required String userId,
+    required String userJson,
+  });
+
+  void crateApiKeysKeyStoreSetDms({
+    required KeyStore that,
+    required String dmsJson,
+  });
+
+  void crateApiKeysKeyStoreSetMe({
+    required KeyStore that,
+    required String meJson,
+  });
+
+  void crateApiKeysKeyStoreSetServers({
+    required KeyStore that,
+    required String serversJson,
+  });
+
+  String crateApiKeysKeyStoreShareDone({
+    required KeyStore that,
+    required String serverId,
+    required List<String> stale,
+  });
+
+  String crateApiKeysKeyStoreUserUpdate({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  });
+
   Future<AccountKeys> crateApiProtoAccountKeys({
     required String username,
     required String password,
@@ -283,6 +427,14 @@ abstract class RustLibApi extends BaseApi {
     required String wrapperId,
     required List<int> signPkcs8,
   });
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_KeyStore;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_KeyStore;
+
+  CrossPlatformFinalizerArg get rust_arc_decrement_strong_count_KeyStorePtr;
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -292,6 +444,847 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required super.generalizedFrbRustBinding,
     required super.portManager,
   });
+
+  @override
+  bool crateApiKeysKeyStoreAcceptKeys({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userJson, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 1)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreAcceptKeysConstMeta,
+        argValues: [that, userJson, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreAcceptKeysConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_accept_keys",
+        argNames: ["that", "userJson", "nowMs"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreApplyState({
+    required KeyStore that,
+    required String stateJson,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(stateJson, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreApplyStateConstMeta,
+        argValues: [that, stateJson, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreApplyStateConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_apply_state",
+        argNames: ["that", "stateJson", "nowMs"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreBackupFired({
+    required KeyStore that,
+    required String serverId,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreBackupFiredConstMeta,
+        argValues: [that, serverId, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreBackupFiredConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_backup_fired",
+        argNames: ["that", "serverId", "nowMs"],
+      );
+
+  @override
+  String? crateApiKeysKeyStoreCheckSdp({
+    required KeyStore that,
+    required String room,
+    required String fromUserId,
+    required String kind,
+    required String sdp,
+    required String sig,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(room, serializer);
+          sse_encode_String(fromUserId, serializer);
+          sse_encode_String(kind, serializer);
+          sse_encode_String(sdp, serializer);
+          sse_encode_String(sig, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreCheckSdpConstMeta,
+        argValues: [that, room, fromUserId, kind, sdp, sig, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreCheckSdpConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_check_sdp",
+        argNames: ["that", "room", "fromUserId", "kind", "sdp", "sig", "nowMs"],
+      );
+
+  @override
+  BigInt? crateApiKeysKeyStoreCurrentEpoch({
+    required KeyStore that,
+    required String serverId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_u_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreCurrentEpochConstMeta,
+        argValues: [that, serverId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreCurrentEpochConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_current_epoch",
+        argNames: ["that", "serverId"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreExportState({required KeyStore that}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreExportStateConstMeta,
+        argValues: [that],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreExportStateConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_export_state",
+        argNames: ["that"],
+      );
+
+  @override
+  Uint64List crateApiKeysKeyStoreHeldEpochs({
+    required KeyStore that,
+    required String serverId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_64_strict,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreHeldEpochsConstMeta,
+        argValues: [that, serverId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreHeldEpochsConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_held_epochs",
+        argNames: ["that", "serverId"],
+      );
+
+  @override
+  void crateApiKeysKeyStoreHoldPqSeed({
+    required KeyStore that,
+    Uint8List? seed,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_opt_list_prim_u_8_strict(seed, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreHoldPqSeedConstMeta,
+        argValues: [that, seed],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreHoldPqSeedConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_hold_pq_seed",
+        argNames: ["that", "seed"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreJobDone({
+    required KeyStore that,
+    required String serverId,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreJobDoneConstMeta,
+        argValues: [that, serverId, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreJobDoneConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_job_done",
+        argNames: ["that", "serverId", "nowMs"],
+      );
+
+  @override
+  void crateApiKeysKeyStoreKeepDone({
+    required KeyStore that,
+    required String serverId,
+    required Uint64List epochs,
+    required bool ok,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_list_prim_u_64_strict(epochs, serializer);
+          sse_encode_bool(ok, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 10)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreKeepDoneConstMeta,
+        argValues: [that, serverId, epochs, ok],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreKeepDoneConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_keep_done",
+        argNames: ["that", "serverId", "epochs", "ok"],
+      );
+
+  @override
+  bool crateApiKeysKeyStoreKeyChanged({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userJson, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreKeyChangedConstMeta,
+        argValues: [that, userJson, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreKeyChangedConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_key_changed",
+        argNames: ["that", "userJson", "nowMs"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreMaintain({
+    required KeyStore that,
+    required String serverId,
+    required bool late_,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_bool(late_, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreMaintainConstMeta,
+        argValues: [that, serverId, late_, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreMaintainConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_maintain",
+        argNames: ["that", "serverId", "late_", "nowMs"],
+      );
+
+  @override
+  KeyStore crateApiKeysKeyStoreNew({
+    required String myId,
+    required List<int> identityPkcs8,
+    String? storedState,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(myId, serializer);
+          sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
+          sse_encode_opt_String(storedState, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreNewConstMeta,
+        argValues: [myId, identityPkcs8, storedState],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreNewConstMeta => const TaskConstMeta(
+    debugName: "KeyStore_new",
+    argNames: ["myId", "identityPkcs8", "storedState"],
+  );
+
+  @override
+  PinnedPair? crateApiKeysKeyStorePinnedKeys({
+    required KeyStore that,
+    required String userId,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userId, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_pinned_pair,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStorePinnedKeysConstMeta,
+        argValues: [that, userId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStorePinnedKeysConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_pinned_keys",
+        argNames: ["that", "userId"],
+      );
+
+  @override
+  ProvenMe crateApiKeysKeyStoreProveOwnKeys({
+    required KeyStore that,
+    required String meJson,
+    String? encSignPrivateKey,
+    String? account,
+    required String accountsJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(meJson, serializer);
+          sse_encode_opt_String(encSignPrivateKey, serializer);
+          sse_encode_opt_String(account, serializer);
+          sse_encode_String(accountsJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_proven_me,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreProveOwnKeysConstMeta,
+        argValues: [that, meJson, encSignPrivateKey, account, accountsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreProveOwnKeysConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_prove_own_keys",
+        argNames: [
+          "that",
+          "meJson",
+          "encSignPrivateKey",
+          "account",
+          "accountsJson",
+        ],
+      );
+
+  @override
+  String crateApiKeysKeyStoreRotateDone({
+    required KeyStore that,
+    required String serverId,
+    String? stateJson,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_opt_String(stateJson, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 16)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreRotateDoneConstMeta,
+        argValues: [that, serverId, stateJson, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreRotateDoneConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_rotate_done",
+        argNames: ["that", "serverId", "stateJson", "nowMs"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreRotateFailed({
+    required KeyStore that,
+    required String serverId,
+    String? code,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_opt_String(code, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreRotateFailedConstMeta,
+        argValues: [that, serverId, code, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreRotateFailedConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_rotate_failed",
+        argNames: ["that", "serverId", "code", "nowMs"],
+      );
+
+  @override
+  void crateApiKeysKeyStoreServePqKey({
+    required KeyStore that,
+    required String userId,
+    required String recordJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userId, serializer);
+          sse_encode_String(recordJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreServePqKeyConstMeta,
+        argValues: [that, userId, recordJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreServePqKeyConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_serve_pq_key",
+        argNames: ["that", "userId", "recordJson"],
+      );
+
+  @override
+  void crateApiKeysKeyStoreServeUser({
+    required KeyStore that,
+    required String userId,
+    required String userJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userId, serializer);
+          sse_encode_String(userJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreServeUserConstMeta,
+        argValues: [that, userId, userJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreServeUserConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_serve_user",
+        argNames: ["that", "userId", "userJson"],
+      );
+
+  @override
+  void crateApiKeysKeyStoreSetDms({
+    required KeyStore that,
+    required String dmsJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(dmsJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreSetDmsConstMeta,
+        argValues: [that, dmsJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreSetDmsConstMeta => const TaskConstMeta(
+    debugName: "KeyStore_set_dms",
+    argNames: ["that", "dmsJson"],
+  );
+
+  @override
+  void crateApiKeysKeyStoreSetMe({
+    required KeyStore that,
+    required String meJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(meJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreSetMeConstMeta,
+        argValues: [that, meJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreSetMeConstMeta => const TaskConstMeta(
+    debugName: "KeyStore_set_me",
+    argNames: ["that", "meJson"],
+  );
+
+  @override
+  void crateApiKeysKeyStoreSetServers({
+    required KeyStore that,
+    required String serversJson,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serversJson, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreSetServersConstMeta,
+        argValues: [that, serversJson],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreSetServersConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_set_servers",
+        argNames: ["that", "serversJson"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreShareDone({
+    required KeyStore that,
+    required String serverId,
+    required List<String> stale,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(serverId, serializer);
+          sse_encode_list_String(stale, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiKeysKeyStoreShareDoneConstMeta,
+        argValues: [that, serverId, stale],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreShareDoneConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_share_done",
+        argNames: ["that", "serverId", "stale"],
+      );
+
+  @override
+  String crateApiKeysKeyStoreUserUpdate({
+    required KeyStore that,
+    required String userJson,
+    required double nowMs,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+            that,
+            serializer,
+          );
+          sse_encode_String(userJson, serializer);
+          sse_encode_f_64(nowMs, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiKeysKeyStoreUserUpdateConstMeta,
+        argValues: [that, userJson, nowMs],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiKeysKeyStoreUserUpdateConstMeta =>
+      const TaskConstMeta(
+        debugName: "KeyStore_user_update",
+        argNames: ["that", "userJson", "nowMs"],
+      );
 
   @override
   Future<AccountKeys> crateApiProtoAccountKeys({
@@ -311,7 +1304,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 1,
+            funcId: 25,
             port: port_,
           );
         },
@@ -342,7 +1335,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(wrapKey, serializer);
           sse_encode_String(encPrivateKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_pq_envelope,
@@ -368,7 +1361,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(text, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 3)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_u_64,
@@ -391,7 +1384,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(publicKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 4)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -413,7 +1406,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 5)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -436,7 +1429,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(wrapKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 30)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_new_identity,
@@ -463,7 +1456,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
           sse_encode_String(publicKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 7)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_new_signing_key,
@@ -499,7 +1492,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(authorId, serializer);
           sse_encode_list_String(authorSignPublicKeys, serializer);
           sse_encode_String(text, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opened_group_message,
@@ -542,7 +1535,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_list_prim_u_8_strict(pqSeed, serializer);
           sse_encode_list_String(authorPublicKeys, serializer);
           sse_encode_list_String(peerPublicKeys, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opened_dm,
@@ -594,7 +1587,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 34,
             port: port_,
           );
         },
@@ -628,7 +1621,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_bool(peerPqVerified, serializer);
           sse_encode_bool(ownPqSeed, serializer);
           sse_encode_bool(dmSeenPq, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 11)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -665,7 +1658,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(authorId, serializer);
           sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
           sse_encode_String(payloadJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 36)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -707,7 +1700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
           sse_encode_String(peerPublicKey, serializer);
           sse_encode_String(payloadJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 37)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -750,7 +1743,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(peerPublicKey, serializer);
           sse_encode_String(peerPqPublicKey, serializer);
           sse_encode_String(payloadJson, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 14)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 38)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -795,7 +1788,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(encPrivateKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 15)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 39)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -822,7 +1815,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 16,
+            funcId: 40,
             port: port_,
           );
         },
@@ -853,7 +1846,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_u_8_loose(raw, serializer);
           sse_encode_String(serverId, serializer);
           sse_encode_u_64(epoch, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 17)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 41)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -886,7 +1879,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(replyTo, serializer);
           sse_encode_opt_String(threadId, serializer);
           sse_encode_f_64(atMs, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 18)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 42)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -911,7 +1904,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 19)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 43)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -933,7 +1926,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 20)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 44)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -960,7 +1953,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(wrapKey, serializer);
           sse_encode_String(encPrivateKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 21)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 45)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opened_identity,
@@ -989,7 +1982,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
           sse_encode_String(publicKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 22)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 46)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1014,7 +2007,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(pqPublicKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 23)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 47)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_String,
@@ -1039,7 +2032,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(pqSeed, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 24)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 48)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1068,7 +2061,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_u_8_loose(oldWrapKey, serializer);
           sse_encode_list_prim_u_8_loose(newWrapKey, serializer);
           sse_encode_String(encPrivateKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 25)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 49)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1108,7 +2101,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(signPublicKey, serializer);
           sse_encode_String(serverPublicKey, serializer);
           sse_encode_String(nonce, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 26)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 50)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_sign_key_upload,
@@ -1157,7 +2150,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(userId, serializer);
           sse_encode_String(publicKey, serializer);
           sse_encode_String(pqPublicKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 27)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 51)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1186,7 +2179,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
           sse_encode_String(text, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 28)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 52)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1217,7 +2210,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(signPublicKey, serializer);
           sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
           sse_encode_String(userId, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 29)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 53)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_bool,
@@ -1249,7 +2242,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 30,
+            funcId: 54,
             port: port_,
           );
         },
@@ -1294,7 +2287,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_list_prim_u_8_strict(pqSeed, serializer);
           sse_encode_String(wrapperId, serializer);
           sse_encode_list_String(wrapperSignPublicKeys, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 31)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 55)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_unwrapped_key,
@@ -1346,7 +2339,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_prim_u_8_loose(identityPkcs8, serializer);
           sse_encode_String(publicKey, serializer);
           sse_encode_String(encSignPrivateKey, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 32)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 56)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_list_prim_u_8_strict,
@@ -1382,7 +2375,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(publicKey, serializer);
           sse_encode_String(pqPublicKey, serializer);
           sse_encode_String(signature, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 33)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 57)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
@@ -1419,7 +2412,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_list_String(signPublicKeys, serializer);
           sse_encode_String(text, serializer);
           sse_encode_String(signature, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 34)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 58)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_opt_box_autoadd_u_32,
@@ -1460,7 +2453,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_opt_String(recipientPqPublicKey, serializer);
           sse_encode_String(wrapperId, serializer);
           sse_encode_list_prim_u_8_loose(signPkcs8, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 35)!;
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 59)!;
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
@@ -1496,6 +2489,50 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     ],
   );
 
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_KeyStore => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_KeyStore => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore;
+
+  @protected
+  KeyStore
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  KeyStore
+  dco_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  KeyStore
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  KeyStore
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -1518,6 +2555,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool dco_decode_bool(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as bool;
+  }
+
+  @protected
+  PinnedPair dco_decode_box_autoadd_pinned_pair(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pinned_pair(raw);
   }
 
   @protected
@@ -1554,6 +2597,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<String> dco_decode_list_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
+  Uint64List dco_decode_list_prim_u_64_strict(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeUint64List(raw);
   }
 
   @protected
@@ -1640,6 +2689,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PinnedPair? dco_decode_opt_box_autoadd_pinned_pair(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pinned_pair(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_u_32(raw);
@@ -1658,6 +2713,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PinnedPair dco_decode_pinned_pair(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PinnedPair(
+      publicKey: dco_decode_String(arr[0]),
+      signPublicKey: dco_decode_opt_String(arr[1]),
+    );
+  }
+
+  @protected
   PqEnvelope dco_decode_pq_envelope(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1666,6 +2733,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return PqEnvelope(
       encPrivateKey: dco_decode_String(arr[0]),
       pqSeed: dco_decode_list_prim_u_8_strict(arr[1]),
+    );
+  }
+
+  @protected
+  ProvenMe dco_decode_proven_me(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ProvenMe(
+      meJson: dco_decode_String(arr[0]),
+      accountsJson: dco_decode_String(arr[1]),
     );
   }
 
@@ -1719,6 +2798,60 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BigInt dco_decode_usize(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeU64(raw);
+  }
+
+  @protected
+  KeyStore
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  KeyStore
+  sse_decode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  KeyStore
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  KeyStore
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return KeyStoreImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_list_prim_u_8_strict(deserializer);
@@ -1737,6 +2870,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   bool sse_decode_bool(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
+  PinnedPair sse_decode_box_autoadd_pinned_pair(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pinned_pair(deserializer));
   }
 
   @protected
@@ -1775,6 +2914,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ans_.add(sse_decode_String(deserializer));
     }
     return ans_;
+  }
+
+  @protected
+  Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var len_ = sse_decode_i_32(deserializer);
+    return deserializer.buffer.getUint64List(len_);
   }
 
   @protected
@@ -1863,6 +3009,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PinnedPair? sse_decode_opt_box_autoadd_pinned_pair(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pinned_pair(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -1896,11 +3055,30 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PinnedPair sse_decode_pinned_pair(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_publicKey = sse_decode_String(deserializer);
+    var var_signPublicKey = sse_decode_opt_String(deserializer);
+    return PinnedPair(
+      publicKey: var_publicKey,
+      signPublicKey: var_signPublicKey,
+    );
+  }
+
+  @protected
   PqEnvelope sse_decode_pq_envelope(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_encPrivateKey = sse_decode_String(deserializer);
     var var_pqSeed = sse_decode_list_prim_u_8_strict(deserializer);
     return PqEnvelope(encPrivateKey: var_encPrivateKey, pqSeed: var_pqSeed);
+  }
+
+  @protected
+  ProvenMe sse_decode_proven_me(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_meJson = sse_decode_String(deserializer);
+    var var_accountsJson = sse_decode_String(deserializer);
+    return ProvenMe(meJson: var_meJson, accountsJson: var_accountsJson);
   }
 
   @protected
@@ -1948,9 +3126,67 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  BigInt sse_decode_usize(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getBigUint64();
+  }
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    KeyStore self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as KeyStoreImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_RefMut_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    KeyStore self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as KeyStoreImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    KeyStore self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as KeyStoreImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerKeyStore(
+    KeyStore self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as KeyStoreImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
   }
 
   @protected
@@ -1970,6 +3206,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_bool(bool self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putUint8(self ? 1 : 0);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pinned_pair(
+    PinnedPair self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pinned_pair(self, serializer);
   }
 
   @protected
@@ -2004,6 +3249,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     for (final item in self) {
       sse_encode_String(item, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_list_prim_u_64_strict(
+    Uint64List self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    serializer.buffer.putUint64List(self);
   }
 
   @protected
@@ -2088,6 +3343,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_pinned_pair(
+    PinnedPair? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pinned_pair(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2121,10 +3389,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_pinned_pair(PinnedPair self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.publicKey, serializer);
+    sse_encode_opt_String(self.signPublicKey, serializer);
+  }
+
+  @protected
   void sse_encode_pq_envelope(PqEnvelope self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.encPrivateKey, serializer);
     sse_encode_list_prim_u_8_strict(self.pqSeed, serializer);
+  }
+
+  @protected
+  void sse_encode_proven_me(ProvenMe self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.meJson, serializer);
+    sse_encode_String(self.accountsJson, serializer);
   }
 
   @protected
@@ -2169,8 +3451,223 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_usize(BigInt self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putBigUint64(self);
+  }
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
   }
+}
+
+@sealed
+class KeyStoreImpl extends RustOpaque implements KeyStore {
+  // Not to be used by end users
+  KeyStoreImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  KeyStoreImpl.frbInternalSseDecode(BigInt ptr, int externalSizeOnNative)
+    : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        RustLib.instance.api.rust_arc_increment_strong_count_KeyStore,
+    rustArcDecrementStrongCount:
+        RustLib.instance.api.rust_arc_decrement_strong_count_KeyStore,
+    rustArcDecrementStrongCountPtr:
+        RustLib.instance.api.rust_arc_decrement_strong_count_KeyStorePtr,
+  );
+
+  /// "Numbers match": pin their current keys as verified. False when there is nothing to accept.
+  bool acceptKeys({required String userJson, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreAcceptKeys(
+        that: this,
+        userJson: userJson,
+        nowMs: nowMs,
+      );
+
+  /// A server's key state (GET /servers/:id/keys, keys:state): the keys it hands this device are checked and
+  /// taken or refused. Returns the actions.
+  String applyState({required String stateJson, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreApplyState(
+        that: this,
+        stateJson: stateJson,
+        nowMs: nowMs,
+      );
+
+  /// A ScheduleBackup timer fired.
+  String backupFired({required String serverId, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreBackupFired(
+        that: this,
+        serverId: serverId,
+        nowMs: nowMs,
+      );
+
+  /// secure.js checkSdp(): None when a call handshake really comes from that person, else why not
+  /// (`no-key`, `deleted`, `key-changed`, `lookup-failed`, `bad-signature`, `not-in-dm`).
+  String? checkSdp({
+    required String room,
+    required String fromUserId,
+    required String kind,
+    required String sdp,
+    required String sig,
+    required double nowMs,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreCheckSdp(
+    that: this,
+    room: room,
+    fromUserId: fromUserId,
+    kind: kind,
+    sdp: sdp,
+    sig: sig,
+    nowMs: nowMs,
+  );
+
+  /// The epoch to write with now, if this device holds a key it may write with.
+  BigInt? currentEpoch({required String serverId}) => RustLib.instance.api
+      .crateApiKeysKeyStoreCurrentEpoch(that: this, serverId: serverId);
+
+  /// The state to store (pins, who each DM is with, deferred members, held keys' epochs…; no secrets).
+  String exportState() =>
+      RustLib.instance.api.crateApiKeysKeyStoreExportState(that: this);
+
+  /// The epochs of this server whose keys this device holds.
+  Uint64List heldEpochs({required String serverId}) => RustLib.instance.api
+      .crateApiKeysKeyStoreHeldEpochs(that: this, serverId: serverId);
+
+  /// This device's post-quantum seed (64 bytes) once the password unlocked it; None to drop it.
+  void holdPqSeed({Uint8List? seed}) => RustLib.instance.api
+      .crateApiKeysKeyStoreHoldPqSeed(that: this, seed: seed);
+
+  /// A Job ended (after its last request, or the first that failed).
+  String jobDone({required String serverId, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreJobDone(
+        that: this,
+        serverId: serverId,
+        nowMs: nowMs,
+      );
+
+  /// A KeepForMyself request was stored (or not).
+  void keepDone({
+    required String serverId,
+    required Uint64List epochs,
+    required bool ok,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreKeepDone(
+    that: this,
+    serverId: serverId,
+    epochs: epochs,
+    ok: ok,
+  );
+
+  /// Whether someone's keys are not the ones pinned for them (until accepted).
+  bool keyChanged({required String userJson, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreKeyChanged(
+        that: this,
+        userJson: userJson,
+        nowMs: nowMs,
+      );
+
+  /// secure.js maintain(): make or hand out keys if this device should (`late`: a backup stepping in).
+  String maintain({
+    required String serverId,
+    required bool late_,
+    required double nowMs,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreMaintain(
+    that: this,
+    serverId: serverId,
+    late_: late_,
+    nowMs: nowMs,
+  );
+
+  /// The keys pinned for `user_id` (what this device believes their identity and signing keys are), if any.
+  PinnedPair? pinnedKeys({required String userId}) => RustLib.instance.api
+      .crateApiKeysKeyStorePinnedKeys(that: this, userId: userId);
+
+  /// secure.js proveOwnKeys(): proves the start-up's record of you (`me_json`) with its encSignPrivateKey, for the
+  /// account signed in as `account`. `accounts_json` is the device-wide list of which identity key is which account
+  /// (`[]` the first time). Returns your record as it may be used (S.me) and the list to store again, or an error:
+  /// `own_key_mismatch`, `other_account`, or `needs_signing_key` (the record has no signing key yet).
+  ProvenMe proveOwnKeys({
+    required String meJson,
+    String? encSignPrivateKey,
+    String? account,
+    required String accountsJson,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreProveOwnKeys(
+    that: this,
+    meJson: meJson,
+    encSignPrivateKey: encSignPrivateKey,
+    account: account,
+    accountsJson: accountsJson,
+  );
+
+  /// A rotation was stored; `state_json` is the state the server answered with.
+  String rotateDone({
+    required String serverId,
+    String? stateJson,
+    required double nowMs,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreRotateDone(
+    that: this,
+    serverId: serverId,
+    stateJson: stateJson,
+    nowMs: nowMs,
+  );
+
+  /// A rotation was refused, with the server's error code if it gave one.
+  String rotateFailed({
+    required String serverId,
+    String? code,
+    required double nowMs,
+  }) => RustLib.instance.api.crateApiKeysKeyStoreRotateFailed(
+    that: this,
+    serverId: serverId,
+    code: code,
+    nowMs: nowMs,
+  );
+
+  /// What the post-quantum key lookup answered for `user_id` ({publicKey, pqPublicKey, pqSig}).
+  void servePqKey({required String userId, required String recordJson}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreServePqKey(
+        that: this,
+        userId: userId,
+        recordJson: recordJson,
+      );
+
+  /// What GET /users/:id answered for `user_id` (used when the manager needs a record it doesn't have).
+  void serveUser({required String userId, required String userJson}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreServeUser(
+        that: this,
+        userId: userId,
+        userJson: userJson,
+      );
+
+  /// This account's DMs: `[{id, userId}]`.
+  void setDms({required String dmsJson}) => RustLib.instance.api
+      .crateApiKeysKeyStoreSetDms(that: this, dmsJson: dmsJson);
+
+  /// Your record as the server pushed it since (user:update for yourself).
+  void setMe({required String meJson}) => RustLib.instance.api
+      .crateApiKeysKeyStoreSetMe(that: this, meJson: meJson);
+
+  /// The servers and group chats this account is in: `[{id, memberIds, channels: [{id, type}]}]`.
+  void setServers({required String serversJson}) => RustLib.instance.api
+      .crateApiKeysKeyStoreSetServers(that: this, serversJson: serversJson);
+
+  /// A share was stored; `stale` are the members the server said it refused a copy for.
+  String shareDone({required String serverId, required List<String> stale}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreShareDone(
+        that: this,
+        serverId: serverId,
+        stale: stale,
+      );
+
+  /// A record pushed by the server (user:update, a member list): merged, then checked against the pin (actions).
+  String userUpdate({required String userJson, required double nowMs}) =>
+      RustLib.instance.api.crateApiKeysKeyStoreUserUpdate(
+        that: this,
+        userJson: userJson,
+        nowMs: nowMs,
+      );
 }

@@ -279,11 +279,15 @@ pub fn verify_pq_key(
 /// secure.js encryptDm's choice of format: "d3" or "d2", or an error ("need_password", "peer_pq_missing").
 #[flutter_rust_bridge::frb(sync)]
 pub fn dm_write_format(peer_pq_verified: bool, own_pq_seed: bool, dm_seen_pq: bool) -> Result<String, String> {
-    match dm::dm_write_format(peer_pq_verified, own_pq_seed, dm_seen_pq) {
-        Ok(dm::DmWrite::D3) => Ok("d3".into()),
-        Ok(dm::DmWrite::D2) => Ok("d2".into()),
-        Err(dm::DmWriteRefused::NeedPassword) => Err("need_password".into()),
-        Err(dm::DmWriteRefused::PeerPqMissing) => Err("peer_pq_missing".into()),
+    use cindrly_keys::dm::{DmWrite, DmWriteRefused, MyPq};
+    let mine = || if own_pq_seed { MyPq::Key } else { MyPq::None };
+    match cindrly_keys::dm::dm_write_format(peer_pq_verified, mine, dm_seen_pq) {
+        Ok(DmWrite::D3) => Ok("d3".into()),
+        Ok(DmWrite::D2) => Ok("d2".into()),
+        Err(DmWriteRefused::NeedPassword) => Err("need_password".into()),
+        // With only these three inputs, `untrusted` means the peer's checked post-quantum key is missing.
+        Err(DmWriteRefused::Untrusted) => Err("peer_pq_missing".into()),
+        Err(other) => Err(format!("{other:?}")),
     }
 }
 

@@ -1,8 +1,5 @@
-//! Milestone M2: the key manager (cindrly-keys) as the app will see it. Written for flutter_rust_bridge (opaque
-//! handle, sync calls) but kept out of `crate::api` until its Dart bindings can be generated: moving this file to
-//! src/api/keys.rs and running `flutter_rust_bridge_codegen generate` in hearth/apps/app (with Flutter installed) is
-//! the whole step. One [`KeyStore`] per signed-in account, held by
-//! Dart as an opaque handle. Everything crosses as plain data: records, key states and actions as JSON text (the
+//! Milestone M2: the key manager (cindrly-keys) as the app sees it (flutter_rust_bridge: opaque handle, sync calls).
+//! One [`KeyStore`] per signed-in account, held by Dart as an opaque handle. Everything crosses as plain data: records, key states and actions as JSON text (the
 //! server's own shapes, so the app passes them through untouched), keys and seeds as bytes.
 //!
 //! The manager does no I/O. The app answers its lookups ahead of time ([`KeyStore::serve_user`],
@@ -13,7 +10,7 @@
 
 use cindrly_keys::own::DeviceAccounts;
 use cindrly_keys::pins::PqKeyRecord;
-use cindrly_keys::records::Json;
+use cindrly_keys::records::{Json, UserRecord};
 use cindrly_keys::state::ServerKeyState;
 use cindrly_keys::{Action, Dm, KeyManager, MapDirectory, Persisted, Server};
 use flutter_rust_bridge::frb;
@@ -277,11 +274,26 @@ impl KeyStore {
             .map(|e| e.why().to_owned())
     }
 
+    /// The keys pinned for `user_id` (what this device believes their identity and signing keys are), if any.
+    #[frb(sync)]
+    pub fn pinned_keys(&self, user_id: String) -> Option<PinnedPair> {
+        let mut u = Json::new();
+        u.insert("id".into(), Value::String(user_id));
+        let p = self.km.state.pins.pinned_keys(&UserRecord::from_json(&u), 0.0, 0.0);
+        p.e.map(|public_key| PinnedPair { public_key, sign_public_key: p.s })
+    }
+
     /// The state to store (pins, who each DM is with, deferred members, held keys' epochs…; no secrets).
     #[frb(sync)]
     pub fn export_state(&self) -> String {
         self.km.export_state()
     }
+}
+
+/// [`KeyStore::pinned_keys`]'s answer: base64 SPKI keys.
+pub struct PinnedPair {
+    pub public_key: String,
+    pub sign_public_key: Option<String>,
 }
 
 /// [`KeyStore::prove_own_keys`]'s answer.
