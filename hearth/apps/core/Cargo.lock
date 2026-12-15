@@ -288,6 +288,7 @@ dependencies = [
  "base64",
  "cindrly-crypto",
  "p256",
+ "rand_core 0.6.4",
  "serde",
  "serde_json",
  "zeroize",

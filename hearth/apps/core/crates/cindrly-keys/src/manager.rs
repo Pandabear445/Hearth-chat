@@ -63,7 +63,7 @@ impl Directory for NoLookups {
 
 /// A directory over maps the app filled, which also records what was asked for and wasn't there (to fetch, then
 /// call again).
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct MapDirectory {
     pub users: BTreeMap<String, Json>,
     pub pq_keys: BTreeMap<String, PqKeyRecord>,

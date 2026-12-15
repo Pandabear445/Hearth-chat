@@ -1,5 +1,5 @@
 //! Shared by the integration tests: the vector fixtures (src/fixtures.rs) and a key manager for a fixture person.
-#![allow(dead_code)]
+#![allow(dead_code, unused_imports)]
 
 #[path = "../../src/fixtures.rs"]
 pub mod fixtures;
@@ -25,3 +25,5 @@ pub fn manager_for(p: &Person, me: &Json, pq_seed: bool) -> KeyManager {
 pub fn obj(v: &Value) -> Json {
     v.as_object().cloned().unwrap_or_default()
 }
+
+pub mod world;
