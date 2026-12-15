@@ -15,7 +15,7 @@ const SID: &str = "s1";
 /// Everyone a device's requests would hand a key to (rotations and shares), after its state and a maintain.
 fn handed_out(d: &mut Device, sid: &str) -> Vec<String> {
     let mut out = d.km.maintain(sid, false, d.now, &mut d.dir);
-    out.extend(d.actions.drain(..));
+    out.append(&mut d.actions);
     let mut who = vec![];
     for a in &out {
         if let Action::Job { steps, .. } = a {
