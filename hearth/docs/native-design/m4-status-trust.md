@@ -104,3 +104,7 @@ Events: `wordfilter:changed` and `server:wordfilter` are handled (`core/sync/red
 - Signature changes against the M3 stubs: `KeyStore.user_trust` takes `now_ms` (and `&mut`); `filter_seal` /
   `filter_unseal` take the identity key and account id (the vault key is derived in Rust). The vector generator is
   `vectors/gen-filter.mjs` (so `run-gens.mjs` picks it up).
+- Flow test (`node app-flow.mjs`): 3 of 4 runs here passed every TRUST step and check. In one run the account's
+  session had closed by TRUST's first step (the A15 card never showed, then the overlay notifier was disposed); it
+  did not happen again. `trustSteps` now fails with the signed-out reason and the account's log when the session is
+  gone, and waits up to 10 s for A15.

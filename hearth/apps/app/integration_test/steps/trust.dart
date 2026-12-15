@@ -20,7 +20,7 @@ Future<void> trustSteps(FlowContext c) async {
 
   // A15: the one-time card (a step before may have closed it already).
   final welcome = find.byKey(const Key('welcome-done'));
-  for (var i = 0; i < 20 && welcome.evaluate().isEmpty; i++) {
+  for (var i = 0; i < 100 && welcome.evaluate().isEmpty; i++) {
     await t.pump(const Duration(milliseconds: 100));
   }
   if (welcome.evaluate().isNotEmpty) {
@@ -37,6 +37,10 @@ Future<void> trustSteps(FlowContext c) async {
   c.report('trust keys', 'KeyRunner');
 
   // S8: Privacy & safety → Word filter, saved sealed, then opened again from the server's copy.
+  if (!identical(c.services.sessions.active, s)) {
+    c.report('trust session lost', '${c.services.sessions.signedOut.value?.reason} ${s.account.log.join(' | ')}');
+    fail('the session closed during TRUST’s steps');
+  }
   const privacy = SettingsLocation(SettingsSection.privacy);
   s.nav.openOverlay(privacy);
   await typeInto(t, 'wf-list', 'flowword');
