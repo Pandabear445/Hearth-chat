@@ -64,7 +64,9 @@ try {
   const password = newPassword();
   const flutter = process.env.FLUTTER || 'flutter';
   const cmd = [
-    flutter, 'test', 'integration_test/flow_test.dart', '-d', 'linux',
+    // --reporter expanded: on GitHub Actions the default reporter holds a test's output until the test ends, and the
+    // web sides answer the app's FLOW lines as they come.
+    flutter, 'test', 'integration_test/flow_test.dart', '-d', 'linux', '--reporter', 'expanded',
     `--dart-define=CINDRLY_TEST_SERVER=${srv.base}`, `--dart-define=CINDRLY_TEST_INVITE=${invite}`,
   ];
   const useXvfb = !process.env.DISPLAY && spawnSync('which', ['xvfb-run']).status === 0;
