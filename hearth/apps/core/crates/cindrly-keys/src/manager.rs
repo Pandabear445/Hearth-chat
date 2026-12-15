@@ -43,7 +43,9 @@ pub const LIMITED: [&str; 2] = ["rotate_too_soon", "rate_limited"];
 pub trait Directory {
     /// GET /users/:id: the server's record of that account.
     fn user(&mut self, id: &str) -> Option<Json>;
-    /// GET /users/:id/pq-key: the post-quantum key the server lists for that account.
+    /// The post-quantum key the server lists for that account (secure.js asks POST /users/pq-keys for a batch first,
+    /// then GET /users/:id/pq-key). `Some(PqKeyRecord::default())` when the server answered without one for them (the
+    /// batch leaves them out): they are then left out of what is wrapped, as in secure.js. None: the lookup failed.
     fn pq_key(&mut self, id: &str) -> Option<PqKeyRecord>;
 }
 

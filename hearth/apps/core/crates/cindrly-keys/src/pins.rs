@@ -712,30 +712,20 @@ pub fn keep_for_myself(accepted: &AcceptedKey, own: bool, can_keep: bool, have_p
     own && have_pq && w1 && !stale_recovery
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::fixtures::vectors;
-    use serde_json::{json, Value};
-
-    pub fn user(u: &Value) -> UserRecord {
-        UserRecord::from_json(u.as_object().unwrap())
+/// A JSON number as JavaScript writes it (integers without a fraction).
+fn js_num(f: f64) -> serde_json::Value {
+    if f.fract() == 0.0 && f.abs() < 9e15 {
+        serde_json::json!(f as i64)
+    } else {
+        serde_json::json!(f)
     }
+}
 
-    fn num(f: f64) -> Value {
-        if f.fract() == 0.0 && f.abs() < 9e15 {
-            json!(f as i64)
-        } else {
-            json!(f)
-        }
-    }
-
-    fn pair(k: &KeyPair) -> Value {
-        json!({ "e": k.0, "s": k.1 })
-    }
-
-    fn snapshot(st: &PinStore) -> Value {
-        let pins: serde_json::Map<String, Value> = st
+impl PinStore {
+    /// The store as e2ee.js keeps it in localStorage: { pins: hearth.pins.<me>, seen: hearth.pinseen.<me> }.
+    pub fn to_js(&self) -> serde_json::Value {
+        use serde_json::{json, Value};
+        let pins: serde_json::Map<String, Value> = self
             .pins
             .iter()
             .map(|(id, p)| {
@@ -751,7 +741,7 @@ mod tests {
                         .old
                         .iter()
                         .map(|k| {
-                            let mut x = json!({ "e": k.e, "s": k.s, "until": num(k.until) });
+                            let mut x = json!({ "e": k.e, "s": k.s, "until": js_num(k.until) });
                             if k.clock {
                                 x["clock"] = json!(1);
                             }
@@ -763,8 +753,31 @@ mod tests {
             })
             .collect();
         let seen: serde_json::Map<String, Value> =
-            st.seen.iter().map(|(id, x)| (id.clone(), json!({ "e": x.e, "t": num(x.t) }))).collect();
+            self.seen.iter().map(|(id, x)| (id.clone(), json!({ "e": x.e, "t": js_num(x.t) }))).collect();
         json!({ "pins": pins, "seen": seen })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fixtures::vectors;
+    use serde_json::{json, Value};
+
+    pub fn user(u: &Value) -> UserRecord {
+        UserRecord::from_json(u.as_object().unwrap())
+    }
+
+    fn num(f: f64) -> Value {
+        js_num(f)
+    }
+
+    fn pair(k: &KeyPair) -> Value {
+        json!({ "e": k.0, "s": k.1 })
+    }
+
+    fn snapshot(st: &PinStore) -> Value {
+        st.to_js()
     }
 
     #[test]
