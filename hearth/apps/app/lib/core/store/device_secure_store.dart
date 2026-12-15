@@ -7,8 +7,9 @@
 //    device. The shared access group with the NotificationService extension is set from M5, with signing
 //    ([appleGroupId]); until then the app's default group.
 //  - Android: values encrypted with AES-GCM under a key wrapped by an Android Keystore RSA key (the package's default
-//    cipher pair), in the app's private storage. Backups: the app's manifest excludes that storage (M5 adds the
-//    data-extraction rules with the push work; M4 builds are internal only). StrongBox is the Keystore's choice.
+//    cipher pair), in the app's private storage. Backups: the manifest turns Android backup off (allowBackup false)
+//    and its backup and data-extraction rules exclude every file, for cloud backup and device transfer alike.
+//    StrongBox is the Keystore's choice.
 //  - Windows: the package writes each value encrypted with DPAPI (CryptProtectData, the current user's key) to a file
 //    in the app's data folder. This is plan §4.10's "DPAPI through our own small wrapper" in effect; we keep the
 //    package rather than our own wrapper because its code is the same call and is reviewed with every update.
