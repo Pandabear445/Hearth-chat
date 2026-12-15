@@ -6,6 +6,7 @@
 
 pub mod kdf;
 pub mod keys;
+pub mod mlkem;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 
