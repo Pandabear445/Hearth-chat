@@ -341,7 +341,10 @@ class Files {
   Future<Uint8List> open(String url, String key, {void Function(double)? onProgress}) {
     final have = _plain.remove(url);
     if (have != null) return Future.value(_plain[url] = have);
-    return _loading[url] ??= _open(url, key, onProgress).whenComplete(() => _loading.remove(url));
+    return _loading[url] ??= _open(url, key, onProgress).whenComplete(() {
+      // Not `=> remove(...)`: that returns this very future, and whenComplete would wait for itself.
+      _loading.remove(url);
+    });
   }
 
   Future<Uint8List> _open(String url, String key, void Function(double)? onProgress) async {

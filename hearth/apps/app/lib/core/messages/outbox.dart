@@ -20,6 +20,23 @@ import '../sync/registry.dart' show asList, asMap, asStr;
 import 'files.dart';
 import 'queries.dart';
 
+/// Where a payload is sealed: Account (the Rust core) in the app. A seam so tests can run without keys.
+abstract class MessageSealer {
+  Future<({String ciphertext, int epoch})> sealChannel(String channelId, String payloadJson);
+  Future<({String ciphertext, String format})> sealDm(String dmId, String payloadJson);
+}
+
+class AccountSealer implements MessageSealer {
+  AccountSealer(this.s);
+  final Session s;
+  @override
+  Future<({String ciphertext, int epoch})> sealChannel(String channelId, String payloadJson) =>
+      s.account.sealChannel(channelId, payloadJson);
+  @override
+  Future<({String ciphertext, String format})> sealDm(String dmId, String payloadJson) =>
+      s.account.sealDm(dmId, payloadJson);
+}
+
 class Outbox {
   Outbox(this.s, this.queries, this.files, {Random? random}) : _random = random ?? Random.secure();
   final Session s;
@@ -27,10 +44,12 @@ class Outbox {
   final Files files;
   final Random _random;
 
+  /// Account in the app; tests replace it.
+  late MessageSealer sealer = AccountSealer(s);
+
   /// Upload progress of pending messages (nonce -> 0..1).
   final progress = ValueNotifier<Map<String, double>>(const {});
 
-  bool _flushing = false;
   bool _again = false;
   Timer? _retry;
 
@@ -105,28 +124,31 @@ class Outbox {
     'h': ?f['h'],
   };
 
-  /// Sends what is queued, oldest first. One run at a time; a call while one runs makes it go round again.
-  Future<void> flush() async {
-    if (_flushing) {
+  /// Sends what is queued, oldest first. One run at a time; a call while one runs makes it go round again and
+  /// waits for that run.
+  Future<void> flush() {
+    final running = _running;
+    if (running != null) {
       _again = true;
-      return;
+      return running;
     }
-    _flushing = true;
-    try {
-      do {
-        _again = false;
-        final rows =
-            await (s.db.select(s.db.outbox)
-                  ..where((t) => t.state.equals('queued'))
-                  ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
-                .get();
-        for (final o in rows) {
-          if (!await _sendOne(o)) return;
-        }
-      } while (_again);
-    } finally {
-      _flushing = false;
-    }
+    return _running = _flushLoop().whenComplete(() => _running = null);
+  }
+
+  Future<void>? _running;
+
+  Future<void> _flushLoop() async {
+    do {
+      _again = false;
+      final rows =
+          await (s.db.select(s.db.outbox)
+                ..where((t) => t.state.equals('queued'))
+                ..orderBy([(t) => OrderingTerm.asc(t.createdAt)]))
+              .get();
+      for (final o in rows) {
+        if (!await _sendOne(o)) return;
+      }
+    } while (_again);
   }
 
   /// One queued message. False when the rest should wait (offline, rate limited).
@@ -187,11 +209,11 @@ class Outbox {
       };
       final Map<String, dynamic> res;
       if (o.kind == 'd') {
-        final sealed = await s.account.sealDm(o.conversationId, payload);
+        final sealed = await sealer.sealDm(o.conversationId, payload);
         res = await s.api.post('/dms/${o.conversationId}/messages', {...body, 'ciphertext': sealed.ciphertext});
         await s.sync.applyRow('dmMessage', res);
       } else {
-        final sealed = await s.account.sealChannel(o.conversationId, payload);
+        final sealed = await sealer.sealChannel(o.conversationId, payload);
         final serverId = asStr(e['serverId']);
         res = await s.api.post('/channels/${o.conversationId}/messages', {
           ...body,
@@ -306,11 +328,11 @@ class Outbox {
       input: r.PayloadInput(text: t, editOfJson: m.payloadJson ?? '{}', nowMs: s.clock.nowMs().toDouble()),
     );
     if (c is DmRef) {
-      final sealed = await s.account.sealDm(c.dmId, payload);
+      final sealed = await sealer.sealDm(c.dmId, payload);
       final res = await s.api.patch('/dm-messages/$messageId', {'ciphertext': sealed.ciphertext});
       await s.sync.applyRow('dmMessage', res);
     } else {
-      final sealed = await s.account.sealChannel(c.id, payload);
+      final sealed = await sealer.sealChannel(c.id, payload);
       final res = await s.api.patch('/messages/$messageId', {'ciphertext': sealed.ciphertext, 'epoch': sealed.epoch});
       await s.sync.applyRow('channelMessage', res);
     }
