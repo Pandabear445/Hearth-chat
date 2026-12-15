@@ -116,8 +116,7 @@ abstract class ListsActions {
 class StubListsActions implements ListsActions {
   const StubListsActions();
   @override
-  Future<void> openDm(String userId) async =>
-      throw const UserFacingError('This isn’t available in this version yet.');
+  Future<void> openDm(String userId) async => throw const UserFacingError('This isn’t available in this version yet.');
   @override
   Future<void> markRead(ConversationRef c, String messageId) async {}
 }

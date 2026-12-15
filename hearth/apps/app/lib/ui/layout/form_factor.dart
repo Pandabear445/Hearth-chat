@@ -34,4 +34,5 @@ enum FormFactor {
 }
 
 /// Whether the platform is a touch-first one (bigger targets, long-press menus, no title bar).
-bool get isTouchPlatform => defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+bool get isTouchPlatform =>
+    defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;

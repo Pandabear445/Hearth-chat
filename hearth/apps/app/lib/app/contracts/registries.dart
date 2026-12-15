@@ -47,9 +47,7 @@ class SettingsRegistry {
   void addSlot(SettingsSection s, WidgetBuilder b) => (_slots[s] ??= []).add(b);
 
   /// In §2.6's order.
-  List<SettingsEntry> get entries => [
-    for (final s in SettingsSection.values) ?_entries[s],
-  ];
+  List<SettingsEntry> get entries => [for (final s in SettingsSection.values) ?_entries[s]];
 
   SettingsEntry? entry(SettingsSection s) => _entries[s];
   List<WidgetBuilder> slots(SettingsSection s) => List.unmodifiable(_slots[s] ?? const []);
@@ -110,7 +108,14 @@ class MessageActionContext {
 
 /// An item in the message menu, after MESSAGES' own (TRUST: Report message).
 class MessageAction {
-  const MessageAction({required this.id, required this.label, required this.run, this.icon, this.danger = false, this.visible});
+  const MessageAction({
+    required this.id,
+    required this.label,
+    required this.run,
+    this.icon,
+    this.danger = false,
+    this.visible,
+  });
   final String id;
   final String label;
   final IconData? icon;
@@ -196,9 +201,7 @@ typedef MessageDecorator = Widget? Function(BuildContext context, MessageDecorat
 class MessageDecoratorRegistry {
   final _items = <MessageDecorator>[];
   void register(MessageDecorator d) => _items.add(d);
-  List<Widget> build(BuildContext context, MessageDecorationContext m) => [
-    for (final d in _items) ?d(context, m),
-  ];
+  List<Widget> build(BuildContext context, MessageDecorationContext m) => [for (final d in _items) ?d(context, m)];
 }
 
 /// A full-screen gate shown over the app until it is done (terms, welcome). [active] says whether it is needed now.

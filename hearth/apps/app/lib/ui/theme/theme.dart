@@ -103,9 +103,7 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
     filledButtonTheme: FilledButtonThemeData(style: button(t.accent, t.onAccent)),
     elevatedButtonTheme: ElevatedButtonThemeData(style: button(t.s3, t.text)),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: button(Colors.transparent, t.text).copyWith(
-        side: WidgetStatePropertyAll(BorderSide(color: t.line2)),
-      ),
+      style: button(Colors.transparent, t.text).copyWith(side: WidgetStatePropertyAll(BorderSide(color: t.line2))),
     ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(
@@ -125,14 +123,26 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
       floatingLabelBehavior: FloatingLabelBehavior.never,
       helperStyle: text.meta,
       errorStyle: text.meta.copyWith(color: t.danger),
-      border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: t.line2)),
-      enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: t.line2)),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: t.line2),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: t.line2),
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
         borderSide: BorderSide(color: t.accent.withValues(alpha: 0.85), width: 1.5),
       ),
-      errorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: t.danger)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: t.danger, width: 1.5)),
+      errorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: t.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide(color: t.danger, width: 1.5),
+      ),
     ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: t.accent,
@@ -157,7 +167,10 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
       backgroundColor: t.elev,
       surfaceTintColor: Colors.transparent,
       barrierColor: t.scrim,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sizes.rXl), side: BorderSide(color: t.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Sizes.rXl),
+        side: BorderSide(color: t.line),
+      ),
       titleTextStyle: text.dialogTitle,
       contentTextStyle: text.body.copyWith(color: t.text2),
     ),
@@ -172,11 +185,17 @@ ThemeData buildTheme(Brightness brightness, {bool phone = false}) {
     popupMenuTheme: PopupMenuThemeData(
       color: t.elev,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Sizes.rLg), side: BorderSide(color: t.line)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Sizes.rLg),
+        side: BorderSide(color: t.line),
+      ),
       textStyle: text.rowLabelSmall.copyWith(color: t.text),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: BoxDecoration(color: t.isDark ? const Color(0xFF0B0A10) : t.text, borderRadius: BorderRadius.circular(8)),
+      decoration: BoxDecoration(
+        color: t.isDark ? const Color(0xFF0B0A10) : t.text,
+        borderRadius: BorderRadius.circular(8),
+      ),
       textStyle: cindrlyStyle(size: 13, weight: 600, color: t.isDark ? t.text : t.s2),
       waitDuration: const Duration(milliseconds: 400),
     ),

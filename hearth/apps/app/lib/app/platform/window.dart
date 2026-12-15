@@ -16,7 +16,10 @@ class WindowState {
 
   @override
   bool operator ==(Object other) =>
-      other is WindowState && other.focused == focused && other.maximized == maximized && other.fullscreen == fullscreen;
+      other is WindowState &&
+      other.focused == focused &&
+      other.maximized == maximized &&
+      other.fullscreen == fullscreen;
 
   @override
   int get hashCode => Object.hash(focused, maximized, fullscreen);

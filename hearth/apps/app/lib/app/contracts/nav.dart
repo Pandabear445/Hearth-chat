@@ -137,7 +137,8 @@ class ChannelLocation extends NavLocation {
   @override
   Map<String, Object?> toJson() => {'t': 'channel', 's': serverId, 'c': channelId};
   @override
-  bool operator ==(Object other) => other is ChannelLocation && other.serverId == serverId && other.channelId == channelId;
+  bool operator ==(Object other) =>
+      other is ChannelLocation && other.serverId == serverId && other.channelId == channelId;
   @override
   int get hashCode => Object.hash(5, serverId, channelId);
 }
@@ -161,7 +162,8 @@ class GroupLocation extends NavLocation {
   @override
   Map<String, Object?> toJson() => {'t': 'group', 's': serverId, 'c': channelId};
   @override
-  bool operator ==(Object other) => other is GroupLocation && other.serverId == serverId && other.channelId == channelId;
+  bool operator ==(Object other) =>
+      other is GroupLocation && other.serverId == serverId && other.channelId == channelId;
   @override
   int get hashCode => Object.hash(7, serverId, channelId);
 }
@@ -174,7 +176,8 @@ class MessageLocation extends NavLocation {
   @override
   Map<String, Object?> toJson() => {'t': 'message'};
   @override
-  bool operator ==(Object other) => other is MessageLocation && other.conversation == conversation && other.messageId == messageId;
+  bool operator ==(Object other) =>
+      other is MessageLocation && other.conversation == conversation && other.messageId == messageId;
   @override
   int get hashCode => Object.hash(8, conversation, messageId);
 }

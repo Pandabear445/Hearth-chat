@@ -106,9 +106,7 @@ class AccountRegistry extends ChangeNotifier {
       final j = jsonDecode(await f.readAsString());
       _accounts
         ..clear()
-        ..addAll([
-          for (final a in (j is Map ? j['accounts'] : null) as List? ?? const []) ?AccountEntry.fromJson(a),
-        ]);
+        ..addAll([for (final a in (j is Map ? j['accounts'] : null) as List? ?? const []) ?AccountEntry.fromJson(a)]);
       final act = j is Map ? j['active'] : null;
       _active = act is String && _accounts.any((a) => a.accountKey == act) ? act : _accounts.firstOrNull?.accountKey;
     } catch (_) {
@@ -122,7 +120,12 @@ class AccountRegistry extends ChangeNotifier {
     if (f == null) return;
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode({'active': _active, 'accounts': [for (final a in _accounts) a.toJson()]}));
+    await tmp.writeAsString(
+      jsonEncode({
+        'active': _active,
+        'accounts': [for (final a in _accounts) a.toJson()],
+      }),
+    );
     await tmp.rename(f.path);
   }
 

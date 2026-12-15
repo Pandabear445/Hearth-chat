@@ -42,12 +42,7 @@ class TitleBar extends StatelessWidget {
                     onDoubleTap: window.toggleMaximize,
                   ),
                 ),
-                _CaptionButton(
-                  label: 'Minimize',
-                  icon: CindrlyIcons.minimize,
-                  fg: fg,
-                  onTap: window.minimize,
-                ),
+                _CaptionButton(label: 'Minimize', icon: CindrlyIcons.minimize, fg: fg, onTap: window.minimize),
                 _CaptionButton(
                   label: s.maximized ? 'Restore' : 'Maximize',
                   icon: s.maximized ? CindrlyIcons.restore : CindrlyIcons.maximize,
@@ -96,7 +91,13 @@ class _AppButton extends StatelessWidget {
 }
 
 class _CaptionButton extends StatefulWidget {
-  const _CaptionButton({required this.label, required this.icon, required this.fg, required this.onTap, this.close = false});
+  const _CaptionButton({
+    required this.label,
+    required this.icon,
+    required this.fg,
+    required this.onTap,
+    this.close = false,
+  });
   final String label;
   final IconData icon;
   final Color fg;

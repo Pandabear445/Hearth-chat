@@ -7,9 +7,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value, BooleanExpressionOperators;
+import 'package:drift/drift.dart' show Value;
 
 import '../../src/rust/api/proto.dart' as p;
+import '../../src/rust/api/render.dart' as r;
 import '../api/api_client.dart';
 import '../api/api_error.dart';
 import '../realtime/socket.dart';
@@ -46,6 +47,32 @@ class _PwCtx {
   final String encPrivateKey;
 }
 
+/// The steps of a sign-in or sign-up the set-up screen (A7) names.
+enum SignInStep {
+  /// Deriving the password's keys and opening the identity.
+  keys,
+
+  /// The one-time PBKDF2 -> Argon2id upgrade, or the post-quantum key's set-up.
+  upgrade,
+
+  /// /bootstrap into the database.
+  loading,
+}
+
+/// Server (group) keys by server and epoch (M4 spec §8.3). TRUST's KeyRunner implements this over KeyStore; until
+/// it lands, [LegacyGroupKeys] does what M3 did, in memory (v2 stores no group keys, as secure.js).
+abstract class GroupKeys {
+  /// The epoch to write with, or null when none is known yet.
+  int? currentEpoch(String serverId);
+  Uint8List? key(String serverId, int epoch);
+
+  /// A server's key state (/bootstrap keyStates, keys:state, server:add's keyState).
+  Future<void> onKeyState(Map<String, dynamic> state);
+
+  /// Forget everything (sign-out).
+  void clear();
+}
+
 class SignInResult {
   SignInResult(this.userId, this.kdf, this.upgraded);
   final String userId;
@@ -62,8 +89,10 @@ class Account implements MessageOpener {
     this.socketHeaders = const {},
     this.connector,
     this.onSignedOut,
+    GroupKeys Function(Account account)? groupKeys,
   }) : trust = trust ?? KeysTrustPolicy() {
-    sync = Sync(db, this.trust, opener: this, onKeyState: takeKeyState);
+    keys = groupKeys?.call(this) ?? LegacyGroupKeys(this);
+    sync = Sync(db, this.trust, opener: this, onKeyState: (st) => keys.onKeyState(st));
     // A request answered "signed out" (401 / signed_out): the session is over on this device.
     _apiSignedOut = api.signedOut.listen((e) => unawaited(_signedOutHere(e.code ?? 'unauthorized')));
   }
@@ -75,6 +104,9 @@ class Account implements MessageOpener {
   final Map<String, String> socketHeaders;
   final WsConnector? connector;
   late final Sync sync;
+
+  /// Server keys (LegacyGroupKeys until TRUST's KeyRunner replaces it).
+  late final GroupKeys keys;
 
   /// After a sign-out (here, from another device, or a revoked session) the account's secrets and local data are
   /// wiped (the SecureStore, every database row); this then closes the database and deletes its file (the app's
@@ -98,6 +130,9 @@ class Account implements MessageOpener {
 
   int get _now => DateTime.now().millisecondsSinceEpoch + _serverOffset;
 
+  /// The server's clock, as /bootstrap's serverNow set it (ms since the epoch).
+  int get serverNowMs => _now;
+
   static T _crypto<T>(T Function() f) {
     try {
       return f();
@@ -108,8 +143,15 @@ class Account implements MessageOpener {
 
   // ------------------------------------------------------------------------------------------- sign-up, sign-in
 
-  /// app.js regForm.onsubmit: Argon2id keys, a new identity, the robot check, then the keys' set-up.
-  Future<String> register(String username, String password) async {
+  /// app.js regForm.onsubmit: Argon2id keys, a new identity, the robot check, then the keys' set-up. [code] is the
+  /// registration code when the server asks for one; [onStep] names the steps for the set-up screen.
+  Future<String> register(
+    String username,
+    String password, {
+    String code = '',
+    void Function(SignInStep)? onStep,
+  }) async {
+    onStep?.call(SignInStep.keys);
     final salt = p.newKdfSalt();
     final keys = await p.accountKeys(username: username, password: password, kdf: 'argon2id', salt: salt);
     final id = _crypto(() => p.createIdentity(wrapKey: keys.wrapKey));
@@ -121,12 +163,18 @@ class Account implements MessageOpener {
       'kdfSalt': salt,
       'publicKey': id.publicKey,
       'encPrivateKey': id.encPrivateKey,
-      'code': '',
+      'code': code,
       'acceptTos': terms is num && terms > 0 ? terms : 1,
     });
     api.takeToken(res);
     await _signedIn(
-      () => _finish(username, id.identityPkcs8, id.pqSeed, _PwCtx(keys.authKey, keys.wrapKey, id.encPrivateKey)),
+      () => _finish(
+        username,
+        id.identityPkcs8,
+        id.pqSeed,
+        _PwCtx(keys.authKey, keys.wrapKey, id.encPrivateKey),
+        onStep: onStep,
+      ),
     );
     return _self.id;
   }
@@ -134,7 +182,14 @@ class Account implements MessageOpener {
   /// app.js loginForm.onsubmit, with the one-time upgrade of a PBKDF2 account to Argon2id (POST /me/password,
   /// keepSessions, with the sign-in's step-up ticket). [totp]: a two-factor code (the first try without one
   /// answers need_2fa).
-  Future<SignInResult> login(String username, String password, {String? totp, String? backupCode}) async {
+  Future<SignInResult> login(
+    String username,
+    String password, {
+    String? totp,
+    String? backupCode,
+    void Function(SignInStep)? onStep,
+  }) async {
+    onStep?.call(SignInStep.keys);
     final params = await api.get('/auth/params?username=${Uri.encodeQueryComponent(username)}');
     final kdf = params['kdf'] as String? ?? 'argon2id';
     final keys = await p.accountKeys(username: username, password: password, kdf: kdf, salt: params['salt'] as String?);
@@ -145,6 +200,7 @@ class Account implements MessageOpener {
       final opened = _crypto(() => p.openIdentity(wrapKey: keys.wrapKey, encPrivateKey: enc));
       var ctx = _PwCtx(keys.authKey, keys.wrapKey, enc);
       if (kdf != 'argon2id') {
+        onStep?.call(SignInStep.upgrade);
         final salt = p.newKdfSalt();
         final next = await p.accountKeys(username: username, password: password, kdf: 'argon2id', salt: salt);
         final enc2 = _crypto(
@@ -163,7 +219,7 @@ class Account implements MessageOpener {
         ctx = _PwCtx(next.authKey, next.wrapKey, enc2);
         upgraded = true;
       }
-      await _finish(username, opened.identityPkcs8, opened.pqSeed, ctx);
+      await _finish(username, opened.identityPkcs8, opened.pqSeed, ctx, onStep: onStep);
     });
     return SignInResult(_self.id, kdf, upgraded);
   }
@@ -185,7 +241,13 @@ class Account implements MessageOpener {
   }
 
   /// app.js finishLogin + secure.js proveOwnKeys + ensurePqKey (with the password, as right after signing in).
-  Future<void> _finish(String username, Uint8List identity, Uint8List? pqSeed, _PwCtx ctx) async {
+  Future<void> _finish(
+    String username,
+    Uint8List identity,
+    Uint8List? pqSeed,
+    _PwCtx ctx, {
+    void Function(SignInStep)? onStep,
+  }) async {
     _username = username;
     final boot = await api.get('/bootstrap');
     final me = Map<String, dynamic>.from(boot['me'] as Map);
@@ -232,6 +294,8 @@ class Account implements MessageOpener {
       throw AccountError('own_keys', 'the signing key does not match the one listed');
     }
     // The post-quantum key before anything is kept here: a failure leaves nothing half-applied on this device.
+    final listedPq = me['pqPublicKey'];
+    if (pqSeed == null || listedPq is! String) onStep?.call(SignInStep.upgrade);
     final seed = await _ensurePq(me, _Me(uid, publicKey, identity, pqSeed, signPublicKey, sign), ctx);
     _me = _Me(uid, publicKey, identity, seed, signPublicKey, sign);
     trust.openAccount(uid, identity);
@@ -243,6 +307,7 @@ class Account implements MessageOpener {
     if (boot['serverNow'] is num) {
       _serverOffset = (boot['serverNow'] as num).toInt() - DateTime.now().millisecondsSinceEpoch;
     }
+    onStep?.call(SignInStep.loading);
     await sync.applyBootstrap(boot);
   }
 
@@ -354,6 +419,7 @@ class Account implements MessageOpener {
     try {
       _me = null;
       _peerPq.clear();
+      keys.clear();
       // Everything but the database's own key: the (now emptied) database file stays keyed with it, and a new key
       // would leave the next sign-in unable to open that file.
       final dbKey = await secure.read(SecureKeys.databaseKey);
@@ -438,61 +504,15 @@ class Account implements MessageOpener {
     return trust.keysOf(userId);
   }
 
-  /// A server's key state: open every wrapped key handed to this account whose wrapper's pinned signing key signed
-  /// it and whose key check matches (secure.js applyState, the parts that don't need cindrly-keys).
-  Future<void> takeKeyState(Map<String, dynamic> st) async {
-    final sid = st['serverId'] as String?;
-    if (sid == null) return;
-    final epoch = st['keyEpoch'];
-    if (epoch is num) {
-      await (db.update(
-        db.servers,
-      )..where((t) => t.id.equals(sid))).write(ServersCompanion(keyEpoch: Value(epoch.toInt())));
-    }
-    final me = _me;
-    if (me == null) return;
-    for (final k in (st['keys'] as List? ?? const [])) {
-      final key = Map<String, dynamic>.from(k as Map);
-      final e = (key['epoch'] as num).toInt();
-      if (await groupKey(sid, e) != null) continue;
-      final wrapper = key['wrapperId'] as String? ?? '';
-      final wk = await keysOf(wrapper);
-      if (wk?.signPublicKey == null) {
-        log.add('$sid@$e: no signing key for wrapper $wrapper');
-        continue;
-      }
-      try {
-        final u = p.unwrapGroupKey(
-          wrapped: key['wrapped'] as String,
-          serverId: sid,
-          epoch: BigInt.from(e),
-          myId: me.id,
-          identityPkcs8: me.identity,
-          publicKey: me.publicKey,
-          pqSeed: me.pqSeed,
-          wrapperId: wrapper,
-          wrapperSignPublicKeys: [wk!.signPublicKey!],
-        );
-        if (p.keyCheck(raw: u.raw, serverId: sid, epoch: BigInt.from(e)) != key['check']) {
-          log.add('$sid@$e: key check failed');
-          continue;
-        }
-        await db
-            .into(db.groupKeys)
-            .insertOnConflictUpdate(GroupKeysCompanion.insert(serverId: sid, epoch: e, raw: u.raw, wrapperId: wrapper));
-        log.add('$sid@$e: ${u.format} key from $wrapper');
-      } catch (err) {
-        log.add('$sid@$e: $err');
-      }
-    }
-  }
+  /// A server's key state (kept for the headless client and tests; the sync reducers call [keys]).
+  Future<void> takeKeyState(Map<String, dynamic> st) => keys.onKeyState(st);
 
-  Future<Uint8List?> groupKey(String serverId, int epoch) async => (await (db.select(
-    db.groupKeys,
-  )..where((t) => t.serverId.equals(serverId) & t.epoch.equals(epoch))).getSingleOrNull())?.raw;
+  Future<Uint8List?> groupKey(String serverId, int epoch) async => keys.key(serverId, epoch);
 
   Future<int> keyEpoch(String serverId) async =>
-      (await (db.select(db.servers)..where((t) => t.id.equals(serverId))).getSingleOrNull())?.keyEpoch ?? 0;
+      keys.currentEpoch(serverId) ??
+      (await (db.select(db.servers)..where((t) => t.id.equals(serverId))).getSingleOrNull())?.keyEpoch ??
+      0;
 
   /// POST /invites/:code/join, then a fresh /bootstrap (as the web does). Returns the server and its first text
   /// channel.
@@ -511,13 +531,14 @@ class Account implements MessageOpener {
 
   // ------------------------------------------------------------------------------------------------ channels
 
-  Future<({String messageId, int epoch})> channelSend(String channelId, String text) async {
+  /// Encrypts a channel message's payload (built by cindrly-render's build_payload; MESSAGES) with the server's
+  /// current key and this account's signing key (c2). The caller POSTs it.
+  Future<({String ciphertext, int epoch})> sealChannel(String channelId, String payloadJson) async {
     final ch = await (db.select(db.channels)..where((t) => t.id.equals(channelId))).getSingleOrNull();
     if (ch == null) throw AccountError('no_channel', channelId);
     final epoch = await keyEpoch(ch.serverId);
-    final raw = await groupKey(ch.serverId, epoch) ?? (throw AccountError('no_key', 'no key for epoch $epoch'));
+    final raw = keys.key(ch.serverId, epoch) ?? (throw AccountError('no_key', 'no key for epoch $epoch'));
     final me = _self;
-    final payload = p.messagePayload(text: text, atMs: _now.toDouble());
     final ct = _crypto(
       () => p.encryptC2(
         raw: raw,
@@ -525,20 +546,35 @@ class Account implements MessageOpener {
         epoch: BigInt.from(epoch),
         authorId: me.id,
         signPkcs8: me.sign,
-        payloadJson: payload,
+        payloadJson: payloadJson,
       ),
     );
-    final m = await api.post('/channels/$channelId/messages', {'ciphertext': ct, 'epoch': epoch});
-    return (messageId: m['id'] as String, epoch: epoch);
+    return (ciphertext: ct, epoch: epoch);
+  }
+
+  Future<({String messageId, int epoch})> channelSend(String channelId, String text) async {
+    final payload = p.messagePayload(text: text, atMs: _now.toDouble());
+    final sealed = await sealChannel(channelId, payload);
+    final m = await api.post('/channels/$channelId/messages', {'ciphertext': sealed.ciphertext, 'epoch': sealed.epoch});
+    return (messageId: m['id'] as String, epoch: sealed.epoch);
+  }
+
+  /// spec §2.4: an unknown format is never tried (and never falls back to anything).
+  static Opened? _unknownFormat(String ct) {
+    final k = r.classifyCiphertext(text: ct);
+    return k.class_ == r.CiphertextClass.unknown ? Opened.unknownFormat(k.prefix ?? '') : null;
   }
 
   @override
   Future<Opened?> openChannel(Map<String, dynamic> m) async {
+    final ct = m['ciphertext'] as String? ?? '';
     try {
-      final ct = m['ciphertext'] as String? ?? '';
+      final unknown = _unknownFormat(ct);
+      if (unknown != null) return unknown;
       final epoch = p.c2Epoch(text: ct);
-      if (epoch == null) return null;
-      final raw = await groupKey(m['serverId'] as String? ?? '', epoch.toInt());
+      if (epoch == null) return const Opened.failed();
+      final raw = keys.key(m['serverId'] as String? ?? '', epoch.toInt());
+      // No key for that epoch (yet): not opened; MESSAGES reopens it when the key arrives.
       if (raw == null) return null;
       final author = m['authorId'] as String? ?? '';
       final sign = (await keysOf(author))?.signPublicKey;
@@ -550,10 +586,16 @@ class Account implements MessageOpener {
         text: ct,
       );
       final payload = jsonDecode(o.json) as Map<String, dynamic>;
-      return Opened(payload['t'] as String?, 'c2', verified: o.signedBy != null, bound: bound(payload, m));
+      return Opened(
+        payload['t'] as String?,
+        'c2',
+        verified: o.signedBy != null,
+        bound: bound(payload, m),
+        payloadJson: o.json,
+      );
     } catch (e) {
       log.add('open ${m['id']}: $e');
-      return null;
+      return const Opened.failed();
     }
   }
 
@@ -591,14 +633,15 @@ class Account implements MessageOpener {
     return pq;
   }
 
-  Future<({String messageId, String format})> dmSend(String dmId, String text) async {
+  /// Encrypts a DM payload in the format cindrly-crypto picks for this DM (d3 when both sides have post-quantum keys,
+  /// and always once the DM has seen d3). The caller POSTs it.
+  Future<({String ciphertext, String format})> sealDm(String dmId, String payloadJson) async {
     final dm = await (db.select(db.dms)..where((t) => t.id.equals(dmId))).getSingleOrNull();
     if (dm == null) throw AccountError('no_dm', dmId);
     final peerKeys = await keysOf(dm.userId) ?? (throw AccountError('no_keys', dm.userId));
     final pq = await peerPq(dm.userId);
     final me = _self;
     final format = p.dmWriteFormat(peerPqVerified: pq != null, ownPqSeed: me.pqSeed != null, dmSeenPq: dm.seenPq);
-    final payload = p.messagePayload(text: text, atMs: _now.toDouble());
     final ct = _crypto(
       () => format == 'd3'
           ? p.encryptD3(
@@ -610,32 +653,41 @@ class Account implements MessageOpener {
               peerId: dm.userId,
               peerPublicKey: peerKeys.publicKey,
               peerPqPublicKey: pq!,
-              payloadJson: payload,
+              payloadJson: payloadJson,
             )
           : p.encryptD2(
               dmId: dmId,
               myId: me.id,
               identityPkcs8: me.identity,
               peerPublicKey: peerKeys.publicKey,
-              payloadJson: payload,
+              payloadJson: payloadJson,
             ),
     );
     if (format == 'd3') {
       await (db.update(db.dms)..where((t) => t.id.equals(dmId))).write(const DmsCompanion(seenPq: Value(true)));
     }
-    final m = await api.post('/dms/$dmId/messages', {'ciphertext': ct});
-    return (messageId: m['id'] as String, format: format);
+    return (ciphertext: ct, format: format);
+  }
+
+  Future<({String messageId, String format})> dmSend(String dmId, String text) async {
+    final payload = p.messagePayload(text: text, atMs: _now.toDouble());
+    final sealed = await sealDm(dmId, payload);
+    final m = await api.post('/dms/$dmId/messages', {'ciphertext': sealed.ciphertext});
+    return (messageId: m['id'] as String, format: sealed.format);
   }
 
   @override
   Future<Opened?> openDm(Map<String, dynamic> m) async {
     try {
+      final unknown = _unknownFormat(m['ciphertext'] as String? ?? '');
+      if (unknown != null) return unknown;
       final dmId = m['dmId'] as String? ?? '';
       final author = m['authorId'] as String? ?? '';
       final dm = await (db.select(db.dms)..where((t) => t.id.equals(dmId))).getSingleOrNull();
       final peer = dm?.userId ?? author;
       final a = await keysOf(author);
       final pk = await keysOf(peer);
+      // Their keys are not known here (yet): not opened.
       if (a == null || pk == null) return null;
       final me = _self;
       final o = p.decryptDm(
@@ -651,10 +703,10 @@ class Account implements MessageOpener {
       );
       final payload = jsonDecode(o.json) as Map<String, dynamic>;
       // Opened with the pinned key: trusted, so the binding counts (binding.js trustedBinding).
-      return Opened(payload['t'] as String?, o.format, verified: true, bound: bound(payload, m));
+      return Opened(payload['t'] as String?, o.format, verified: true, bound: bound(payload, m), payloadJson: o.json);
     } catch (e) {
       log.add('open dm ${m['id']}: $e');
-      return null;
+      return const Opened.failed();
     }
   }
 
@@ -687,4 +739,76 @@ bool bound(Map<String, dynamic> payload, Map<String, dynamic> m) {
   }
   if (e is AccountError) return (code: e.code, message: e.message, status: 0, retryAfter: null, codeUsed: false);
   return (code: 'error', message: '$e', status: 0, retryAfter: null, codeUsed: false);
+}
+
+/// M3's server-key handling, kept until TRUST's KeyRunner implements [GroupKeys] over KeyStore: opens every wrapped
+/// key handed to this account whose wrapper's pinned signing key signed it and whose key check matches (secure.js
+/// applyState, the parts that don't need cindrly-keys). Keys stay in memory only.
+class LegacyGroupKeys implements GroupKeys {
+  LegacyGroupKeys(this.account);
+  final Account account;
+  final _keys = <String, Uint8List>{};
+  final _epochs = <String, int>{};
+
+  static String _k(String serverId, int epoch) => '$serverId@$epoch';
+
+  @override
+  int? currentEpoch(String serverId) => _epochs[serverId];
+
+  @override
+  Uint8List? key(String serverId, int epoch) => _keys[_k(serverId, epoch)];
+
+  @override
+  void clear() {
+    _keys.clear();
+    _epochs.clear();
+  }
+
+  @override
+  Future<void> onKeyState(Map<String, dynamic> st) async {
+    final a = account;
+    final sid = st['serverId'] as String?;
+    if (sid == null) return;
+    final epoch = st['keyEpoch'];
+    if (epoch is num) {
+      _epochs[sid] = epoch.toInt();
+      await (a.db.update(
+        a.db.servers,
+      )..where((t) => t.id.equals(sid))).write(ServersCompanion(keyEpoch: Value(epoch.toInt())));
+    }
+    final me = a._me;
+    if (me == null) return;
+    for (final k in (st['keys'] as List? ?? const [])) {
+      final key = Map<String, dynamic>.from(k as Map);
+      final e = (key['epoch'] as num).toInt();
+      if (_keys.containsKey(_k(sid, e))) continue;
+      final wrapper = key['wrapperId'] as String? ?? '';
+      final wk = await a.keysOf(wrapper);
+      if (wk?.signPublicKey == null) {
+        a.log.add('$sid@$e: no signing key for wrapper $wrapper');
+        continue;
+      }
+      try {
+        final u = p.unwrapGroupKey(
+          wrapped: key['wrapped'] as String,
+          serverId: sid,
+          epoch: BigInt.from(e),
+          myId: me.id,
+          identityPkcs8: me.identity,
+          publicKey: me.publicKey,
+          pqSeed: me.pqSeed,
+          wrapperId: wrapper,
+          wrapperSignPublicKeys: [wk!.signPublicKey!],
+        );
+        if (p.keyCheck(raw: u.raw, serverId: sid, epoch: BigInt.from(e)) != key['check']) {
+          a.log.add('$sid@$e: key check failed');
+          continue;
+        }
+        _keys[_k(sid, e)] = u.raw;
+        a.log.add('$sid@$e: ${u.format} key from $wrapper');
+      } catch (err) {
+        a.log.add('$sid@$e: $err');
+      }
+    }
+  }
 }

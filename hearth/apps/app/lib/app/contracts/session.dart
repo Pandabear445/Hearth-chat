@@ -23,7 +23,8 @@ class ServerConfig {
   static const empty = ServerConfig({});
 
   String get name => raw['name'] is String && (raw['name'] as String).isNotEmpty ? raw['name'] as String : 'Cindrly';
-  String? get tagline => raw['tagline'] is String && (raw['tagline'] as String).isNotEmpty ? raw['tagline'] as String : null;
+  String? get tagline =>
+      raw['tagline'] is String && (raw['tagline'] as String).isNotEmpty ? raw['tagline'] as String : null;
   bool get registrationOpen => raw['registrationOpen'] != false;
   bool get registrationRequiresCode => raw['registrationRequiresCode'] == true;
   int get termsVersion => raw['termsVersion'] is num ? (raw['termsVersion'] as num).toInt() : 0;
@@ -41,7 +42,8 @@ class ServerConfig {
     final d = raw['disappearing'];
     final c = d is Map ? d['choices'] : null;
     return [
-      for (final x in c is List ? c : const []) ?(x is num ? x.toInt() : (x is Map && x['seconds'] is num ? (x['seconds'] as num).toInt() : null)),
+      for (final x in c is List ? c : const [])
+        ?(x is num ? x.toInt() : (x is Map && x['seconds'] is num ? (x['seconds'] as num).toInt() : null)),
     ];
   }
 }

@@ -100,7 +100,11 @@ class CindrlyAvatar extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           avatar,
-          Positioned(right: -1, bottom: -1, child: PresenceDot(state: presence, size: dot)),
+          Positioned(
+            right: -1,
+            bottom: -1,
+            child: PresenceDot(state: presence, size: dot),
+          ),
         ],
       ),
     );
@@ -327,9 +331,7 @@ class PrimaryButton extends StatelessWidget {
         : Text(label);
     final b = FilledButton(
       onPressed: busy ? null : onPressed,
-      style: block
-          ? const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(Sizes.buttonBlockH)))
-          : null,
+      style: block ? const ButtonStyle(minimumSize: WidgetStatePropertyAll(Size.fromHeight(Sizes.buttonBlockH))) : null,
       child: Semantics(label: busy ? '$label, working' : null, child: child),
     );
     return b;
@@ -360,7 +362,11 @@ class EmptyState extends StatelessWidget {
               if (icon != null) const SizedBox(height: 12),
               if (title != null) Text(title!, style: s.title.copyWith(fontSize: 17), textAlign: TextAlign.center),
               if (title != null) const SizedBox(height: 6),
-              Text(text, style: s.body.copyWith(color: t.text2), textAlign: TextAlign.center),
+              Text(
+                text,
+                style: s.body.copyWith(color: t.text2),
+                textAlign: TextAlign.center,
+              ),
               if (action != null) const SizedBox(height: 16),
               ?action,
             ],
@@ -476,5 +482,6 @@ class NoticeCard extends StatelessWidget {
 }
 
 /// SHA-256 hex as the certificate screens show it: 16 groups of 4 hex digits (A2/A3).
-List<String> fingerprintGroups(String hex) =>
-    [for (var i = 0; i + 4 <= hex.length; i += 4) hex.substring(i, i + 4).toUpperCase()];
+List<String> fingerprintGroups(String hex) => [
+  for (var i = 0; i + 4 <= hex.length; i += 4) hex.substring(i, i + 4).toUpperCase(),
+];
