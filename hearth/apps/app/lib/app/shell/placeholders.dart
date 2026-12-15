@@ -30,7 +30,8 @@ class PaneHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     return Container(
-      height: Sizes.headH,
+      // At least the usual height; large text makes it taller rather than overflowing (§5.8).
+      constraints: const BoxConstraints(minHeight: Sizes.headH),
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: t.line)),

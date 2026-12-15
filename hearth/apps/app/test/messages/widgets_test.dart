@@ -2,14 +2,19 @@
 // actions, reactions, links and typing, on desktop and phone, with the real Rust core rendering.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:cindrly/app/contracts/contracts.dart';
 import 'package:cindrly/app/platform/window.dart';
+import 'package:cindrly/core/messages/files.dart' show PickedFile;
+import 'package:cindrly/core/store/database.dart' show UsersCompanion;
+import 'package:cindrly/features/composer/composer.dart' show composerRest;
 import 'package:cindrly/core/sync/reducers/messages.dart' show timerKey;
 import 'package:cindrly/features/messages/conversation.dart';
 import 'package:cindrly/features/messages/message_list.dart' show dayLabel, timerWords;
 import 'package:cindrly/ui/theme/tokens.dart';
 import 'package:cindrly/ui/widgets/basics.dart' show IconBtn;
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -184,6 +189,27 @@ void main() {
     expect(field.controller!.text, isEmpty);
   });
 
+  test('words typed while a message is still being prepared stay in the composer', () {
+    expect(composerRest('first', 'first'), '');
+    expect(composerRest('first', 'first and the next thought'), 'and the next thought');
+    expect(composerRest('first', 'something else'), 'something else');
+    expect(composerRest('', 'typed while the files staged'), 'typed while the files staged');
+  });
+
+  paneTest('a reply to someone with a very long name fits a phone at 200% text', (tester, h) async {
+    useWindow(tester, TestFF.phone.size, textScale: 2);
+    h.w = await pumpPane(
+      tester,
+      resize: false,
+      history: sampleHistory(),
+      setup: (w) => (w.s.db.update(w.s.db.users)..where((u) => u.id.equals('u_kit'))).write(
+        const UsersCompanion(displayName: Value('Kit of the Very Long Name That Goes On and On Forever')),
+      ),
+    );
+    expect(tester.takeException(), isNull, reason: 'the header grows and the reply line shortens; nothing overflows');
+    expect(find.textContaining('@Kit of the Very', findRichText: true), findsOneWidget);
+  });
+
   paneTest('reply bar, Escape cancels; Up edits the last own message', (tester, h) async {
     final w = h.w = await pumpPane(tester, history: sampleHistory());
     // Hovering a row shows its toolbar.
@@ -323,6 +349,29 @@ void main() {
     h.w!.world.window.setState(const WindowState());
     await drain(tester);
     expect(read.ids, [sid(day, 3)]);
+  });
+
+  paneTest('a message with files shows its upload, waits while offline, and Cancel drops it', (tester, h) async {
+    final w = h.w = await pumpPane(tester);
+    w.blobs.route = (r) => throw const SocketException('offline');
+    late String nonce;
+    await tester.runAsync(() async {
+      nonce = await w.svc.outbox.send(
+        channel,
+        'the clip',
+        files: [PickedFile(name: 'clip.bin', type: 'application/octet-stream', bytes: Uint8List(10))],
+      );
+    });
+    await drain(tester);
+    expect(find.text('Waiting to send…'), findsOneWidget);
+    w.svc.outbox.progress.value = {nonce: .42};
+    await tester.pump();
+    expect(find.text('Uploading… 42%'), findsOneWidget);
+    expect(find.byKey(Key('upload-progress-$nonce')), findsOneWidget);
+    await tester.tap(find.byKey(Key('cancel-$nonce')));
+    await drain(tester);
+    expect(find.text('the clip', findRichText: true), findsNothing);
+    w.svc.outbox.progress.value = const {};
   });
 
   paneTest('a composer gate stops sending and says why', (tester, h) async {

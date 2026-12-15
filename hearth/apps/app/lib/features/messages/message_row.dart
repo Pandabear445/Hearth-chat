@@ -379,6 +379,7 @@ class _MessageRowState extends State<MessageRow> {
       out.add(_Reactions(m: m, reactions: reactions, controller: c));
     }
     if (m.state == MessageState.sendFailed) out.add(_SendFailed(m: m, controller: c));
+    if (m.state == MessageState.sending && files.isNotEmpty) out.add(_Uploading(m: m, controller: c));
     return out;
   }
 
@@ -710,10 +711,17 @@ class _ReplyLine extends StatelessWidget {
     if (r == null) {
       words = Text(
         'Original message was deleted or isn’t loaded',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: text.meta.copyWith(fontStyle: FontStyle.italic),
       );
     } else if (!r.readable || r.text.isEmpty) {
-      words = Text('Attachment or encrypted message', style: text.meta.copyWith(fontStyle: FontStyle.italic));
+      words = Text(
+        'Attachment or encrypted message',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: text.meta.copyWith(fontStyle: FontStyle.italic),
+      );
     } else {
       words = Text(
         s.service<MessagesService>().render.readable(r.text),
@@ -733,9 +741,15 @@ class _ReplyLine extends StatelessWidget {
             if (r != null)
               StreamBuilder<UserInfo?>(
                 stream: s.users.watch(r.authorId, serverId: r.serverId),
-                builder: (context, snap) => Text(
-                  '@${snap.data?.shownName ?? 'Unknown user'} ',
-                  style: text.metaStrong.copyWith(color: t.text2),
+                builder: (context, snap) => ConstrainedBox(
+                  // A long name or large text never pushes the line past the row; both sides shorten instead.
+                  constraints: BoxConstraints(maxWidth: (MediaQuery.sizeOf(context).width * .4).clamp(80, 320)),
+                  child: Text(
+                    '@${snap.data?.shownName ?? 'Unknown user'} ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.metaStrong.copyWith(color: t.text2),
+                  ),
                 ),
               ),
             Flexible(child: words),
@@ -860,6 +874,61 @@ class _SendFailed extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A sending message with files: how far the upload is (Outbox.progress), "Waiting to send" while it is queued
+/// (offline, paused), and Cancel, which stops the upload and drops the message.
+class _Uploading extends StatelessWidget {
+  const _Uploading({required this.m, required this.controller});
+  final MessageView m;
+  final ConversationController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tokens;
+    final text = CindrlyText(t);
+    final nonce = m.row.nonce ?? '';
+    final ob = controller.svc.outbox;
+    return ValueListenableBuilder<Map<String, double>>(
+      valueListenable: ob.progress,
+      builder: (context, all, _) {
+        final p = all[nonce];
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p == null ? 'Waiting to send…' : 'Uploading… ${(p * 100).floor()}%',
+                        key: Key('upload-state-$nonce'),
+                        style: text.meta,
+                      ),
+                      if (p != null) ...[
+                        const SizedBox(height: 3),
+                        LinearProgressIndicator(key: Key('upload-progress-$nonce'), value: p, minHeight: 3),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                TextButton(
+                  key: Key('cancel-$nonce'),
+                  onPressed: () => ob.discard(nonce),
+                  style: ButtonStyle(foregroundColor: WidgetStatePropertyAll(t.danger)),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

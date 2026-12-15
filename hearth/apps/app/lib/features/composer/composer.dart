@@ -159,11 +159,22 @@ class _ComposerState extends State<Composer> {
     final replyTo = c.replyTo?.id;
     try {
       await c.svc.outbox.send(c.ref, words, replyTo: replyTo, files: files);
-      _text.clear();
-      _files = [];
-      c.cancel();
+      // Staging files can take a while; anything typed or attached meanwhile stays in the composer.
+      final now = _text.text;
+      final rest = composerRest(words, now);
+      if (rest != now) {
+        _text.value = TextEditingValue(
+          text: rest,
+          selection: TextSelection.collapsed(offset: rest.length),
+        );
+      }
+      _files = [
+        for (final f in _files)
+          if (!files.contains(f)) f,
+      ];
+      if (c.replyTo?.id == replyTo) c.cancel();
       _saveDraft?.cancel();
-      await c.svc.queries.saveDraft(c.ref.id, '');
+      await c.svc.queries.saveDraft(c.ref.id, rest, replyTo: c.replyTo?.id);
     } catch (e) {
       if (mounted) Toaster.maybeOf(context)?.error(describe(e));
     } finally {
@@ -446,4 +457,13 @@ class _TypingLine extends StatelessWidget {
       ),
     );
   }
+}
+
+/// What stays in the composer once [sent] has gone, when the field now holds [now]: nothing if it is unchanged, what
+/// was typed after it if the user kept going, and everything if they rewrote it while the send was being prepared.
+@visibleForTesting
+String composerRest(String sent, String now) {
+  if (now == sent) return '';
+  if (now.startsWith(sent)) return now.substring(sent.length).trimLeft();
+  return now;
 }
