@@ -258,12 +258,13 @@ class SettingsGroup extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: Text(title!.toUpperCase(), style: s.groupLabel),
             ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: t.s1,
+          Material(
+            color: t.s1,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(Sizes.rMd),
-              border: Border.all(color: t.line),
+              side: BorderSide(color: t.line),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(children: children),
           ),
           if (hint != null)

@@ -111,7 +111,7 @@ class DesktopShell extends StatelessWidget {
     final session = SessionScope.of(context);
     final panes = session.registries.panes;
     final t = context.tokens;
-    return ColoredBox(
+    return Material(
       color: t.bg,
       child: ValueListenableBuilder<NavLocation>(
         valueListenable: session.nav.location,
@@ -190,7 +190,7 @@ class TabletShell extends StatelessWidget {
     final t = context.tokens;
     final narrow = MediaQuery.sizeOf(context).width <= FormFactor.narrowTabletMax;
     final controls = ShellScope.of(context);
-    return ColoredBox(
+    return Material(
       color: t.bg,
       child: ValueListenableBuilder<NavLocation>(
         valueListenable: session.nav.location,
@@ -305,7 +305,7 @@ class _PhoneShellState extends State<PhoneShell> {
         if (l is InboxLocation) _tab = PhoneTab.inbox;
         final page = isConversation(l) ? _conversation(context, l) : _tabs(context, l);
         final reduce = MediaQuery.disableAnimationsOf(context) || ReduceMotion.of(context);
-        return ColoredBox(
+        return Material(
           color: t.bg,
           child: PopScope(
             canPop: !isConversation(l),

@@ -127,6 +127,7 @@ class _AccountRow extends StatelessWidget {
               child: Semantics(
                 label: 'Unread',
                 child: Container(
+                  key: const Key('unread-dot'),
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
@@ -173,8 +174,8 @@ class UserPanel extends StatelessWidget {
     final entry = app.registry.active;
     final name = entry?.shownName ?? session.username;
     return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      constraints: const BoxConstraints(minHeight: 56),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: t.s2.withValues(alpha: .6),
         border: Border(top: BorderSide(color: t.line)),

@@ -25,6 +25,8 @@ class AppSession implements Session {
     required this.account,
     required this.secure,
     NavController? nav,
+    @visibleForTesting this.debugUserId,
+    @visibleForTesting this.debugUsername,
   }) : _nav = nav ?? NavController(db: db) {
     _users = DbUserDirectory(db);
     // The stubs every port starts with (spec §8.3); packages replace them in their register(Session).
@@ -72,10 +74,13 @@ class AppSession implements Session {
   StreamSubscription<RealtimeEvent>? _socketSub;
   bool _closed = false;
 
+  /// Fixtures only: who this session is when the account was not signed in through the network.
+  final String? debugUserId, debugUsername;
+
   @override
-  String get userId => account.userId ?? '';
+  String get userId => account.userId ?? debugUserId ?? '';
   @override
-  String get username => account.username;
+  String get username => debugUsername ?? account.username;
   @override
   Sync get sync => account.sync;
   @override

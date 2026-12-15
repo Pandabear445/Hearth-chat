@@ -123,13 +123,16 @@ class _AuthFlowState extends State<AuthFlow> {
               child: phone
                   ? card
                   : DecoratedBox(
-                      decoration: BoxDecoration(
+                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(Sizes.rXl), boxShadow: t.popShadow),
+                      child: Material(
                         color: t.s1,
-                        borderRadius: BorderRadius.circular(Sizes.rXl),
-                        border: Border.all(color: t.line),
-                        boxShadow: t.popShadow,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(Sizes.rXl),
+                          side: BorderSide(color: t.line),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Padding(padding: const EdgeInsets.fromLTRB(32, 28, 32, 28), child: card),
                       ),
-                      child: Padding(padding: const EdgeInsets.fromLTRB(32, 28, 32, 28), child: card),
                     ),
             ),
           ),
@@ -284,10 +287,21 @@ class _AuthFlowState extends State<AuthFlow> {
             borderRadius: BorderRadius.circular(Sizes.rMd),
             border: Border.all(color: t.line),
           ),
-          child: Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            children: [for (final g in groups) Text(g, style: CindrlyText(t).safety.copyWith(fontSize: 15))],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var r = 0; r < groups.length; r += 4)
+                Padding(
+                  padding: EdgeInsets.only(top: r == 0 ? 0 : 6),
+                  child: Wrap(
+                    spacing: 12,
+                    children: [
+                      for (final g in groups.skip(r).take(4))
+                        Text(g, style: CindrlyText(t).safety.copyWith(fontSize: 15)),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ),
@@ -354,7 +368,7 @@ class _AuthFlowState extends State<AuthFlow> {
                     Text(
                       '${c.origin?.host} is showing a different certificate key from the one this device trusted. '
                       'Someone could be pretending to be the server, so Cindrly won’t connect. If the server’s admin '
-                      'says they changed it, forget the old one in Settings → Accounts.',
+                      'says they changed it, forget the old one under Accounts in Settings.',
                       style: s.body,
                     ),
                   ],

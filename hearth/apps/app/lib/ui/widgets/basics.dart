@@ -20,15 +20,16 @@ class Island extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tokens;
     final r = BorderRadius.circular(radius);
+    // A Material (not a coloured box), so list rows and ink inside paint on the island itself.
     return DecoratedBox(
-      decoration: BoxDecoration(
+      decoration: BoxDecoration(borderRadius: r, boxShadow: radius == 0 ? null : t.islandShadow),
+      child: Material(
         color: color ?? t.s2,
-        borderRadius: r,
-        border: Border.all(color: t.line),
-        boxShadow: radius == 0 ? null : t.islandShadow,
-      ),
-      child: ClipRRect(
-        borderRadius: r,
+        shape: RoundedRectangleBorder(
+          borderRadius: r,
+          side: BorderSide(color: t.line),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(

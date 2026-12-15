@@ -84,6 +84,13 @@ sealed class NavLocation {
       'channel' when s('s') != null && s('c') != null => ChannelLocation(s('s')!, s('c')!),
       'dm' when s('d') != null => DmLocation(s('d')!),
       'group' when s('s') != null && s('c') != null => GroupLocation(s('s')!, s('c')!),
+      // A jump is restored as its conversation (the message may be gone by the next start).
+      'message' => switch (ConversationRef.fromJson(j['c'])) {
+        ChannelRef(:final serverId, :final channelId) => ChannelLocation(serverId, channelId),
+        DmRef(:final dmId) => DmLocation(dmId),
+        GroupRef(:final serverId, :final channelId) => GroupLocation(serverId, channelId),
+        null => null,
+      },
       _ => null,
     };
   }
@@ -174,7 +181,7 @@ class MessageLocation extends NavLocation {
   final ConversationRef conversation;
   final String messageId;
   @override
-  Map<String, Object?> toJson() => {'t': 'message'};
+  Map<String, Object?> toJson() => {'t': 'message', 'c': conversation.toJson(), 'm': messageId};
   @override
   bool operator ==(Object other) =>
       other is MessageLocation && other.conversation == conversation && other.messageId == messageId;

@@ -99,19 +99,18 @@ class _Frame extends StatelessWidget {
     // The bar sits above the Navigator, so dialogs never cover it; its menu needs only this Overlay.
     body = Theme(
       data: buildTheme(brightness),
-      child: Overlay(
-        initialEntries: [
-          OverlayEntry(
-            builder: (context) => Column(
-              children: [
-                TitleBar(window: services.window, menu: _menu(services)),
-                Expanded(
-                  child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
-                ),
-              ],
+      child: Overlay.wrap(
+        child: Column(
+          children: [
+            Material(
+              type: MaterialType.transparency,
+              child: TitleBar(window: services.window, menu: _menu(services)),
             ),
-          ),
-        ],
+            Expanded(
+              child: MediaQuery.removePadding(context: context, removeTop: true, child: body),
+            ),
+          ],
+        ),
       ),
     );
     return body;

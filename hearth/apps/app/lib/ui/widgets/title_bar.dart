@@ -81,6 +81,7 @@ class _AppButton extends StatelessWidget {
         for (final m in menu) MenuItemButton(shortcut: m.shortcut, onPressed: m.onSelected, child: Text(m.label)),
       ],
       builder: (context, c, _) => Semantics(
+        container: true,
         button: true,
         label: 'Cindrly menu',
         excludeSemantics: true,
@@ -139,6 +140,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
         : (t.isDark ? const Color(0x0FFFFFFF) : const Color(0x0F000000));
     final fg = _hover && widget.close ? Colors.white : widget.fg;
     return Semantics(
+      container: true,
       button: true,
       label: widget.label,
       excludeSemantics: true,
