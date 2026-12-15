@@ -19,3 +19,9 @@ regexes = [
   '''cindrly-m0-(smoke|test-key)''',
   '''03d5bd7b41fde6bfd3ca58746970c9137ed0f0cddbd351485378faca1abefdce''',
 ]
+
+# Rust lock files list crate names such as "libcrux-secrets"; the generic rule reads the name as a key. Lock files
+# hold names, versions and public checksums only.
+[[allowlists]]
+description = "Rust lock files: crate names and checksums"
+paths = ['''(^|/)Cargo\.lock$''']
