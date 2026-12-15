@@ -378,6 +378,22 @@ void main() {
     });
   });
 
+  test('the screen closing while the session opens (complete) does not abandon the signed-in attempt', () async {
+    final b = FakeAuthBackend()..holdComplete = Completer<void>();
+    final c = AuthController(b);
+    await c.chooseServer('https://ember.example');
+    final signIn = c.login('robin', 'secret-pass');
+    for (var i = 0; i < 20 && !(b.attempts.firstOrNull?.calls.contains('complete') ?? false); i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(b.attempts.single.calls, contains('complete'));
+    c.dispose(); // the shell replaced the auth screen: the session already notified
+    b.holdComplete!.complete();
+    await signIn;
+    expect(b.attempts.single.abandoned, isFalse);
+    expect(b.attempts.single.completed, isTrue);
+  });
+
   test('parseServer', () {
     expect(AuthController.parseServer('chat.example.com/path?x').toString(), 'https://chat.example.com');
     expect(AuthController.parseServer('https://chat.example.com:8443/').toString(), 'https://chat.example.com:8443');

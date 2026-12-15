@@ -249,8 +249,20 @@ class AuthController extends ChangeNotifier {
         step = SignInStep.loading;
         _stage = AuthStage.working;
       });
-      await a.complete();
+      // complete() opens the session and notifies, and the shell then replaces the auth screen and disposes this
+      // controller, before complete() returns. The attempt is handed over first, or dispose() would abandon it: log
+      // out the new session's own token and close its account.
       _attempt = null;
+      try {
+        await a.complete();
+      } catch (_) {
+        if (_disposed) {
+          a.abandon().catchError((_) {});
+        } else {
+          _attempt = a;
+        }
+        rethrow;
+      }
       _set(() {
         busy = false;
         robot = false;
