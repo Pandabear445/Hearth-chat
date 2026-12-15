@@ -33,7 +33,7 @@ Shared files get **one appended line** per area, never a rewrite, so packages me
 
 ```js
 // vectors/gen-<area>.mjs
-import { E, seeded, emit, draws } from './lib/vec.mjs';
+import { E, seeded, emit } from './lib/vec.mjs';
 
 const rng = seeded('<area> v1');          // everything random from here on is fixed by this label
 const cases = [];
@@ -111,5 +111,10 @@ CI runs it on every change to `hearth/apps/**`, `public/js/e2ee.js`, `secure.js`
 - `lib/rfc6979.mjs`: deterministic ECDSA P-256 used by the seeded `subtle.sign`.
 - `run-gens.mjs`: runs every generator (`npm run gen` / `npm run check`); `drift.mjs`: hash check only.
 - `gen.mjs`: the M0 generator for `out/kdf.json` (account keys); `gen-<area>.mjs`: one per area.
+- `gen-mlkem.mjs` (`out/mlkem.json`, `tests/mlkem.rs`, `reverse-mlkem.mjs`): ML-KEM-768 keygen, encapsulation with
+  fixed m, implicit rejection, published-key checks; libcrux and RustCrypto must both match noble.
+- `gen-shim.mjs` (`out/shim.json`, `tests/shim.rs`): the seeded signer is RFC 6979, byte for byte what Rust's `p256`
+  `SigningKey` makes, so signed formats can be compared whole.
+- `selftest.mjs` (`npm run selftest`): the seeded mode is reproducible and its signatures verify.
 - `reverse.sh`, `reverse-<area>.mjs`: the reverse harness.
 - `roundtrip*.{sh,mjs}`: the M0 spike round trip.
