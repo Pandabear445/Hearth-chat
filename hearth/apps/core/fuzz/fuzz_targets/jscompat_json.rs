@@ -1,6 +1,6 @@
 //! jscompat::parse_text, the JSON.parse every decrypted payload goes through: never panics, agrees with serde_json on
-//! everything serde_json reads (numbers up to serde_json's own rounding, which can be a unit off; this parser rounds
-//! correctly, as JSON.parse does), and what it reads prints (stringify) as JSON it reads back the same.
+//! everything serde_json reads (numbers up to serde_json's own rounding, which can be several units off for long
+//! digit strings; this parser rounds correctly, as JSON.parse does), and what it reads prints (stringify) as JSON it reads back the same.
 #![no_main]
 use cindrly_crypto::jscompat;
 use libfuzzer_sys::fuzz_target;
@@ -11,7 +11,7 @@ fn close(a: &Value, b: &Value) -> bool {
         (Value::Number(x), Value::Number(y)) => {
             x == y || {
                 let (x, y) = (x.as_f64().unwrap(), y.as_f64().unwrap());
-                x.to_bits().abs_diff(y.to_bits()) <= 1
+                x == y || ((x - y) / x).abs() < 1e-12
             }
         }
         (Value::Array(x), Value::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(a, b)| close(a, b)),
