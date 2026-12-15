@@ -1,4 +1,8 @@
 {
+ "sources": {
+  "mobile/native/PushPayload.java": "e50ced599571d7bdb76f031f62c81846b90e3ec524f06ec65255e34dbf76bc04",
+  "mobile/native/PushPolicy.java": "cec6f89a811820a64625bd3f6208b54011b08af8667dc991f8456874f3f05bb1"
+ },
  "phones": {
   "a": {
    "d": "Cg4wLXF3f8dyaQlCAa2dj7QzfqFaOmWCILR1Wc1Yig4",

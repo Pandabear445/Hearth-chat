@@ -137,11 +137,16 @@ fn one_case(i: usize) -> Value {
     })
 }
 
+/// The reverse-harness maker (`cindrly-vec reverse dm-identity <n> <out>`, checked by reverse-dm-identity.mjs).
+pub fn make(n: usize) -> Vec<Value> {
+    (0..n).map(one_case).collect()
+}
+
 pub fn run(args: &[String]) {
     let cases: usize =
         args.first().and_then(|n| n.parse().ok()).expect("usage: cindrly-vec dm-identity <cases> <out.json>");
     let out = args.get(1).expect("usage: cindrly-vec dm-identity <cases> <out.json>");
-    let all: Vec<Value> = (0..cases).map(one_case).collect();
+    let all = make(cases);
     std::fs::write(out, serde_json::to_string(&json!({ "cases": all })).unwrap()).unwrap();
     println!("wrote {cases} cases to {out}");
 }

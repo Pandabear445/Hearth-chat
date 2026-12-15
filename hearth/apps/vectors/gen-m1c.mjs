@@ -5,8 +5,8 @@
 //   - the server's web-push library (and http_ece under it) for RFC 8291 pushes
 //   - the Android app's PushPayload.java / PushPolicy.java (javac) for reading a decrypted push
 //
-//   node m1c-gen.mjs           writes out/files.json, out/blobs.json, out/push.json (commit them)
-//   node m1c-gen.mjs --check   makes them again and checks the committed ones still hold (CI)
+//   node gen-m1c.mjs           writes out/files.json, out/blobs.json, out/push.json (commit them)
+//   node gen-m1c.mjs --check   makes them again and checks the committed ones still hold (CI)
 //
 // crypto.getRandomValues is seeded, so every e2ee.js output that only uses it (file keys, IVs, salts) is the same on
 // every run and --check compares it byte for byte. ECDSA signatures (WebCrypto) and pushes (web-push makes its own
@@ -550,11 +550,14 @@ const files = await filesVectors();
 const blobs = await blobsVectors();
 const push = await pushVectors(true);
 const write = (n, v) => fs.writeFileSync(OUT(n), JSON.stringify(v, null, 1) + '\n');
+// The drift alarm (drift.mjs) checks these: push.json follows the Android app's push reader, not the web client.
+const PUSH_SOURCES = ['mobile/native/PushPayload.java', 'mobile/native/PushPolicy.java'];
+const pushSources = Object.fromEntries(PUSH_SOURCES.map((p) => [p, createHash('sha256').update(fs.readFileSync(path.join(HEARTH, p))).digest('hex')]));
 
 if (!check) {
   if (!push.payloads) fail('javac is needed to make push.json (the Android app\'s PushPayload.java is the reference)');
   fs.mkdirSync(OUT(''), { recursive: true });
-  write('files.json', files); write('blobs.json', blobs); write('push.json', push);
+  write('files.json', files); write('blobs.json', blobs); write('push.json', { sources: pushSources, ...push });
   console.log('wrote out/files.json, out/blobs.json, out/push.json');
   process.exit(0);
 }
@@ -605,10 +608,10 @@ if (push.payloads) {
 } else console.log('SKIP  push payloads: no javac here');
 if (files.e2eeSha256 !== saved.files.e2eeSha256) {
   console.log('::warning title=Cindrly vectors::hearth/public/js/e2ee.js changed since apps/vectors/out/files.json was made. ' +
-    'If the vectors still pass, run `node m1c-gen.mjs` in hearth/apps/vectors and commit the result.');
+    'If the vectors still pass, run `node gen-m1c.mjs` in hearth/apps/vectors and commit the result.');
 }
 if (failed) {
-  console.log('::error title=Protocol changed::the web client, the server or the Android app no longer produce the committed vectors (files, blobs, push). Update the Rust core (hearth/apps/core) in the same PR, then run `node m1c-gen.mjs`.');
+  console.log('::error title=Protocol changed::the web client, the server or the Android app no longer produce the committed vectors (files, blobs, push). Update the Rust core (hearth/apps/core) in the same PR, then run `node gen-m1c.mjs`.');
   process.exit(1);
 }
 console.log('M1-C vectors match the web client, the server and the Android app');

@@ -24,8 +24,8 @@
     "check:binding": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-binding.mjs --check",
     "gen:trust": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-trust.mjs",
     "check:trust": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-trust.mjs --check",
-    "gen:m1c": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON m1c-gen.mjs",
-    "check:m1c": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON m1c-gen.mjs --check",
+    "gen:m1c": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-m1c.mjs",
+    "check:m1c": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON gen-m1c.mjs --check",
     "roundtrip:m1c": "./m1c-roundtrip.sh"
   },
   "dependencies": {

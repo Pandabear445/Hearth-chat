@@ -3,7 +3,7 @@
 //! server's http_ece for pushes).
 //!
 //! Usage: vec-m1c <apps/vectors/out> <out.json> [cases per format, default 200]
-//! The fixed keys come from out/blobs.json and out/push.json (made by m1c-gen.mjs).
+//! The fixed keys come from out/blobs.json and out/push.json (made by gen-m1c.mjs).
 
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},

@@ -32,6 +32,11 @@ on:
       - 'hearth/public/vendor/ml-kem.js'
       - 'hearth/public/js/binding.js'
       - 'hearth/public/js/secure.js'
+      - 'hearth/public/js/attachments.js'
+      - 'hearth/public/js/files.js'
+      - 'hearth/public/js/my-reels.js'
+      - 'hearth/mobile/native/PushPayload.java'
+      - 'hearth/mobile/native/PushPolicy.java'
       - '.github/workflows/cindrly-native.yml'
   pull_request:
     paths:
@@ -40,6 +45,11 @@ on:
       - 'hearth/public/vendor/ml-kem.js'
       - 'hearth/public/js/binding.js'
       - 'hearth/public/js/secure.js'
+      - 'hearth/public/js/attachments.js'
+      - 'hearth/public/js/files.js'
+      - 'hearth/public/js/my-reels.js'
+      - 'hearth/mobile/native/PushPayload.java'
+      - 'hearth/mobile/native/PushPolicy.java'
       - '.github/workflows/cindrly-native.yml'
   workflow_dispatch:
 
@@ -80,6 +90,10 @@ jobs:
       - name: npm ci
         working-directory: hearth/apps/vectors
         run: npm ci --no-audit --no-fund
+      # The push vectors use the server's own web-push and http_ece (pure JS; no install scripts needed).
+      - name: npm ci (server push libraries)
+        working-directory: hearth
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Vector shim works (seeded randomness, keys and signatures are reproducible)
         working-directory: hearth/apps/vectors
         run: npm run selftest
@@ -91,6 +105,12 @@ jobs:
       - name: Reverse harness (200 Rust-made cases per format, opened by the real e2ee.js)
         working-directory: hearth/apps/vectors
         run: ./reverse.sh 200
+      - name: Reverse harness, group keys and channel messages (w1, w2, c2)
+        working-directory: hearth/apps/vectors
+        run: ./group-reverse.sh 200
+      - name: Reverse harness, attachments, vault, backgrounds and push
+        working-directory: hearth/apps/vectors
+        run: ./m1c-roundtrip.sh 200
       - name: Round trip with the real e2ee.js (10 rounds, fresh keys each)
         working-directory: hearth/apps/vectors
         run: ./roundtrip.sh 10

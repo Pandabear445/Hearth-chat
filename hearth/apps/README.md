@@ -64,13 +64,16 @@ enough, even with no sound card: `pulseaudio -D --exit-idle-time=-1 && pactl loa
 cd hearth/apps/core && cargo test --release
 
 # Are the committed vectors still what the web client's e2ee.js produces?
-cd hearth/apps/vectors && npm ci && npm run check
+cd hearth/apps/vectors && npm ci && (cd ../.. && npm ci --ignore-scripts) && npm run check
 
 # Round trip with fresh random keys: e2ee.js -> Rust -> e2ee.js (10 rounds)
 cd hearth/apps/vectors && ./roundtrip.sh 10
 
 # Reverse harness: Rust makes 200 cases per format, the real e2ee.js opens every one (vectors/README.md)
 cd hearth/apps/vectors && ./reverse.sh 200
+
+# The same for group keys and channel messages (w1, w2, c2), and for attachments, vault, backgrounds and push
+cd hearth/apps/vectors && ./group-reverse.sh 200 && ./m1c-roundtrip.sh 200
 
 # Fuzz every parser for 60 s each (nightly + cargo-fuzz, see core/fuzz/smoke.sh)
 cd hearth/apps/core/fuzz && ./smoke.sh 60

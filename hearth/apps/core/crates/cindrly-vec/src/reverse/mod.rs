@@ -13,6 +13,7 @@ type Maker = fn(usize) -> Vec<Value>;
 /// One line per area (rustfmt::skip keeps it that way, so packages merge cleanly).
 #[rustfmt::skip]
 const AREAS: &[(&str, Maker)] = &[
+    ("dm-identity", crate::dm_identity::make),
     ("mlkem", mlkem::make),
 ];
 

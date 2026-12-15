@@ -20,9 +20,11 @@ const files = fs.readdirSync(path.join(VECTORS, 'out')).filter((f) => f.endsWith
 let failed = 0;
 for (const f of files) {
   const doc = JSON.parse(fs.readFileSync(path.join(VECTORS, 'out', f), 'utf8'));
-  // M0's kdf.json records only e2ee.js, as "e2eeSha256".
-  const sources = doc.sources || (doc.e2eeSha256 ? { 'public/js/e2ee.js': doc.e2eeSha256 } : null);
-  if (!sources || !Object.keys(sources).length) {
+  // Files made before lib/vec.mjs record each source in its own field instead.
+  const legacy = { e2eeSha256: 'public/js/e2ee.js', bindingSha256: 'public/js/binding.js', secureSha256: 'public/js/secure.js' };
+  const sources = { ...doc.sources };
+  for (const [field, rel] of Object.entries(legacy)) if (typeof doc[field] === 'string') sources[rel] = doc[field];
+  if (!Object.keys(sources).length) {
     failed++;
     console.log(`::error title=Protocol changed::out/${f} records no source hashes; make it with lib/vec.mjs emit().`);
     continue;
