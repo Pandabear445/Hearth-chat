@@ -7,6 +7,8 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+import 'trust.dart';
+
 // These functions are ignored because they are not marked as `pub`: `actions`, `object`, `value`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<KeyStore>>
@@ -17,6 +19,9 @@ abstract class KeyStore implements RustOpaqueInterface {
   /// A server's key state (GET /servers/:id/keys, keys:state): the keys it hands this device are checked and
   /// taken or refused. Returns the actions.
   String applyState({required String stateJson, required double nowMs});
+
+  /// Their keys came from a reset without the recovery key and nobody vouched yet ("Not verified").
+  bool awaitingVerify({required String userId});
 
   /// A ScheduleBackup timer fired.
   String backupFired({required String serverId, required double nowMs});
@@ -38,11 +43,17 @@ abstract class KeyStore implements RustOpaqueInterface {
   /// The state to store (pins, who each DM is with, deferred members, held keys' epochs…; no secrets).
   String exportState();
 
+  /// This device holds back the server key from `user_id` in `server_id` until they are verified.
+  bool heldBack({required String serverId, required String userId});
+
   /// The epochs of this server whose keys this device holds.
   Uint64List heldEpochs({required String serverId});
 
   /// This device's post-quantum seed (64 bytes) once the password unlocked it; None to drop it.
   void holdPqSeed({Uint8List? seed});
+
+  /// `user_id` is held (waiting for verification) in `server_id`.
+  bool isHeld({required String serverId, required String userId});
 
   /// A Job ended (after its last request, or the first that failed).
   String jobDone({required String serverId, required double nowMs});
@@ -128,6 +139,10 @@ abstract class KeyStore implements RustOpaqueInterface {
     required double nowMs,
   });
 
+  /// The 12 groups of 5 digits of the safety number with `user_id`, from this device's proven own keys and their
+  /// pinned keys. Err (the web's sentence) when own keys are not proven yet or nothing is pinned for them.
+  List<String> safetyNumber({required String userId});
+
   /// What the post-quantum key lookup answered for `user_id` ({publicKey, pqPublicKey, pqSig}).
   void servePqKey({required String userId, required String recordJson});
 
@@ -146,6 +161,9 @@ abstract class KeyStore implements RustOpaqueInterface {
 
   /// A share was stored; `stale` are the members the server said it refused a copy for.
   String shareDone({required String serverId, required List<String> stale});
+
+  /// How this device stands with `user_id`'s keys.
+  UserTrust userTrust({required String userId});
 
   /// A record pushed by the server (user:update, a member list): merged, then checked against the pin (actions).
   String userUpdate({required String userJson, required double nowMs});

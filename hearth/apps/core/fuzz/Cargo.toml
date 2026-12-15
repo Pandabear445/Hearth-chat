@@ -124,3 +124,52 @@ path = "fuzz_targets/jscompat_json.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "cert_spki"
+path = "fuzz_targets/cert_spki.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "render_markdown"
+path = "fuzz_targets/render_markdown.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "clean_payload"
+path = "fuzz_targets/clean_payload.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "safe_link"
+path = "fuzz_targets/safe_link.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "prepare_image"
+path = "fuzz_targets/prepare_image.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "attachment"
+path = "fuzz_targets/attachment.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "filter_check"
+path = "fuzz_targets/filter_check.rs"
+test = false
+doc = false
+bench = false

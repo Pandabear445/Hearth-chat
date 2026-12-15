@@ -1,0 +1,13 @@
+[package]
+name = "cindrly-filter"
+description = "The content (word) filter, public/js/wordfilter.js in Rust (M4 spec §6.7)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cindrly-crypto.workspace = true
+cindrly-render.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+unicode-normalization.workspace = true

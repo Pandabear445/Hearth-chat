@@ -1,0 +1,13 @@
+[package]
+name = "cindrly-render"
+description = "Markdown to a safe typed AST (no HTML), the link and attachment URL filters and reader-side payload cleaning, as public/js/markdown.js, linkpreview.js and attachments.js (M4 spec §6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+cindrly-crypto.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+# Host parsing and punycode for the link filter (§6.4).
+url.workspace = true

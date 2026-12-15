@@ -1,0 +1,10 @@
+[package]
+name = "cindrly-image"
+description = "Images to send: resize, thumbnails and metadata removal as public/js/media.js, stricter (M4 spec §6.6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+image.workspace = true

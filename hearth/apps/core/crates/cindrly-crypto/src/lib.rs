@@ -7,6 +7,7 @@
 pub mod binding;
 pub mod blobs;
 pub mod captcha;
+pub mod cert;
 pub mod channel;
 pub mod dm;
 pub mod files;

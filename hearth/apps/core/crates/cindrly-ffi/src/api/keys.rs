@@ -348,6 +348,44 @@ impl KeyStore {
     pub fn export_state(&self) -> String {
         self.km.export_state()
     }
+
+    // M4 display queries (spec §8.3). SHELL phase A: final signatures with stub bodies; package TRUST fills them.
+
+    /// The 12 groups of 5 digits of the safety number with `user_id`, from this device's proven own keys and their
+    /// pinned keys. Err (the web's sentence) when own keys are not proven yet or nothing is pinned for them.
+    #[frb(sync)]
+    pub fn safety_number(&self, user_id: String) -> Result<Vec<String>, String> {
+        let _ = user_id;
+        Err("not built yet".into())
+    }
+
+    /// Their keys came from a reset without the recovery key and nobody vouched yet ("Not verified").
+    #[frb(sync)]
+    pub fn awaiting_verify(&self, user_id: String) -> bool {
+        let _ = user_id;
+        false
+    }
+
+    /// This device holds back the server key from `user_id` in `server_id` until they are verified.
+    #[frb(sync)]
+    pub fn held_back(&self, server_id: String, user_id: String) -> bool {
+        let _ = (server_id, user_id);
+        false
+    }
+
+    /// `user_id` is held (waiting for verification) in `server_id`.
+    #[frb(sync)]
+    pub fn is_held(&self, server_id: String, user_id: String) -> bool {
+        let _ = (server_id, user_id);
+        false
+    }
+
+    /// How this device stands with `user_id`'s keys.
+    #[frb(sync)]
+    pub fn user_trust(&self, user_id: String) -> super::trust::UserTrust {
+        let _ = user_id;
+        super::trust::UserTrust::Unverified
+    }
 }
 
 /// [`KeyStore::pinned_keys`]'s answer: base64 SPKI keys.

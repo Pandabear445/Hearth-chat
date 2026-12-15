@@ -3,9 +3,14 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/filter.dart';
 import 'api/keys.dart';
+import 'api/media.dart';
+import 'api/net.dart';
 import 'api/proto.dart';
+import 'api/render.dart';
 import 'api/smoke.dart';
+import 'api/trust.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -58,10 +63,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccountKeys dco_decode_account_keys(dynamic raw);
 
   @protected
+  Block dco_decode_block(dynamic raw);
+
+  @protected
+  BlockKind dco_decode_block_kind(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  LinkCtx dco_decode_box_autoadd_link_ctx(dynamic raw);
+
+  @protected
+  PayloadCtx dco_decode_box_autoadd_payload_ctx(dynamic raw);
+
+  @protected
+  PayloadInput dco_decode_box_autoadd_payload_input(dynamic raw);
+
+  @protected
   PinnedPair dco_decode_box_autoadd_pinned_pair(dynamic raw);
+
+  @protected
+  RenderOpts dco_decode_box_autoadd_render_opts(dynamic raw);
+
+  @protected
+  Thumb dco_decode_box_autoadd_thumb(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -70,16 +99,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt dco_decode_box_autoadd_u_64(dynamic raw);
 
   @protected
+  CiphertextClass dco_decode_ciphertext_class(dynamic raw);
+
+  @protected
+  CiphertextKind dco_decode_ciphertext_kind(dynamic raw);
+
+  @protected
+  CleanPayload dco_decode_clean_payload(dynamic raw);
+
+  @protected
   DerivedKeys dco_decode_derived_keys(dynamic raw);
 
   @protected
   double dco_decode_f_64(dynamic raw);
 
   @protected
+  FilterAction dco_decode_filter_action(dynamic raw);
+
+  @protected
+  FilterVerdict dco_decode_filter_verdict(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw);
+
+  @protected
   LegacyIdentity dco_decode_legacy_identity(dynamic raw);
 
   @protected
+  LinkAction dco_decode_link_action(dynamic raw);
+
+  @protected
+  LinkCtx dco_decode_link_ctx(dynamic raw);
+
+  @protected
+  LinkVerdict dco_decode_link_verdict(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<Block> dco_decode_list_block(dynamic raw);
+
+  @protected
+  List<Node> dco_decode_list_node(dynamic raw);
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
   Uint64List dco_decode_list_prim_u_64_strict(dynamic raw);
@@ -91,10 +159,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<Token> dco_decode_list_token(dynamic raw);
+
+  @protected
   NewIdentity dco_decode_new_identity(dynamic raw);
 
   @protected
   NewSigningKey dco_decode_new_signing_key(dynamic raw);
+
+  @protected
+  Node dco_decode_node(dynamic raw);
+
+  @protected
+  NodeKind dco_decode_node_kind(dynamic raw);
 
   @protected
   OpenedDm dco_decode_opened_dm(dynamic raw);
@@ -109,7 +186,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
   PinnedPair? dco_decode_opt_box_autoadd_pinned_pair(dynamic raw);
+
+  @protected
+  Thumb? dco_decode_opt_box_autoadd_thumb(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
@@ -121,16 +204,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? dco_decode_opt_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  PayloadCtx dco_decode_payload_ctx(dynamic raw);
+
+  @protected
+  PayloadInput dco_decode_payload_input(dynamic raw);
+
+  @protected
   PinnedPair dco_decode_pinned_pair(dynamic raw);
 
   @protected
   PqEnvelope dco_decode_pq_envelope(dynamic raw);
 
   @protected
+  PreparedImage dco_decode_prepared_image(dynamic raw);
+
+  @protected
   ProvenMe dco_decode_proven_me(dynamic raw);
 
   @protected
+  RenderOpts dco_decode_render_opts(dynamic raw);
+
+  @protected
+  SealedFile dco_decode_sealed_file(dynamic raw);
+
+  @protected
   SignKeyUpload dco_decode_sign_key_upload(dynamic raw);
+
+  @protected
+  Thumb dco_decode_thumb(dynamic raw);
+
+  @protected
+  Token dco_decode_token(dynamic raw);
+
+  @protected
+  TokenKind dco_decode_token_kind(dynamic raw);
 
   @protected
   int dco_decode_u_32(dynamic raw);
@@ -146,6 +253,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UnwrappedKey dco_decode_unwrapped_key(dynamic raw);
+
+  @protected
+  UserTrust dco_decode_user_trust(dynamic raw);
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
@@ -181,10 +291,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AccountKeys sse_decode_account_keys(SseDeserializer deserializer);
 
   @protected
+  Block sse_decode_block(SseDeserializer deserializer);
+
+  @protected
+  BlockKind sse_decode_block_kind(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  LinkCtx sse_decode_box_autoadd_link_ctx(SseDeserializer deserializer);
+
+  @protected
+  PayloadCtx sse_decode_box_autoadd_payload_ctx(SseDeserializer deserializer);
+
+  @protected
+  PayloadInput sse_decode_box_autoadd_payload_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PinnedPair sse_decode_box_autoadd_pinned_pair(SseDeserializer deserializer);
+
+  @protected
+  RenderOpts sse_decode_box_autoadd_render_opts(SseDeserializer deserializer);
+
+  @protected
+  Thumb sse_decode_box_autoadd_thumb(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
@@ -193,16 +329,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BigInt sse_decode_box_autoadd_u_64(SseDeserializer deserializer);
 
   @protected
+  CiphertextClass sse_decode_ciphertext_class(SseDeserializer deserializer);
+
+  @protected
+  CiphertextKind sse_decode_ciphertext_kind(SseDeserializer deserializer);
+
+  @protected
+  CleanPayload sse_decode_clean_payload(SseDeserializer deserializer);
+
+  @protected
   DerivedKeys sse_decode_derived_keys(SseDeserializer deserializer);
 
   @protected
   double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
+  FilterAction sse_decode_filter_action(SseDeserializer deserializer);
+
+  @protected
+  FilterVerdict sse_decode_filter_verdict(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
+
+  @protected
   LegacyIdentity sse_decode_legacy_identity(SseDeserializer deserializer);
 
   @protected
+  LinkAction sse_decode_link_action(SseDeserializer deserializer);
+
+  @protected
+  LinkCtx sse_decode_link_ctx(SseDeserializer deserializer);
+
+  @protected
+  LinkVerdict sse_decode_link_verdict(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<Block> sse_decode_list_block(SseDeserializer deserializer);
+
+  @protected
+  List<Node> sse_decode_list_node(SseDeserializer deserializer);
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
   Uint64List sse_decode_list_prim_u_64_strict(SseDeserializer deserializer);
@@ -214,10 +389,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<Token> sse_decode_list_token(SseDeserializer deserializer);
+
+  @protected
   NewIdentity sse_decode_new_identity(SseDeserializer deserializer);
 
   @protected
   NewSigningKey sse_decode_new_signing_key(SseDeserializer deserializer);
+
+  @protected
+  Node sse_decode_node(SseDeserializer deserializer);
+
+  @protected
+  NodeKind sse_decode_node_kind(SseDeserializer deserializer);
 
   @protected
   OpenedDm sse_decode_opened_dm(SseDeserializer deserializer);
@@ -234,9 +418,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
   PinnedPair? sse_decode_opt_box_autoadd_pinned_pair(
     SseDeserializer deserializer,
   );
+
+  @protected
+  Thumb? sse_decode_opt_box_autoadd_thumb(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
@@ -248,16 +438,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List? sse_decode_opt_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  PayloadCtx sse_decode_payload_ctx(SseDeserializer deserializer);
+
+  @protected
+  PayloadInput sse_decode_payload_input(SseDeserializer deserializer);
+
+  @protected
   PinnedPair sse_decode_pinned_pair(SseDeserializer deserializer);
 
   @protected
   PqEnvelope sse_decode_pq_envelope(SseDeserializer deserializer);
 
   @protected
+  PreparedImage sse_decode_prepared_image(SseDeserializer deserializer);
+
+  @protected
   ProvenMe sse_decode_proven_me(SseDeserializer deserializer);
 
   @protected
+  RenderOpts sse_decode_render_opts(SseDeserializer deserializer);
+
+  @protected
+  SealedFile sse_decode_sealed_file(SseDeserializer deserializer);
+
+  @protected
   SignKeyUpload sse_decode_sign_key_upload(SseDeserializer deserializer);
+
+  @protected
+  Thumb sse_decode_thumb(SseDeserializer deserializer);
+
+  @protected
+  Token sse_decode_token(SseDeserializer deserializer);
+
+  @protected
+  TokenKind sse_decode_token_kind(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_32(SseDeserializer deserializer);
@@ -275,10 +489,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UnwrappedKey sse_decode_unwrapped_key(SseDeserializer deserializer);
 
   @protected
-  BigInt sse_decode_usize(SseDeserializer deserializer);
+  UserTrust sse_decode_user_trust(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
+  BigInt sse_decode_usize(SseDeserializer deserializer);
 
   @protected
   void
@@ -315,7 +529,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_account_keys(AccountKeys self, SseSerializer serializer);
 
   @protected
+  void sse_encode_block(Block self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_block_kind(BlockKind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_i_64(
+    PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_link_ctx(LinkCtx self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_payload_ctx(
+    PayloadCtx self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_payload_input(
+    PayloadInput self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_pinned_pair(
@@ -324,10 +565,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_render_opts(
+    RenderOpts self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_thumb(Thumb self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_64(BigInt self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_ciphertext_class(
+    CiphertextClass self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_ciphertext_kind(
+    CiphertextKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_clean_payload(CleanPayload self, SseSerializer serializer);
 
   @protected
   void sse_encode_derived_keys(DerivedKeys self, SseSerializer serializer);
@@ -336,13 +601,46 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
+  void sse_encode_filter_action(FilterAction self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_filter_verdict(FilterVerdict self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
+
+  @protected
   void sse_encode_legacy_identity(
     LegacyIdentity self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_link_action(LinkAction self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_ctx(LinkCtx self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_link_verdict(LinkVerdict self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_block(List<Block> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_node(List<Node> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_64_strict(
@@ -360,10 +658,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_token(List<Token> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_new_identity(NewIdentity self, SseSerializer serializer);
 
   @protected
   void sse_encode_new_signing_key(NewSigningKey self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_node(Node self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_node_kind(NodeKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_opened_dm(OpenedDm self, SseSerializer serializer);
@@ -384,10 +691,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_i_64(
+    PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_pinned_pair(
     PinnedPair? self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_opt_box_autoadd_thumb(Thumb? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
@@ -402,16 +718,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_payload_ctx(PayloadCtx self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_payload_input(PayloadInput self, SseSerializer serializer);
+
+  @protected
   void sse_encode_pinned_pair(PinnedPair self, SseSerializer serializer);
 
   @protected
   void sse_encode_pq_envelope(PqEnvelope self, SseSerializer serializer);
 
   @protected
+  void sse_encode_prepared_image(PreparedImage self, SseSerializer serializer);
+
+  @protected
   void sse_encode_proven_me(ProvenMe self, SseSerializer serializer);
 
   @protected
+  void sse_encode_render_opts(RenderOpts self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sealed_file(SealedFile self, SseSerializer serializer);
+
+  @protected
   void sse_encode_sign_key_upload(SignKeyUpload self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_thumb(Thumb self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_token(Token self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_token_kind(TokenKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);
@@ -429,10 +769,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_unwrapped_key(UnwrappedKey self, SseSerializer serializer);
 
   @protected
-  void sse_encode_usize(BigInt self, SseSerializer serializer);
+  void sse_encode_user_trust(UserTrust self, SseSerializer serializer);
 
   @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
+  void sse_encode_usize(BigInt self, SseSerializer serializer);
 }
 
 // Section: wire_class

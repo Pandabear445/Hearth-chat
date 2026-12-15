@@ -2,7 +2,16 @@
 # client (hearth/public/js/e2ee.js). No network, no files, no async runtime: the Dart app does all I/O.
 [workspace]
 resolver = "3"
-members = ["crates/cindrly-crypto", "crates/cindrly-ffi", "crates/cindrly-keys", "crates/cindrly-vec", "crates/cindrly-bot"]
+members = [
+    "crates/cindrly-crypto",
+    "crates/cindrly-ffi",
+    "crates/cindrly-keys",
+    "crates/cindrly-vec",
+    "crates/cindrly-bot",
+    "crates/cindrly-render",
+    "crates/cindrly-image",
+    "crates/cindrly-filter",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -30,6 +39,13 @@ serde_json = "1.0.157"
 flutter_rust_bridge = "=2.13.0"
 cindrly-crypto = { path = "crates/cindrly-crypto" }
 cindrly-keys = { path = "crates/cindrly-keys" }
+cindrly-render = { path = "crates/cindrly-render" }
+cindrly-image = { path = "crates/cindrly-image" }
+cindrly-filter = { path = "crates/cindrly-filter" }
+# M4 (spec §6): host parsing and punycode for cindrly-render's link filter; decoding, resizing and re-encoding for
+# cindrly-image (only the formats the web client sends: JPEG, PNG, GIF, WebP).
+url = "2.5.4"
+image = { version = "0.25.6", default-features = false, features = ["jpeg", "png", "gif", "webp"] }
 # ML-KEM-768: libcrux (formally verified) is the only implementation the core runs (cindrly_crypto::mlkem, used by d3
 # DMs and w2 group-key wraps); RustCrypto ml-kem above is a dev-dependency, the cross-check in tests and cindrly-vec.
 libcrux-ml-kem = { version = "0.0.13", default-features = false, features = ["mlkem768"] }

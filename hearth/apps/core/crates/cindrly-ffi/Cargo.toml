@@ -16,6 +16,10 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [dependencies]
 cindrly-crypto.workspace = true
 cindrly-keys.workspace = true
+# M4: filled by packages MESSAGES (render, image) and TRUST (filter); declared now so Cargo.lock is settled.
+cindrly-render.workspace = true
+cindrly-image.workspace = true
+cindrly-filter.workspace = true
 flutter_rust_bridge.workspace = true
 zeroize.workspace = true
 # M3 (src/api/proto.rs): key types and payload JSON.
