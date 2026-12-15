@@ -5,13 +5,17 @@
 //! e2ee.js (apps/vectors).
 
 pub mod binding;
+pub mod blobs;
 pub mod channel;
 pub mod dm;
+pub mod files;
 pub mod group;
 pub mod identity;
+pub mod jscompat;
 pub mod kdf;
 pub mod keys;
 pub mod mlkem;
+pub mod push;
 pub mod recovery;
 pub mod safety;
 pub mod sign;
