@@ -1,0 +1,1852 @@
+{
+ "bindingSha256": "1bfb81b9e88e49e5d322fd188050d2ec1b97cb5a6fef43b28b5ef74c1eeef415",
+ "bindingOf": [
+  {
+   "payload": null,
+   "out": null
+  },
+  {
+   "payload": 7,
+   "out": null
+  },
+  {
+   "payload": "x",
+   "out": null
+  },
+  {
+   "payload": [],
+   "out": null
+  },
+  {
+   "payload": {},
+   "out": null
+  },
+  {
+   "payload": {
+    "t": "old message"
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": "short"
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": 12
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAA+"
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAA/"
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "u": "Ab-_09xyzXYZ_-_-_-_-_-"
+   },
+   "out": {
+    "u": "Ab-_09xyzXYZ_-_-_-_-_-",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "t": "x",
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 3,
+    "sch": 1
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 3,
+    "sch": 1
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": {
+     "x": 1
+    },
+    "th": "a b",
+    "ts": "1800000000000",
+    "v": -2,
+    "sch": true
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 1,
+    "v": 1000000000000
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 1.5,
+    "v": 2.5
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": -5,
+    "v": 1000000
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 1000000
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 0,
+    "v": 1000001
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 9007199254740991,
+    "v": 0
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 9007199254740991,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 9007199254740992
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": 1e+300
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "ts": null,
+    "v": null
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "th": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "",
+    "th": "ok-id_1"
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": "ok-id_1",
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "ü",
+    "th": 5
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "sch": "1"
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "sch": 2
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "sch": 1
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0,
+    "sch": 1
+   }
+  }
+ ],
+ "photoOf": [
+  {
+   "payload": {
+    "ph": {
+     "i": 0,
+     "u": "/uploads/abc"
+    }
+   },
+   "out": {
+    "i": 0,
+    "u": "/uploads/abc"
+   }
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 99,
+     "u": "/uploads/ABC123.jpeg"
+    }
+   },
+   "out": {
+    "i": 99,
+    "u": "/uploads/ABC123.jpeg"
+   }
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 100,
+     "u": "/uploads/a"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": -1,
+     "u": "/uploads/a"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1.5,
+     "u": "/uploads/a"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": "1",
+     "u": "/uploads/a"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "/uploads/a.toolongext"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "/uploads/a.b.c"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "https://x/uploads/a"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "/uploads/"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "/uploads/a."
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1,
+     "u": "/uploads/a_b"
+    }
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": [
+     1
+    ]
+   },
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": null
+   },
+   "out": null
+  },
+  {
+   "payload": {},
+   "out": null
+  },
+  {
+   "payload": {
+    "ph": {
+     "i": 1
+    }
+   },
+   "out": null
+  }
+ ],
+ "checkBinding": [
+  {
+   "name": "all matching",
+   "m": {
+    "replyTo": "r1",
+    "threadId": "t1",
+    "createdAt": 1800000540000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "nine minutes early",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1799999460000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "exactly ten minutes late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000600000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "ten minutes and 1 ms late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000600001
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "moved under another reply",
+   "m": {
+    "replyTo": "r2",
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "reply"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "made into a reply",
+   "m": {
+    "replyTo": "r2",
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "reply"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "moved to another thread",
+   "m": {
+    "replyTo": null,
+    "threadId": "t2",
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "thread"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "moved into a thread",
+   "m": {
+    "replyTo": null,
+    "threadId": "t2",
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "thread"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "re-dated later",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000660000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "re-dated earlier",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1799989200000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "repeated",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 2,
+   "top": -1,
+   "out": {
+    "issues": [
+     "repeated"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "older version",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": 2,
+   "out": {
+    "issues": [
+     "older"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "newest version seen",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 2
+   },
+   "present": [],
+   "copies": 1,
+   "top": 2,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "everything wrong",
+   "m": {
+    "replyTo": "x",
+    "threadId": "y",
+    "createdAt": 5
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 3,
+   "top": 4,
+   "out": {
+    "issues": [
+     "reply",
+     "thread",
+     "time",
+     "repeated",
+     "older"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "reply whose original is gone",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": [
+     "replyGone"
+    ]
+   }
+  },
+  {
+   "name": "reply taken away while the original is there",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r1",
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [
+    "r1"
+   ],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "reply"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "thread reply shown outside its thread",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "thread"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "thread reply outside, first message loaded",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": "t1",
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [
+    "t1"
+   ],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "thread"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "server sends a malformed reply id",
+   "m": {
+    "replyTo": "a b",
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "server sends a numeric thread id",
+   "m": {
+    "replyTo": null,
+    "threadId": 5,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "no time in the payload",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "createdAt missing",
+   "m": {
+    "replyTo": null,
+    "threadId": null
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "createdAt a string number",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": "1800000060000"
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "createdAt not a number",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": "yesterday"
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "createdAt null",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": null
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, on time",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800000000000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, six hours late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800021600000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, a day and 9 min late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800086940000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, a day and 11 min late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800087060000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, 9 min early",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1799999460000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [],
+    "notes": []
+   }
+  },
+  {
+   "name": "scheduled, 11 min early",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1799999340000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0,
+    "sch": 1
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  },
+  {
+   "name": "not scheduled, six hours late",
+   "m": {
+    "replyTo": null,
+    "threadId": null,
+    "createdAt": 1800021600000
+   },
+   "payload": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "present": [],
+   "copies": 1,
+   "top": -1,
+   "out": {
+    "issues": [
+     "time"
+    ],
+    "notes": []
+   }
+  }
+ ],
+ "bindNew": [
+  {
+   "args": {
+    "replyTo": "r1",
+    "threadId": "t1",
+    "at": 1234.6
+   },
+   "out": {
+    "u": "x",
+    "r": "r1",
+    "th": "t1",
+    "ts": 1235,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "replyTo": 5,
+    "threadId": "../x",
+    "at": 1
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 1,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "at": 9,
+    "scheduled": true
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 9,
+    "v": 0,
+    "sch": 1
+   }
+  },
+  {
+   "args": {
+    "at": 2.5
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 3,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "at": -2.5
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": -2,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "at": "abc"
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "at": "17"
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 17,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "at": null
+   },
+   "out": {
+    "u": "x",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0
+   }
+  },
+  {
+   "args": {
+    "replyTo": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "at": 1800000000000
+   },
+   "out": {
+    "u": "x",
+    "r": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   }
+  }
+ ],
+ "bindEdit": [
+  {
+   "in": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 1
+   }
+  },
+  {
+   "in": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r",
+    "th": "t",
+    "ts": 1800000000000,
+    "v": 4
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r",
+    "th": "t",
+    "ts": 1800000000000,
+    "v": 5
+   }
+  },
+  {
+   "in": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 999999
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 1000000
+   }
+  },
+  {
+   "in": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 1000000,
+    "sch": 1
+   },
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 1800000000000,
+    "v": 1000000,
+    "sch": 1
+   }
+  }
+ ],
+ "bindScheduled": [
+  {
+   "own": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r9",
+    "th": null,
+    "ts": 1800000000000,
+    "v": 0
+   },
+   "at": 70,
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "r9",
+    "th": null,
+    "ts": 70,
+    "v": 0,
+    "sch": 1
+   }
+  },
+  {
+   "own": null,
+   "at": 80,
+   "out": {}
+  },
+  {
+   "own": {
+    "u": "short",
+    "ts": 5
+   },
+   "at": 80,
+   "out": {}
+  },
+  {
+   "own": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": "a b",
+    "th": "t",
+    "v": 7
+   },
+   "at": 90.5,
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": "t",
+    "ts": 91,
+    "v": 0,
+    "sch": 1
+   }
+  },
+  {
+   "own": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "at": "abc",
+   "out": {
+    "u": "AAAAAAAAAAAAAAAAAAAAAA",
+    "r": null,
+    "th": null,
+    "ts": 0,
+    "v": 0,
+    "sch": 1
+   }
+  }
+ ],
+ "versions": [
+  {
+   "max": 3,
+   "stored": [],
+   "steps": [
+    {
+     "op": "top",
+     "author": "alice",
+     "u": "u1",
+     "top": -1,
+     "entries": null
+    },
+    {
+     "op": "see",
+     "author": "alice",
+     "u": "u1",
+     "v": 0,
+     "top": -1,
+     "entries": []
+    },
+    {
+     "op": "see",
+     "author": "alice",
+     "u": "u1",
+     "v": 2,
+     "top": 2,
+     "entries": [
+      [
+       "alice|u1",
+       2
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "alice",
+     "u": "u1",
+     "v": 1,
+     "top": 2,
+     "entries": [
+      [
+       "alice|u1",
+       2
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "bob",
+     "u": "u2",
+     "v": 1,
+     "top": 1,
+     "entries": [
+      [
+       "alice|u1",
+       2
+      ],
+      [
+       "bob|u2",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "alice",
+     "u": "u3",
+     "v": 5,
+     "top": 5,
+     "entries": [
+      [
+       "alice|u1",
+       2
+      ],
+      [
+       "bob|u2",
+       1
+      ],
+      [
+       "alice|u3",
+       5
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "carol",
+     "u": "u4",
+     "v": 1,
+     "top": 1,
+     "entries": [
+      [
+       "bob|u2",
+       1
+      ],
+      [
+       "alice|u3",
+       5
+      ],
+      [
+       "carol|u4",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "bob",
+     "u": "u5",
+     "v": 3,
+     "top": 3,
+     "entries": [
+      [
+       "alice|u3",
+       5
+      ],
+      [
+       "carol|u4",
+       1
+      ],
+      [
+       "bob|u5",
+       3
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "carol",
+     "u": "u4",
+     "v": 2,
+     "top": 2,
+     "entries": [
+      [
+       "alice|u3",
+       5
+      ],
+      [
+       "bob|u5",
+       3
+      ],
+      [
+       "carol|u4",
+       2
+      ]
+     ]
+    },
+    {
+     "op": "see",
+     "author": "a|b",
+     "u": "u6",
+     "v": 1,
+     "top": 1,
+     "entries": [
+      [
+       "bob|u5",
+       3
+      ],
+      [
+       "carol|u4",
+       2
+      ],
+      [
+       "a|b|u6",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "top",
+     "author": "alice",
+     "u": "u1",
+     "top": -1,
+     "entries": null
+    }
+   ]
+  },
+  {
+   "max": 2,
+   "stored": [
+    [
+     "x|u1",
+     3
+    ],
+    [
+     "bad"
+    ],
+    "junk",
+    [
+     "y|u2",
+     1.5
+    ],
+    [
+     "y|u3",
+     2
+    ],
+    [
+     "x|u1",
+     4
+    ]
+   ],
+   "steps": [
+    {
+     "op": "top",
+     "author": "x",
+     "u": "u1",
+     "top": 4,
+     "entries": null
+    },
+    {
+     "op": "top",
+     "author": "y",
+     "u": "u2",
+     "top": -1,
+     "entries": null
+    },
+    {
+     "op": "see",
+     "author": "z",
+     "u": "u9",
+     "v": 1,
+     "top": 1,
+     "entries": [
+      [
+       "y|u3",
+       2
+      ],
+      [
+       "z|u9",
+       1
+      ]
+     ]
+    },
+    {
+     "op": "top",
+     "author": "y",
+     "u": "u3",
+     "top": 2,
+     "entries": null
+    }
+   ]
+  },
+  {
+   "max": 5,
+   "stored": {
+    "not": "an array"
+   },
+   "steps": [
+    {
+     "op": "see",
+     "author": "m",
+     "u": "u",
+     "v": 1,
+     "top": 1,
+     "entries": [
+      [
+       "m|u",
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "copies": [
+  {
+   "op": "add",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m1",
+   "out": [
+    "m1"
+   ]
+  },
+  {
+   "op": "add",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m2",
+   "out": [
+    "m1",
+    "m2"
+   ]
+  },
+  {
+   "op": "add",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m1",
+   "out": [
+    "m1",
+    "m2"
+   ]
+  },
+  {
+   "op": "count",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 2
+  },
+  {
+   "op": "add",
+   "conv": "c:1",
+   "author": "bob",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m3",
+   "out": [
+    "m3"
+   ]
+  },
+  {
+   "op": "add",
+   "conv": "c:2",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m4",
+   "out": [
+    "m4"
+   ]
+  },
+  {
+   "op": "add",
+   "conv": "c:10",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "id": "m5",
+   "out": [
+    "m5"
+   ]
+  },
+  {
+   "op": "count",
+   "conv": "c:2",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 1
+  },
+  {
+   "op": "drop",
+   "conv": "c:1",
+   "gone": [
+    "m1",
+    "m3"
+   ],
+   "out": [
+    "m2"
+   ]
+  },
+  {
+   "op": "count",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 1
+  },
+  {
+   "op": "count",
+   "conv": "c:1",
+   "author": "bob",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 0
+  },
+  {
+   "op": "drop",
+   "conv": "c:1",
+   "gone": [
+    "m2"
+   ],
+   "out": []
+  },
+  {
+   "op": "count",
+   "conv": "c:1",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 0
+  },
+  {
+   "op": "count",
+   "conv": "c:10",
+   "author": "alice",
+   "u": "AAAAAAAAAAAAAAAAAAAAAA",
+   "out": 1
+  },
+  {
+   "op": "drop",
+   "conv": "c:2",
+   "gone": [
+    "zz"
+   ],
+   "out": []
+  }
+ ]
+}
